@@ -53,21 +53,22 @@ release:
 # last two answer guards that gate a whole *table* rather than the render. `[email]` is written
 # only when `email.host` or a base URL is set, so without a host the six `email.*` cases assert
 # against a block that is not there. And `branding.wordmark.accent` is refused without
-# `branding.wordmark.lead` — the accent half is only ever drawn beside a lead half. Each of the
-# two is a chart value a case probing *it* then collides with, and the generator answers that by
-# routing those probes back into the raw tree rather than by dropping the prerequisite.
-# `existingSecret` answers one more guard, and a different one. Every `telemetry.sentry.*` key
-# carries a `when telemetry.sentry.enabled` clause, so a case probing one switches Sentry on for
-# the whole release — and the chart then refuses the render unless a DSN is available. Naming a
-# Secret satisfies that without a credential-shaped string in a committed file, and changes
-# nothing any case asserts against: the DSN travels as a file in the secrets directory and never
-# reaches a `config.toml`. The Secret does not have to exist for a template render. It also
-# takes over the generation of every other credential this chart would otherwise write, which is
-# why the tokens and the JWT secret above are still set explicitly: with `existingSecret` the
-# chart fills in nothing, and the values are what the guards read. The probe root still wins
-# over everything these values derive: each service's own `config` block is the last layer
-# `tankovault.configToml` merges, so a probe written there outranks the wiring the chart builds
-# from the values above.
+# `branding.wordmark.lead` — the accent half is only ever drawn beside a lead half.
+# `privacy.blob.bucket` answers the same kind of guard: the case probing `privacy.blob.backend`
+# writes `s3`, which is refused without a bucket. Each of these is a chart value a case probing
+# *it* then collides with, and the generator answers that by routing those probes back into the
+# raw tree rather than by dropping the prerequisite. `existingSecret` answers one more guard,
+# and a different one. Every `telemetry.sentry.*` key carries a `when telemetry.sentry.enabled`
+# clause, so a case probing one switches Sentry on for the whole release — and the chart then
+# refuses the render unless a DSN is available. Naming a Secret satisfies that without a
+# credential-shaped string in a committed file, and changes nothing any case asserts against:
+# the DSN travels as a file in the secrets directory and never reaches a `config.toml`. The
+# Secret does not have to exist for a template render. It also takes over the generation of
+# every other credential this chart would otherwise write, which is why the tokens and the JWT
+# secret above are still set explicitly: with `existingSecret` the chart fills in nothing, and
+# the values are what the guards read. The probe root still wins over everything these values
+# derive: each service's own `config` block is the last layer `tankovault.configToml` merges, so
+# a probe written there outranks the wiring the chart builds from the values above.
 tests:
   # Every case below selects its document by the key it carries and by
   # `app.kubernetes.io/component: challenge-solver`, because this chart renders `config.toml`
@@ -94,6 +95,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
     asserts:
@@ -131,6 +133,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       services.challengeSolver.config.bind_addr: contract-probe-bind-addr
@@ -156,6 +159,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       services.challengeSolver.config.internal.caller.name: contract-probe-internal-caller-name
@@ -181,6 +185,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       services.challengeSolver.config.internal.identity: 'off'
@@ -206,6 +211,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       services.challengeSolver.config.internal.tls.ca: contract-probe-internal-tls-ca
@@ -231,6 +237,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       services.challengeSolver.config.internal.tls.cert: contract-probe-internal-tls-cert
@@ -256,6 +263,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       services.challengeSolver.config.internal.tls.key: contract-probe-internal-tls-key
@@ -281,6 +289,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       services.challengeSolver.config.internal.tls.probe_listen: contract-probe-internal-tls-probe-listen
@@ -306,6 +315,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       metrics.enabled: false
@@ -331,6 +341,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       metrics.httpRequests: false
@@ -356,6 +367,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       services.challengeSolver.config.metrics.listen: contract-probe-metrics-listen
@@ -381,6 +393,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       metrics.route: contract-probe-metrics-route
@@ -406,6 +419,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       rateLimit.auth.burst: 4242
@@ -431,6 +445,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       rateLimit.auth.perMinute: 4242
@@ -456,6 +471,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       services.challengeSolver.config.rate_limit.backend: redis
@@ -481,6 +497,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       rateLimit.enabled: false
@@ -506,6 +523,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       rateLimit.expensive.burst: 4242
@@ -531,6 +549,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       rateLimit.expensive.perMinute: 4242
@@ -556,6 +575,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       rateLimit.global.burst: 4242
@@ -581,6 +601,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       rateLimit.global.perMinute: 4242
@@ -606,6 +627,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       rateLimit.trustForwardedFor: true
@@ -631,6 +653,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       security.cors.allowCredentials: true
@@ -656,6 +679,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       security.cors.maxAgeSecs: 4242
@@ -681,6 +705,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       security.exposeApiDocs: false
@@ -706,6 +731,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       security.hsts: true
@@ -731,6 +757,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       security.hstsMaxAgeSecs: 4242
@@ -756,6 +783,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       security.maxBodyBytes: 4242
@@ -781,6 +809,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       security.requestTimeoutSecs: 4242
@@ -806,6 +835,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       security.securityHeaders: false
@@ -831,6 +861,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       security.trustRequestId: true
@@ -856,6 +887,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       solver.backend: contract-probe-solver-backend
@@ -881,6 +913,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       solver.maxTimeoutMs: 4242
@@ -906,6 +939,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       solver.sessionTtlSecs: 4242
@@ -931,6 +965,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       services.challengeSolver.config.solver.trawl_endpoint: contract-probe-solver-trawl-endpoint
@@ -956,6 +991,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       telemetry.jsonLogs: true
@@ -981,6 +1017,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       telemetry.logFilter: contract-probe-telemetry-log-filter
@@ -1006,6 +1043,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -1032,6 +1070,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -1058,6 +1097,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -1084,6 +1124,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -1110,6 +1151,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -1135,6 +1177,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -1161,6 +1204,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -1187,6 +1231,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -1213,6 +1258,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -1239,6 +1285,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -1265,6 +1312,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -1291,6 +1339,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -1317,6 +1366,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -1343,6 +1393,7 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
       services.challengeSolver.config.telemetry.service_name: contract-probe-telemetry-service-name

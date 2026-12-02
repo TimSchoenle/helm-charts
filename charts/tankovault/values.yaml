@@ -318,8 +318,8 @@ internal:
     #   type: string
     # @schema
     # -- Secrets holding each service's keypair, for `source: existingSecrets`, keyed by service.
-    # Every enabled service but the `frontend` needs one — including `notifier`, which presents
-    # its certificate to NATS — and the chart refuses to render while any is missing rather than
+    # Every enabled service but the `frontend` needs one — including `notifier` and `privacy`,
+    # which present theirs to NATS — and the chart refuses to render while any is missing rather than
     # producing a pod that waits forever on a volume.
     #
     # Each must be a `kubernetes.io/tls`-shaped Secret (`tls.crt`, `tls.key`), and **no two
@@ -332,6 +332,7 @@ internal:
       controlPlane: ""
       worker: ""
       notifier: ""
+      privacy: ""
       sync: ""
       challengeSolver: ""
       render: ""
@@ -692,9 +693,14 @@ channels:
 # the bundled NATS and `nats.auth.enabled` (the default) it is replaced by one user per service:
 # `nats__password__<user>` for the broker and `nats__url__<user>`
 # (`nats://<user>:<password>@<fullname>-nats:4222`, the bundled NATS Service) for the service, for
-# each of `api`, `control_plane`, `worker` and `notifier` (the user names themselves are `api`,
-# `control-plane`, `worker`, `notifier`); each password must start with a letter and be
-# alphanumeric (see `nats.auth.passwords`). Under `internal.identity=token` add `internal__tokens__api` and
+# each of `api`, `control_plane`, `worker`, `notifier` and `privacy` (the user names themselves are
+# `api`, `control-plane`, `worker`, `notifier`, `privacy`); each password must start with a letter
+# and be alphanumeric (see `nats.auth.passwords`). TankoVault v12 adds `privacy__kek__keys__<id>`
+# for every id in `privacy.kek.keys` (read by `api` and `privacy`), `privacy__ledger_key`, and,
+# with `privacy.database.dedicatedRole` and no `privacy.database.url`/`existingSecret`,
+# `privacy__database__url` (`postgres://tankovault_privacy:<password>@<host>:5432/<db>`) and
+# `privacy__database__password`; with `privacy.blob.backend: s3` also
+# `privacy__blob__access_key_id` and `privacy__blob__secret_access_key`. Under `internal.identity=token` add `internal__tokens__api` and
 # `internal__tokens__worker`: those two are keyed by caller rather than by configuration path,
 # because one token is read as `internal.caller.token` by the caller and as
 # `internal.peers.<caller>.token` by each of its callees, and the projection maps the key onto
@@ -1128,7 +1134,7 @@ services:
       # type: string
       # @schema
       # -- Image tag, pinned by digest.
-      tag: v11.3.0@sha256:abe349c3722914321f572990d4d522bd3af6b960d4545e1b1273b9f73f4c14ad
+      tag: v12.1.0
 
     # @schema
     # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
@@ -1338,7 +1344,7 @@ services:
       # type: string
       # @schema
       # -- Image tag, pinned by digest.
-      tag: v11.3.0@sha256:5e6e3a4b154544f9d5bba77b193a4c1fccccca925fad2155b14abd9fc5e37b20
+      tag: v12.1.0
 
     # @schema
     # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
@@ -1548,7 +1554,7 @@ services:
       # type: string
       # @schema
       # -- Image tag, pinned by digest.
-      tag: v11.3.0@sha256:e9b2b5e7f39e37d71623e4da64ffe8f8d88e8aa3d09eb0733b08284a5f22d2bb
+      tag: v12.1.0
 
     # @schema
     # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
@@ -1720,7 +1726,7 @@ services:
       # type: string
       # @schema
       # -- Image tag, pinned by digest.
-      tag: v11.3.0@sha256:f44118fdd706a49342496429e91cbc62c7a390f71b41e127490653bd4c812f4a
+      tag: v12.1.0
 
     # @schema
     # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
@@ -1928,13 +1934,188 @@ services:
       # type: string
       # @schema
       # -- Image tag, pinned by digest.
-      tag: v11.3.0@sha256:a88ad7530ea3d4da9f026123c9a548ee5d3662b82536e59420f3f047cf2543c2
+      tag: v12.1.0
 
     # @schema
     # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
     # @schema
     # -- Resource requests and limits. The notifier renders templates and speaks SMTP and
     # HTTP; its footprint is bounded by the outbound queue.
+    resources:
+      # @schema
+      # additionalProperties: true
+      # @schema
+      # -- Resource limits.
+      limits:
+        # @schema
+        # type: string
+        # @schema
+        # -- Maximum allowed memory usage.
+        memory: 512Mi
+
+      # @schema
+      # additionalProperties: true
+      # @schema
+      # -- Resource requests.
+      requests:
+        # @schema
+        # type: string
+        # @schema
+        # -- Minimum CPU requested.
+        cpu: 100m
+
+        # @schema
+        # type: string
+        # @schema
+        # -- Minimum guaranteed memory allocation.
+        memory: 256Mi
+
+    # @schema
+    # type: object
+    # additionalProperties: true
+    # @schema
+    # -- Service-specific configuration, merged over the global `config` tree.
+    config: {}
+
+    # @schema
+    # additionalProperties: true
+    # @schema
+    # -- The Service in front of this deployment. Its port is fixed by the chart, so only the type
+    # and the annotations are open.
+    service:
+      # @schema
+      # enum: [ClusterIP, NodePort, LoadBalancer]
+      # @schema
+      # -- Service type.
+      type: ClusterIP
+
+      # @schema
+      # type: object
+      # additionalProperties: true
+      # @schema
+      # -- Extra Service annotations.
+      annotations: {}
+
+    # @schema
+    # additionalProperties: true
+    # @schema
+    # -- PodDisruptionBudget for this service's pods.
+    podDisruptionBudget:
+      # @schema
+      # type: boolean
+      # @schema
+      # -- Create a PodDisruptionBudget.
+      enabled: false
+
+      # @schema
+      # type: [integer, string, "null"]
+      # @schema
+      # -- Minimum available pods during voluntary disruption.
+      minAvailable: 1
+
+      # @schema
+      # type: [integer, string, "null"]
+      # @schema
+      # -- Maximum unavailable pods.
+      maxUnavailable: null
+
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- Runs GDPR export and erasure jobs (TankoVault v12). Connects to PostgreSQL as its own role,
+  # to the API's Redis to erase a subject's keys there, and to NATS only to announce a finished
+  # export. Serves nothing but its ops listener.
+  privacy:
+    # @schema
+    # type: boolean
+    # @schema
+    # -- Deploy the privacy service, which runs personal-data export and erasure jobs, the erasure
+    # ledger and scheduled restriction lifts. Off leaves `privacy.async_export` and
+    # `privacy.async_erasure` jobs queued forever and restriction lifts unapplied.
+    enabled: true
+
+    # @schema
+    # type: integer
+    # minimum: 0
+    # @schema
+    # -- Replica count. Tasks are leased and every sweep is safe on every replica, so it scales;
+    # with `privacy.blob.persistence.accessModes: [ReadWriteOnce]` the chart refuses more than one.
+    replicaCount: 1
+
+    # @schema
+    # enum: ["", soft, hard]
+    # @schema
+    # -- Pod anti-affinity across nodes for this service, overriding `defaults.podAntiAffinity`.
+    # Empty defers to the default. `soft` prefers spreading replicas, `hard` requires it.
+    podAntiAffinity: ""
+
+    # @schema
+    # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.Affinity
+    # @schema
+    # -- Explicit affinity rules for this service, overriding `defaults.affinity`. Wins over
+    # `podAntiAffinity` when set.
+    affinity: {}
+
+    # @schema
+    # type: object
+    # additionalProperties:
+    #   type: string
+    # @schema
+    # -- Node selector for this service's pods, overriding `defaults.nodeSelector`.
+    nodeSelector: {}
+
+    # @schema
+    # type: array
+    # items:
+    #   $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.Toleration
+    # @schema
+    # -- Tolerations for this service's pods, overriding `defaults.tolerations`.
+    tolerations: []
+
+    # @schema
+    # type: array
+    # items:
+    #   $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.TopologySpreadConstraint
+    # @schema
+    # -- Topology spread constraints for this service's pods, overriding
+    # `defaults.topologySpreadConstraints`.
+    topologySpreadConstraints: []
+
+    # @schema
+    # type: string
+    # @schema
+    # -- Priority class for this service's pods, overriding `defaults.priorityClassName`.
+    priorityClassName: ""
+
+    # @schema
+    # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.apps.v1.DeploymentStrategy
+    # @schema
+    # -- Deployment update strategy for this service, overriding `defaults.strategy`.
+    strategy: {}
+
+    # @schema
+    # additionalProperties: true
+    # @schema
+    # -- Repository and tag for this service. Registry and pull policy come from the top-level
+    # `image`.
+    image:
+      # @schema
+      # type: string
+      # @schema
+      # -- Image repository.
+      repository: timschoenle/tankovault-privacy
+
+      # @schema
+      # type: string
+      # @schema
+      # -- Image tag, pinned by digest.
+      tag: v12.1.0
+
+    # @schema
+    # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
+    # @schema
+    # -- Resource requests and limits. Upstream's compose stack caps it at 512Mi; memory grows with
+    # `privacy.concurrency` and `privacy.partBytes`.
     resources:
       # @schema
       # additionalProperties: true
@@ -2099,7 +2280,7 @@ services:
       # type: string
       # @schema
       # -- Image tag, pinned by digest.
-      tag: v11.3.0@sha256:d136f7e5851fd05ac495c6e61071a35fc41d9ca7f2cbac54cb9acc76eec77087
+      tag: v12.1.0
 
     # @schema
     # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
@@ -2269,7 +2450,7 @@ services:
       # type: string
       # @schema
       # -- Image tag, pinned by digest.
-      tag: v11.3.0@sha256:da4c3cb1e901442036317eddc8312c3c203b97a39fb8f1562dec048f1d0b6c77
+      tag: v12.1.0
 
     # @schema
     # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
@@ -2479,7 +2660,7 @@ services:
       # type: string
       # @schema
       # -- Image tag, pinned by digest.
-      tag: v11.3.0@sha256:8ebdeaad43508e8f8be158e2e8d654c2b004e096e8c674e8944c021d899b00cd
+      tag: v12.1.0
 
     # @schema
     # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
@@ -2648,7 +2829,7 @@ bootstrap:
     # type: string
     # @schema
     # -- Image tag, pinned by digest.
-    tag: v11.3.0@sha256:35ff9a07454beada0b7aa737328b1fa1fe08f0821e7fb0f0c7582e80f0604bca
+    tag: v12.1.0
 
   # @schema
   # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
@@ -3113,7 +3294,7 @@ nats:
     # type: boolean
     # @schema
     # -- Give each service that speaks to the broker (`api`, `control-plane`, `worker`,
-    # `notifier`) a NATS user of its own, allowed only the subjects its code uses, as upstream's
+    # `notifier`, `privacy`) a NATS user of its own, allowed only the subjects its code uses, as upstream's
     # `deploy/nats/nats.conf` does. Passwords are generated into the chart's Secret and remembered
     # across upgrades (see `existingSecret` for the keys). Off leaves the broker open to any pod
     # the network policy lets reach it.
@@ -3122,7 +3303,7 @@ nats:
     # @schema
     # additionalProperties: false
     # @schema
-    # -- Fixed passwords for the four users, instead of generated ones. A renderer that cannot
+    # -- Fixed passwords for the five users, instead of generated ones. A renderer that cannot
     # `lookup` the existing Secret (Argo CD) generates fresh passwords on every render, so set
     # these, or use `existingSecret`, there. Each must start with a letter and be alphanumeric:
     # it is spliced into a URL unescaped, and the server reads a value that looks like a number
@@ -3155,6 +3336,13 @@ nats:
       # @schema
       # -- Password of the `notifier` user. Empty generates one.
       notifier: ""
+
+      # @schema
+      # type: string
+      # pattern: ^([A-Za-z][A-Za-z0-9]*)?$
+      # @schema
+      # -- Password of the `privacy` user. Empty generates one.
+      privacy: ""
 
   # @schema
   # additionalProperties: true
@@ -6403,6 +6591,456 @@ worker:
   # (`worker.provider_refresh_secs`).
   # @default -- `null` (unset): the key is left out and the image default applies, `60`.
   providerRefreshSecs: null
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- Personal-data exports, account erasure and restriction of processing (TankoVault v12). Read
+# by the `privacy` service, which runs the export and erasure jobs and the erasure ledger, and in
+# part by `api`, which opens the sealed export volumes and serves them. `kek` and the blob store
+# must be the same on both, which is why they live here rather than under `services.*.config`.
+privacy:
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- The `privacy.archive` settings.
+  archive:
+    # @schema
+    # # @config projection privacy.archive.volume_max_bytes optional
+    # type: [integer, 'null']
+    # minimum: 0
+    # @schema
+    # -- Most bytes in one volume. At least four times `privacy.part_bytes`
+    # (`privacy.archive.volume_max_bytes`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `1073741824`.
+    volumeMaxBytes: null
+
+  # @schema
+  # # @config projection privacy.artifact_ttl_secs optional
+  # type: [integer, 'null']
+  # minimum: 1
+  # @schema
+  # -- Seconds a finished export stays downloadable (`privacy.artifact_ttl_secs`).
+  # @default -- `null` (unset): the key is left out and the image default applies, `604800`.
+  artifactTtlSecs: null
+
+  # @schema
+  # # @config projection privacy.backup_retention_days optional
+  # type: [integer, 'null']
+  # minimum: 0
+  # @schema
+  # -- Days the operator keeps database backups. Required by the image, which publishes no
+  # default: only the operator knows it, and the ledger's retention is checked against it
+  # (`privacy.backup_retention_days`). `30` is upstream's compose default, not a fact about this
+  # cluster; set it to what your backups actually keep. `null` leaves the key out, and the
+  # `privacy` service then refuses to start.
+  backupRetentionDays: 30
+
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- Where parts, sealed export volumes and the erasure ledger are kept. `filesystem` keeps them
+  # on a volume `privacy` writes and `api` reads; `s3` keeps them in a bucket both reach. Same on
+  # both services, which the chart guarantees by rendering one value into both documents.
+  blob:
+    # @schema
+    # type: [string, 'null']
+    # @schema
+    # -- Access key id. Required with `backend = "s3"` (`privacy.blob.access_key_id`). Delivered
+    # as the secrets-directory file `privacy__blob__access_key_id`.
+    accessKeyId: ""
+
+    # @schema
+    # # @config projection privacy.blob.backend optional
+    # anyOf:
+    #   - type: 'null'
+    #   - enum: ["filesystem", "s3"]
+    # @schema
+    # -- `filesystem` keeps blobs under `privacy.blob_root`; `s3` keeps them in the bucket below
+    # (`privacy.blob.backend`). With `filesystem` the chart mounts `persistence` read-write into
+    # `privacy` and read-only into `api`; with `s3` it mounts nothing and opens internet egress
+    # for `privacy`. Switching moves nothing: see upstream's `docs/OPERATIONS.md`, "Moving export
+    # storage to S3", and this chart's UPGRADING.md.
+    backend: "filesystem"
+
+    # @schema
+    # additionalProperties: true
+    # @schema
+    # -- The volume behind `backend: filesystem`. Parts on it are personal data in the clear, so it
+    # is mounted only into `privacy` (read-write) and `api` (read-only).
+    persistence:
+      # @schema
+      # type: string
+      # @schema
+      # -- An existing PersistentVolumeClaim to use instead of the one the chart creates.
+      existingClaim: ""
+
+      # @schema
+      # type: [string, "null"]
+      # @schema
+      # -- Storage class of the chart's claim. Empty uses the cluster default.
+      storageClass: ""
+
+      # @schema
+      # type: array
+      # items:
+      #   enum: [ReadWriteOnce, ReadWriteOncePod, ReadWriteMany, ReadOnlyMany]
+      # @schema
+      # -- Access modes of the chart's claim. With `ReadWriteOnce`, `api` and `privacy` must run
+      # on one node to share it, so the chart adds a required pod affinity from `api` to
+      # `privacy` and refuses more than one `privacy` replica. `ReadWriteMany` lifts both.
+      accessModes:
+        - ReadWriteOnce
+
+      # @schema
+      # type: string
+      # @schema
+      # -- Size of the chart's claim. Volumes are bounded by `artifactTtlSecs` and `maxDownloads`,
+      # so this is roughly a week of exports.
+      size: 5Gi
+
+      # @schema
+      # type: object
+      # additionalProperties:
+      #   type: string
+      # @schema
+      # -- Extra annotations on the chart's claim.
+      annotations: {}
+
+    # @schema
+    # # @config projection privacy.blob.bucket optional
+    # type: [string, 'null']
+    # @schema
+    # -- Bucket the blobs go into. It must exist. Required with `backend = "s3"`
+    # (`privacy.blob.bucket`).
+    bucket: ""
+
+    # @schema
+    # # @config projection privacy.blob.endpoint optional
+    # type: [string, 'null']
+    # @schema
+    # -- Base URL of the S3 service, such as `https://s3.eu-central-1.amazonaws.com` or
+    # `http://rustfs:9000`; such a service root needs `path_style = true`, and without it the
+    # endpoint must be the bucket's own URL. Empty uses AWS's endpoint for the region.
+    # `http://` only on a private network: the bucket holds subject data
+    # (`privacy.blob.endpoint`).
+    # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+    endpoint: null
+
+    # @schema
+    # # @config projection privacy.blob.path_style optional
+    # type: [boolean, 'null']
+    # @schema
+    # -- Address the bucket in the path instead of the host name. Required when `endpoint` is a
+    # service root rather than the bucket's own URL, as with most self-hosted servers
+    # (`privacy.blob.path_style`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `false`.
+    pathStyle: null
+
+    # @schema
+    # # @config projection privacy.blob.prefix optional
+    # type: [string, 'null']
+    # @schema
+    # -- Key prefix every blob is stored under, so one bucket can serve several deployments:
+    # lowercase letters, digits, `.`, `_`, `-` and `/` (`privacy.blob.prefix`).
+    # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+    prefix: null
+
+    # @schema
+    # # @config projection privacy.blob.region optional
+    # type: [string, 'null']
+    # @schema
+    # -- Signing region (`privacy.blob.region`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `us-east-1`.
+    region: null
+
+    # @schema
+    # type: [string, 'null']
+    # @schema
+    # -- Secret access key. Required with `backend = "s3"` (`privacy.blob.secret_access_key`).
+    # Delivered as the secrets-directory file `privacy__blob__secret_access_key`.
+    secretAccessKey: ""
+
+  # @schema
+  # # @config projection privacy.blob_root optional
+  # type: [string, 'null']
+  # @schema
+  # -- Directory the `privacy` service writes parts, sealed volumes and the ledger to, and `api`
+  # reads volumes from (`privacy.blob_root`). Also the path the chart mounts
+  # `blob.persistence` at, so the two cannot disagree. Unused with `blob.backend: s3`.
+  blobRoot: "/var/lib/tankovault/privacy"
+
+  # @schema
+  # # @config structured privacy.classes optional
+  # type: [array, 'null']
+  # items:
+  #   type: string
+  # @schema
+  # -- Task classes this worker claims: `privacy.control`, `privacy.light`, `privacy.heavy`
+  # (`privacy.classes`).
+  # @default -- `null` (unset): the key is left out and the image default applies, `[privacy.control, privacy.light, privacy.heavy]`.
+  classes: null
+
+  # @schema
+  # # @config projection privacy.concurrency optional
+  # type: [integer, 'null']
+  # minimum: 0
+  # maximum: 4294967295
+  # @schema
+  # -- Tasks run at once (`privacy.concurrency`).
+  # @default -- `null` (unset): the key is left out and the image default applies, `4`.
+  concurrency: null
+
+  # @schema
+  # # @config projection privacy.erase_batch_rows optional
+  # type: [integer, 'null']
+  # minimum: 1
+  # @schema
+  # -- Most rows one erase batch deletes; each batch is its own short transaction
+  # (`privacy.erase_batch_rows`).
+  # @default -- `null` (unset): the key is left out and the image default applies, `1000`.
+  eraseBatchRows: null
+
+  # @schema
+  # # @config projection privacy.erase_lock_timeout_ms optional
+  # type: [integer, 'null']
+  # minimum: 1
+  # @schema
+  # -- Milliseconds an erase batch waits for a lock before it gives up and its task retries
+  # (`privacy.erase_lock_timeout_ms`).
+  # @default -- `null` (unset): the key is left out and the image default applies, `2000`.
+  eraseLockTimeoutMs: null
+
+  # @schema
+  # # @config projection privacy.heavy_cost optional
+  # type: [integer, 'null']
+  # minimum: 0
+  # @schema
+  # -- Partitions estimated above this many rows go to the heavy class (`privacy.heavy_cost`).
+  # @default -- `null` (unset): the key is left out and the image default applies, `50000`.
+  heavyCost: null
+
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- The key-encryption keys export volumes are sealed under: `privacy` seals with `current`,
+  # `api` opens with any of `keys`. Both services refuse to start without them.
+  kek:
+    # @schema
+    # # @config projection privacy.kek.current
+    # type: string
+    # @schema
+    # -- Id of the key that seals new volumes (`privacy.kek.current`). Must name an entry of
+    # `keys`. Lowercase, because the id is also the file name the key is delivered under.
+    current: v1
+
+    # @schema
+    # type: object
+    # propertyNames:
+    #   pattern: ^[a-z0-9_]+$
+    # additionalProperties:
+    #   type: string
+    # @schema
+    # -- The keys, by id: base64 (standard alphabet) of exactly 32 bytes each, `openssl rand
+    # -base64 32` (`privacy.kek.keys`). An empty value is generated and remembered. Each is
+    # delivered as the secrets-directory file `privacy__kek__keys__<id>`, and with
+    # `existingSecret` the ids listed here are the keys projected from it. Rotate by adding an id,
+    # pointing `current` at it, and dropping the old one once `artifactTtlSecs` has passed.
+    # Losing a key makes the volumes it sealed undownloadable.
+    keys:
+      v1: ""
+
+  # @schema
+  # # @config projection privacy.lease_secs optional
+  # type: [integer, 'null']
+  # minimum: 0
+  # @schema
+  # -- Seconds a claimed task is leased for before another worker may take it over
+  # (`privacy.lease_secs`).
+  # @default -- `null` (unset): the key is left out and the image default applies, `60`.
+  leaseSecs: null
+
+  # @schema
+  # type: [string, 'null']
+  # @schema
+  # -- Base64 (standard alphabet) key, at least 32 bytes, the erasure ledger digests account ids
+  # under. Required: the service refuses to start without a usable one. Never reuse the
+  # password pepper; losing it stops `reapply-erasures` from recognising erased accounts
+  # (`privacy.ledger_key`). Delivered as the secrets-directory file `privacy__ledger_key`.
+  # Generated and remembered when empty; keep a copy with the backups' own secrets.
+  ledgerKey: ""
+
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- How `privacy` connects to PostgreSQL. Upstream runs it as `tankovault_privacy`, a role that
+  # holds only what `tankovault_grant_privacy_role()` grants (migration 0074) — every `migrate`
+  # re-applies the grants. The role name is fixed upstream.
+  database:
+    # @schema
+    # type: boolean
+    # @schema
+    # -- Connect as `tankovault_privacy` rather than the owner role every other service uses.
+    # `false` gives `privacy` the shared `database.url`.
+    dedicatedRole: true
+
+    # @schema
+    # type: [boolean, "null"]
+    # @schema
+    # -- Create the role and set its password from an `ensure-db-role` initContainer on every
+    # `privacy` pod start, connected with the owner's database URL (it needs `CREATEROLE`), and
+    # grant it when the schema already exists. `null` does so whenever the chart builds the role's
+    # URL itself — the bundled PostgreSQL, or `externalDatabase.url` — and not when `url` or
+    # `existingSecret` below supply it. Runs `psql` from `postgresql.image`.
+    createRole: null
+
+    # @schema
+    # type: string
+    # @schema
+    # -- The role's password. Generated and remembered when empty. Alphanumeric only: it is spliced
+    # into the URL unescaped. With the global `existingSecret` it is read from its
+    # `privacy__database__password` key, and the URL from `privacy__database__url`.
+    password: ""
+
+    # @schema
+    # type: string
+    # @schema
+    # -- The role's full connection URL, for a role the operator manages. Overrides the derived one
+    # and turns `createRole` off unless it is set explicitly, which is refused.
+    url: ""
+
+    # @schema
+    # type: string
+    # @schema
+    # -- An existing Secret holding the role's connection URL, for an `externalDatabase` whose own
+    # URL is in a Secret the chart cannot read to derive from.
+    existingSecret: ""
+
+    # @schema
+    # type: string
+    # @schema
+    # -- Key in `existingSecret` holding the URL.
+    urlKey: url
+
+  # @schema
+  # # @config projection privacy.ledger_retention_days optional
+  # type: [integer, 'null']
+  # minimum: 1
+  # @schema
+  # -- Days an erasure ledger entry is kept. At least `backup_retention_days`, so no backup that
+  # could bring an erased account back outlives the entry that erases it again
+  # (`privacy.ledger_retention_days`).
+  # @default -- `null` (unset): the key is left out and the image default applies, `400`.
+  ledgerRetentionDays: null
+
+  # @schema
+  # # @config projection privacy.max_attempts optional
+  # type: [integer, 'null']
+  # minimum: 0
+  # maximum: 4294967295
+  # @schema
+  # -- Attempts each task of a job gets before the job fails (`privacy.max_attempts`).
+  # @default -- `null` (unset): the key is left out and the image default applies, `5`.
+  maxAttempts: null
+
+  # @schema
+  # # @config projection privacy.max_downloads optional
+  # type: [integer, 'null']
+  # minimum: 1
+  # maximum: 4294967295
+  # @schema
+  # -- Downloads each volume allows (`privacy.max_downloads`).
+  # @default -- `null` (unset): the key is left out and the image default applies, `5`.
+  maxDownloads: null
+
+  # @schema
+  # # @config projection privacy.max_in_flight_per_job optional
+  # type: [integer, 'null']
+  # minimum: 0
+  # maximum: 4294967295
+  # @schema
+  # -- Most tasks of one job leased at once, so one job cannot take every worker
+  # (`privacy.max_in_flight_per_job`).
+  # @default -- `null` (unset): the key is left out and the image default applies, `4`.
+  maxInFlightPerJob: null
+
+  # @schema
+  # # @config projection privacy.max_task_cost optional
+  # type: [integer, 'null']
+  # minimum: 0
+  # @schema
+  # -- Largest partition, in estimated rows, this worker claims (`privacy.max_task_cost`).
+  # @default -- `null` (unset): the key is left out and the image default applies, `1000000`.
+  maxTaskCost: null
+
+  # @schema
+  # # @config projection privacy.orphan_grace_secs optional
+  # type: [integer, 'null']
+  # minimum: 3600
+  # @schema
+  # -- Seconds before a blob nothing refers to is deleted. At least an hour
+  # (`privacy.orphan_grace_secs`).
+  # @default -- `null` (unset): the key is left out and the image default applies, `86400`.
+  orphanGraceSecs: null
+
+  # @schema
+  # # @config projection privacy.part_bytes optional
+  # type: [integer, 'null']
+  # minimum: 0
+  # @schema
+  # -- Approximate most bytes in one part file, counted as stored row size
+  # (`privacy.part_bytes`).
+  # @default -- `null` (unset): the key is left out and the image default applies, `16777216`.
+  partBytes: null
+
+  # @schema
+  # # @config projection privacy.part_rows optional
+  # type: [integer, 'null']
+  # minimum: 0
+  # @schema
+  # -- Most rows in one part file (`privacy.part_rows`).
+  # @default -- `null` (unset): the key is left out and the image default applies, `10000`.
+  partRows: null
+
+  # @schema
+  # # @config projection privacy.reconcile_interval_secs optional
+  # type: [integer, 'null']
+  # minimum: 1
+  # @schema
+  # -- Seconds between passes that copy erasure ledger rows missing from the blob-store ledger,
+  # sweep expired entries and audit failed erasures (`privacy.reconcile_interval_secs`).
+  # @default -- `null` (unset): the key is left out and the image default applies, `300`.
+  reconcileIntervalSecs: null
+
+  # @schema
+  # # @config projection privacy.restriction_lift_notice_days optional
+  # type: [integer, 'null']
+  # minimum: 1
+  # maximum: 90
+  # @schema
+  # -- Days between telling a subject that a restriction of processing will be lifted and the
+  # lift taking effect (GDPR Art. 18(3)). 1 to 90 (`privacy.restriction_lift_notice_days`).
+  # @default -- `null` (unset): the key is left out and the image default applies, `14`.
+  restrictionLiftNoticeDays: null
+
+  # @schema
+  # # @config projection privacy.sweeper_interval_secs optional
+  # type: [integer, 'null']
+  # minimum: 1
+  # @schema
+  # -- Seconds between sweeps for expired and orphaned blobs (`privacy.sweeper_interval_secs`).
+  # @default -- `null` (unset): the key is left out and the image default applies, `300`.
+  sweeperIntervalSecs: null
+
+  # @schema
+  # # @config projection privacy.ticket_ttl_secs optional
+  # type: [integer, 'null']
+  # minimum: 1
+  # maximum: 3600
+  # @schema
+  # -- Seconds a download ticket can be redeemed for (`privacy.ticket_ttl_secs`).
+  # @default -- `null` (unset): the key is left out and the image default applies, `60`.
+  ticketTtlSecs: null
 
 # @schema
 # additionalProperties: true

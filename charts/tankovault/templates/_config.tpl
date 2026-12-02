@@ -331,7 +331,7 @@ channels:
   timeout_secs: {{ $ctx.Values.channels.timeoutSecs }}
   {{- end }}
 {{- end }}
-{{- if has $service (list "api" "controlPlane" "notifier" "sync" "worker") }}
+{{- if has $service (list "api" "controlPlane" "notifier" "privacy" "sync" "worker") }}
 database:
   {{- include "tankovault.database.config" $ctx | nindent 2 }}
 {{- end }}
@@ -419,7 +419,7 @@ scheduler:
   {{- . | nindent 2 }}
 {{- end }}
 {{- end }}
-{{- if eq $service "api" }}
+{{- if has $service (list "api" "privacy") }}
 audit:
   {{- if not (kindIs "invalid" $ctx.Values.audit.enabled) }}
   enabled: {{ $ctx.Values.audit.enabled }}
@@ -538,7 +538,7 @@ render:
   user_agent: {{ . | quote }}
   {{- end }}
 {{- end }}
-{{- if or (eq $service "api") (eq $service "challengeSolver") (eq $service "controlPlane") (eq $service "notifier") (eq $service "render") (eq $service "sync") (eq $service "worker") }}
+{{- if or (eq $service "api") (eq $service "challengeSolver") (eq $service "controlPlane") (eq $service "notifier") (eq $service "privacy") (eq $service "render") (eq $service "sync") (eq $service "worker") }}
 security:
   cors:
     {{- if not (kindIs "invalid" $ctx.Values.security.cors.allowCredentials) }}
@@ -572,6 +572,121 @@ security:
   {{- if not (kindIs "invalid" $ctx.Values.security.trustRequestId) }}
   trust_request_id: {{ $ctx.Values.security.trustRequestId }}
   {{- end }}
+{{- end }}
+{{- if has $service (list "api" "privacy") }}
+{{- $privacy := $ctx.Values.privacy }}
+privacy:
+  {{- with include "tankovault.privacy.blobConfig" $ctx }}
+  blob:
+    {{- . | nindent 4 }}
+  {{- end }}
+  {{- if ne $privacy.blob.backend "s3" }}
+  blob_root: {{ $privacy.blobRoot | quote }}
+  {{- end }}
+  kek:
+    current: {{ $privacy.kek.current | quote }}
+  {{- if eq $service "api" }}
+  {{- if not (kindIs "invalid" $privacy.maxAttempts) }}
+  max_attempts: {{ $privacy.maxAttempts | int64 }}
+  {{- end }}
+  {{- if not (kindIs "invalid" $privacy.restrictionLiftNoticeDays) }}
+  restriction_lift_notice_days: {{ $privacy.restrictionLiftNoticeDays | int64 }}
+  {{- end }}
+  {{- if not (kindIs "invalid" $privacy.ticketTtlSecs) }}
+  ticket_ttl_secs: {{ $privacy.ticketTtlSecs | int64 }}
+  {{- end }}
+  {{- else }}
+  {{- if not (kindIs "invalid" $privacy.archive.volumeMaxBytes) }}
+  archive:
+    volume_max_bytes: {{ $privacy.archive.volumeMaxBytes | int64 }}
+  {{- end }}
+  {{- with $privacy.classes }}
+  classes:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- if not (kindIs "invalid" $privacy.artifactTtlSecs) }}
+  artifact_ttl_secs: {{ $privacy.artifactTtlSecs | int64 }}
+  {{- end }}
+  {{- if not (kindIs "invalid" $privacy.backupRetentionDays) }}
+  backup_retention_days: {{ $privacy.backupRetentionDays | int64 }}
+  {{- end }}
+  {{- if not (kindIs "invalid" $privacy.concurrency) }}
+  concurrency: {{ $privacy.concurrency | int64 }}
+  {{- end }}
+  {{- if not (kindIs "invalid" $privacy.eraseBatchRows) }}
+  erase_batch_rows: {{ $privacy.eraseBatchRows | int64 }}
+  {{- end }}
+  {{- if not (kindIs "invalid" $privacy.eraseLockTimeoutMs) }}
+  erase_lock_timeout_ms: {{ $privacy.eraseLockTimeoutMs | int64 }}
+  {{- end }}
+  {{- if not (kindIs "invalid" $privacy.heavyCost) }}
+  heavy_cost: {{ $privacy.heavyCost | int64 }}
+  {{- end }}
+  {{- if not (kindIs "invalid" $privacy.leaseSecs) }}
+  lease_secs: {{ $privacy.leaseSecs | int64 }}
+  {{- end }}
+  {{- if not (kindIs "invalid" $privacy.ledgerRetentionDays) }}
+  ledger_retention_days: {{ $privacy.ledgerRetentionDays | int64 }}
+  {{- end }}
+  {{- if not (kindIs "invalid" $privacy.maxDownloads) }}
+  max_downloads: {{ $privacy.maxDownloads | int64 }}
+  {{- end }}
+  {{- if not (kindIs "invalid" $privacy.maxInFlightPerJob) }}
+  max_in_flight_per_job: {{ $privacy.maxInFlightPerJob | int64 }}
+  {{- end }}
+  {{- if not (kindIs "invalid" $privacy.maxTaskCost) }}
+  max_task_cost: {{ $privacy.maxTaskCost | int64 }}
+  {{- end }}
+  {{- if not (kindIs "invalid" $privacy.orphanGraceSecs) }}
+  orphan_grace_secs: {{ $privacy.orphanGraceSecs | int64 }}
+  {{- end }}
+  {{- if not (kindIs "invalid" $privacy.partBytes) }}
+  part_bytes: {{ $privacy.partBytes | int64 }}
+  {{- end }}
+  {{- if not (kindIs "invalid" $privacy.partRows) }}
+  part_rows: {{ $privacy.partRows | int64 }}
+  {{- end }}
+  {{- if not (kindIs "invalid" $privacy.reconcileIntervalSecs) }}
+  reconcile_interval_secs: {{ $privacy.reconcileIntervalSecs | int64 }}
+  {{- end }}
+  {{- if not (kindIs "invalid" $privacy.sweeperIntervalSecs) }}
+  sweeper_interval_secs: {{ $privacy.sweeperIntervalSecs | int64 }}
+  {{- end }}
+  {{- end }}
+{{- end }}
+{{- end -}}
+
+{{/*
+The `[privacy.blob]` block, identical in the `api` and `privacy` documents.
+
+Upstream requires the two services to agree on the backend and its bucket — `privacy` writes what
+`api` streams — so the chart renders both from one define rather than letting a per-service
+override of either drift. The S3 credentials are not here: they travel the secrets directory.
+
+Args: ctx (root).
+*/}}
+{{- define "tankovault.privacy.blobConfig" -}}
+{{- $blob := .Values.privacy.blob -}}
+backend: {{ $blob.backend | quote }}
+{{- /*
+  The S3 settings are written whenever they are set, not only under `backend = "s3"`: the image
+  reads them only for that backend, and writing them regardless keeps a switch of the backend a
+  one-value change rather than a value that silently waits for another.
+*/}}
+{{- with $blob.bucket }}
+bucket: {{ . | quote }}
+{{- end }}
+{{- with $blob.endpoint }}
+endpoint: {{ . | quote }}
+{{- end }}
+{{- if not (kindIs "invalid" $blob.pathStyle) }}
+path_style: {{ $blob.pathStyle }}
+{{- end }}
+{{- with $blob.prefix }}
+prefix: {{ . | quote }}
+{{- end }}
+{{- with $blob.region }}
+region: {{ . | quote }}
 {{- end }}
 {{- end -}}
 

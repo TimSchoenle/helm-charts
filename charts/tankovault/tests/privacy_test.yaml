@@ -1,0 +1,332 @@
+suite: test the privacy service and its credentials
+# TankoVault v12 adds a tenth service, `privacy`, which runs personal-data export and erasure jobs.
+# These pin what the chart has to get right for it: the export keys reach both `api` and `privacy`
+# and nothing else, the service connects as its own database role and never holds the owner's URL,
+# the blob volume is shared read-write/read-only, and the configuration both services must agree
+# on is rendered from one value.
+templates:
+  - deployment.yaml
+  - configmap.yaml
+  - secret.yaml
+  - pvc-privacy.yaml
+  - serviceaccount.yaml
+values:
+  - ../ci/default.yaml
+set:
+  privacy.kek.keys.v1: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+  privacy.ledgerKey: bGVkZ2VyLWtleS0wMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1
+  privacy.database.password: probePrivacyPassword
+tests:
+  - it: deploys the privacy service on its own port
+    template: deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-tankovault-privacy
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].ports[0]
+          value:
+            name: http
+            containerPort: 8086
+            protocol: TCP
+
+  - it: stores the export key, the ledger key and the role's URL derived from externalDatabase.url
+    template: secret.yaml
+    asserts:
+      - equal:
+          path: stringData.privacy__kek__keys__v1
+          value: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      - equal:
+          path: stringData.privacy__ledger_key
+          value: bGVkZ2VyLWtleS0wMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1
+      - equal:
+          path: stringData.privacy__database__url
+          value: postgres://tankovault_privacy:probePrivacyPassword@postgresql.example.com:5432/tankovault
+      - equal:
+          path: stringData.privacy__database__password
+          value: probePrivacyPassword
+
+  - it: projects the role's URL onto database__url, and never the owner's, into the privacy container
+    template: deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-tankovault-privacy
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes[?(@.name == "secrets")].projected.sources[0].secret.items
+          content:
+            key: privacy__database__url
+            path: database__url
+      - notContains:
+          path: spec.template.spec.volumes[?(@.name == "secrets")].projected.sources[0].secret.items
+          content:
+            key: database__url
+            path: database__url
+      - contains:
+          path: spec.template.spec.volumes[?(@.name == "secrets")].projected.sources[0].secret.items
+          content:
+            key: privacy__kek__keys__v1
+            path: privacy__kek__keys__v1
+      - contains:
+          path: spec.template.spec.volumes[?(@.name == "secrets")].projected.sources[0].secret.items
+          content:
+            key: privacy__ledger_key
+            path: privacy__ledger_key
+
+  - it: creates the role from an initContainer that alone holds the owner's URL
+    template: deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-tankovault-privacy
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: ensure-db-role
+      - matchRegex:
+          path: spec.template.spec.initContainers[0].image
+          pattern: '^pgvector/pgvector:pg18@sha256:'
+      - matchRegex:
+          path: spec.template.spec.initContainers[0].command[2]
+          pattern: 'format\(''ALTER ROLE tankovault_privacy LOGIN PASSWORD %L'', :''privacy_password''\)'
+      - equal:
+          path: spec.template.spec.volumes[?(@.name == "db-role-secrets")].projected.sources[0].secret.items
+          value:
+            - key: database__url
+              path: database__url
+            - key: privacy__database__password
+              path: privacy__database__password
+
+  - it: leaves the role to the operator when its URL is given
+    template: deployment.yaml
+    set:
+      privacy.database.url: postgres://tankovault_privacy:own@db.example.com:5432/tankovault
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-tankovault-privacy
+    asserts:
+      - notExists:
+          path: spec.template.spec.initContainers
+      - notExists:
+          path: spec.template.spec.volumes[?(@.name == "db-role-secrets")]
+
+  - it: gives privacy the owner's URL without a dedicated role
+    template: deployment.yaml
+    set:
+      privacy.database.dedicatedRole: false
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-tankovault-privacy
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes[?(@.name == "secrets")].projected.sources[0].secret.items
+          content:
+            key: database__url
+            path: database__url
+      - notExists:
+          path: spec.template.spec.initContainers
+
+  - it: hands api the export keys but not the ledger key or the role's URL
+    template: deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-tankovault-api
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes[?(@.name == "secrets")].projected.sources[0].secret.items
+          content:
+            key: privacy__kek__keys__v1
+            path: privacy__kek__keys__v1
+      - notContains:
+          path: spec.template.spec.volumes[?(@.name == "secrets")].projected.sources[0].secret.items
+          content:
+            key: privacy__ledger_key
+            path: privacy__ledger_key
+      - notContains:
+          path: spec.template.spec.volumes[?(@.name == "secrets")].projected.sources[0].secret.items
+          content:
+            key: privacy__database__url
+            path: database__url
+
+  - it: never hands the export keys to a service that does not read them
+    template: deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-tankovault-worker
+    asserts:
+      - notContains:
+          path: spec.template.spec.volumes[?(@.name == "secrets")].projected.sources[0].secret.items
+          content:
+            key: privacy__kek__keys__v1
+            path: privacy__kek__keys__v1
+
+  - it: mounts the blob volume read-write into privacy and read-only into api
+    template: deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: privacy-blobs
+            mountPath: /var/lib/tankovault/privacy
+            readOnly: false
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-tankovault-privacy
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: privacy-blobs
+            mountPath: /var/lib/tankovault/privacy
+            readOnly: true
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-tankovault-api
+      - equal:
+          path: spec.template.spec.volumes[?(@.name == "privacy-blobs")].persistentVolumeClaim.readOnly
+          value: true
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-tankovault-api
+
+  - it: keeps api on the privacy pod's node while the volume is ReadWriteOnce
+    template: deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-tankovault-api
+    asserts:
+      - equal:
+          path: spec.template.spec.affinity.podAffinity.requiredDuringSchedulingIgnoredDuringExecution[0]
+          value:
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: tankovault-privacy
+                app.kubernetes.io/instance: RELEASE-NAME
+            topologyKey: kubernetes.io/hostname
+
+  - it: lets api schedule anywhere on a ReadWriteMany volume
+    template: deployment.yaml
+    set:
+      privacy.blob.persistence.accessModes: [ReadWriteMany]
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-tankovault-api
+    asserts:
+      - notExists:
+          path: spec.template.spec.affinity.podAffinity
+
+  - it: creates a claim that outlives the release
+    template: pvc-privacy.yaml
+    asserts:
+      - equal:
+          path: metadata.annotations["helm.sh/resource-policy"]
+          value: keep
+      - equal:
+          path: spec.accessModes
+          value: [ReadWriteOnce]
+
+  - it: renders the same blob store and current key into api and privacy
+    template: configmap.yaml
+    set:
+      privacy.blob.backend: s3
+      privacy.blob.bucket: tankovault-privacy
+      privacy.blob.endpoint: https://s3.example.com
+      privacy.blob.accessKeyId: probe-access-key
+      privacy.blob.secretAccessKey: probe-secret-key
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '\[privacy\.blob\]\nbackend = "s3"\nbucket = "tankovault-privacy"\nendpoint = "https://s3.example.com"'
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-tankovault-api-config
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '\[privacy\.blob\]\nbackend = "s3"\nbucket = "tankovault-privacy"\nendpoint = "https://s3.example.com"'
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-tankovault-privacy-config
+      - notMatchRegex:
+          path: data["config.toml"]
+          pattern: blob_root
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-tankovault-privacy-config
+
+  - it: mounts nothing and creates no claim with the S3 backend
+    templates:
+      - deployment.yaml
+      - pvc-privacy.yaml
+    set:
+      privacy.blob.backend: s3
+      privacy.blob.bucket: tankovault-privacy
+      privacy.blob.accessKeyId: probe-access-key
+      privacy.blob.secretAccessKey: probe-secret-key
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: pvc-privacy.yaml
+      - notExists:
+          path: spec.template.spec.volumes[?(@.name == "privacy-blobs")]
+        template: deployment.yaml
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-tankovault-api
+
+  - it: refuses a current key with no entry
+    template: serviceaccount.yaml
+    set:
+      privacy.kek.current: v2
+    asserts:
+      - failedTemplate:
+          errorPattern: "privacy.kek.current is \"v2\", but privacy.kek.keys has no entry"
+
+  - it: refuses an export key that is not 32 bytes
+    template: serviceaccount.yaml
+    set:
+      privacy.kek.keys.v1: c2hvcnQ=
+    asserts:
+      - failedTemplate:
+          errorPattern: "privacy.kek.keys.v1 must be base64 of exactly 32 bytes"
+
+  - it: refuses S3 without a bucket
+    template: serviceaccount.yaml
+    set:
+      privacy.blob.backend: s3
+      privacy.blob.accessKeyId: probe-access-key
+      privacy.blob.secretAccessKey: probe-secret-key
+    asserts:
+      - failedTemplate:
+          errorPattern: "privacy.blob.backend=s3 needs privacy.blob.bucket"
+
+  - it: refuses a missing backup retention
+    template: serviceaccount.yaml
+    set:
+      privacy.backupRetentionDays: null
+    asserts:
+      - failedTemplate:
+          errorPattern: "privacy.backupRetentionDays is required"
+
+  - it: refuses a ledger kept shorter than the backups
+    template: serviceaccount.yaml
+    set:
+      privacy.backupRetentionDays: 30
+      privacy.ledgerRetentionDays: 10
+    asserts:
+      - failedTemplate:
+          errorPattern: "privacy.ledgerRetentionDays must be at least privacy.backupRetentionDays"
+
+  - it: refuses a second privacy replica on a ReadWriteOnce volume
+    template: serviceaccount.yaml
+    set:
+      services.privacy.replicaCount: 2
+    asserts:
+      - failedTemplate:
+          errorPattern: "services.privacy runs more than one replica on a ReadWriteOnce blob volume"
+
+  - it: refuses a dedicated role it cannot derive a URL for
+    template: serviceaccount.yaml
+    set:
+      externalDatabase.url: ""
+      externalDatabase.existingSecret: tankovault-database
+    asserts:
+      - failedTemplate:
+          errorPattern: "the chart cannot derive the `tankovault_privacy` role's URL"

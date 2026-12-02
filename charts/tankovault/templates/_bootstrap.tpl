@@ -352,3 +352,62 @@ spec:
   template:
     {{- $podTemplate | nindent 4 }}
 {{- end -}}
+
+{{/*
+The `ensure-db-role` initContainer of the `privacy` pod: creates `tankovault_privacy`, sets its
+password, and grants it when the schema already exists.
+
+Upstream's `deploy/postgres/initdb/10-privacy-role.sh`, run with the owner's URL instead of the
+image's init hook, because a PostgreSQL init script runs only on an empty data directory and every
+release upgrading to v12 already has one. Idempotent: the role is created once and its password
+reset on every start, which is what keeps a password rotated in the Secret in step with the
+server. It runs before `migrate`, which grants the role (`tankovault_grant_privacy_role()`); the
+grant here covers `bootstrap.migrate.mode=job`, where the migration ran before this pod existed.
+
+The owner's URL and the role's password are projected into a volume of this container's own, so
+the `privacy` container never holds the owner's credential. The password reaches `psql` as a
+variable quoted by `format('%L')`, never spliced into SQL text.
+
+`psql` comes from `postgresql.image`, the one image in this chart that carries it.
+
+Args: ctx (root).
+*/}}
+{{- define "tankovault.ensureDbRoleContainer" -}}
+{{- $root := . -}}
+{{- $values := include "tankovault.bootstrapValues" $root | fromYaml -}}
+{{- $_ := set $values "image" (merge (deepCopy $root.Values.postgresql.image) (deepCopy ($root.Values.image | default dict))) -}}
+{{- $ctx := dict "Values" $values "Chart" $root.Chart "Release" $root.Release "Capabilities" $root.Capabilities "Template" $root.Template "Files" $root.Files -}}
+{{- $dir := $root.Values.configReload.secretsDir -}}
+{{- include "common.container" (dict
+      "ctx" $ctx
+      "name" "ensure-db-role"
+      "command" (list "sh" "-c" (printf `set -eu
+psql "$(cat %s/database__url)" -v ON_ERROR_STOP=1 -v privacy_password="$(cat %s/privacy__database__password)" <<'SQL'
+SELECT 'CREATE ROLE tankovault_privacy LOGIN'
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tankovault_privacy') \gexec
+SELECT format('ALTER ROLE tankovault_privacy LOGIN PASSWORD %%L', :'privacy_password') \gexec
+SELECT 'SELECT tankovault_grant_privacy_role()'
+WHERE EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'tankovault_grant_privacy_role') \gexec
+SQL
+` $dir $dir))
+      "env" (list (dict "name" "HOME" "value" "/tmp"))
+      "volumeMounts" (list (dict "name" "db-role-secrets" "mountPath" $dir "readOnly" true))
+    ) -}}
+{{- end -}}
+
+{{/*
+The volume `ensure-db-role` reads: the owner's URL, through the same projection every other
+reader of it uses (so `externalDatabase.existingSecret` is honoured), and the role's password.
+
+Args: ctx (root).
+*/}}
+{{- define "tankovault.ensureDbRoleVolumes" -}}
+- name: db-role-secrets
+  projected:
+    defaultMode: 0400
+    sources:
+      {{- include "tankovault.secretSources" (dict
+            "ctx" .
+            "keys" (list "database__url" "privacy__database__password")
+          ) | nindent 6 }}
+{{- end -}}

@@ -53,7 +53,7 @@ Args: the user (service slug).
 {{/*
 The bundled NATS server configuration under per-service users.
 
-The `authorization` block is upstream's `deploy/nats/nats.conf` at v11.3.0, verbatim apart from
+The `authorization` block is upstream's `deploy/nats/nats.conf` at v12.1.0, verbatim apart from
 the password variables, which are spelt by `tankovault.natsPasswordEnv`. A new subject, consumer
 or JetStream call in a service fails with a permissions violation at runtime until it is added
 here, and nothing offline checks this against the code: diff it against upstream's file on every
@@ -64,8 +64,8 @@ is off, so the two shapes serve the same ports and the same store.
 */}}
 {{- define "tankovault.natsConf" -}}
 {{- $users := values (include "tankovault.natsUsers" . | fromYaml) | sortAlpha -}}
-{{- if ne (join "," $users) "api,control-plane,notifier,worker" -}}
-{{- fail (printf "tankovault.natsConf defines users api, control-plane, notifier and worker, but the services that need NATS are now %s; add or remove the matching `authorization` entries" (join ", " $users)) -}}
+{{- if ne (join "," $users) "api,control-plane,notifier,privacy,worker" -}}
+{{- fail (printf "tankovault.natsConf defines users api, control-plane, notifier, privacy and worker, but the services that need NATS are now %s; add or remove the matching `authorization` entries" (join ", " $users)) -}}
 {{- end -}}
 port: 4222
 http: 8222
@@ -168,6 +168,17 @@ authorization {
           ]
         }
         subscribe: { allow: ["_INBOX.>"] }
+      }
+    }
+
+    # Announces a finished personal-data export to its subject's open sessions. Core publish only:
+    # no JetStream, and nothing to read.
+    {
+      user: privacy
+      password: ${{ include "tankovault.natsPasswordEnv" "privacy" }}
+      permissions: {
+        publish: { allow: ["notify.user.>"] }
+        subscribe: { deny: [">"] }
       }
     }
   ]

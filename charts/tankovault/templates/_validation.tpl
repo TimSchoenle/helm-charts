@@ -469,6 +469,65 @@ changed from: it has no first-class value.
 {{- end -}}
 {{- end -}}
 
+{{- /*
+TankoVault v12's privacy features. Each of these is a refusal at boot upstream, or a pod that can
+never be scheduled; failing the render names the value instead.
+*/ -}}
+{{- $privacy := $ctx.Values.privacy -}}
+{{- if or $ctx.Values.services.api.enabled $ctx.Values.services.privacy.enabled -}}
+{{- if not (hasKey ($privacy.kek.keys | default dict) $privacy.kek.current) -}}
+{{- $errors = append $errors (printf "privacy.kek.current is %q, but privacy.kek.keys has no entry by that id. `api` and `privacy` refuse to start without the current key; add it to privacy.kek.keys (an empty value is generated)." $privacy.kek.current) -}}
+{{- end -}}
+{{- if $managed -}}
+{{- range $id, $value := ($privacy.kek.keys | default dict) -}}
+{{- if and $value (ne (len (b64dec $value)) 32) -}}
+{{- $errors = append $errors (printf "privacy.kek.keys.%s must be base64 of exactly 32 bytes (`openssl rand -base64 32`); upstream refuses anything else at boot." $id) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if eq $privacy.blob.backend "s3" -}}
+{{- if not $privacy.blob.bucket -}}
+{{- $errors = append $errors "privacy.blob.backend=s3 needs privacy.blob.bucket. The bucket must already exist; neither service creates it." -}}
+{{- end -}}
+{{- if and $managed (or (not $privacy.blob.accessKeyId) (not $privacy.blob.secretAccessKey)) -}}
+{{- $errors = append $errors "privacy.blob.backend=s3 needs privacy.blob.accessKeyId and privacy.blob.secretAccessKey (or both keys in `existingSecret`). Upstream refuses to start without them." -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if $ctx.Values.services.privacy.enabled -}}
+{{- if kindIs "invalid" $privacy.backupRetentionDays -}}
+{{- $errors = append $errors "privacy.backupRetentionDays is required: the privacy service refuses to start without it, because only you know how long your database backups are kept. Set it to that number of days." -}}
+{{- else if and (not (kindIs "invalid" $privacy.ledgerRetentionDays)) (lt (int64 $privacy.ledgerRetentionDays) (int64 $privacy.backupRetentionDays)) -}}
+{{- $errors = append $errors "privacy.ledgerRetentionDays must be at least privacy.backupRetentionDays: no backup that could bring an erased account back may outlive the ledger entry that erases it again. Upstream refuses this at boot." -}}
+{{- end -}}
+{{- if and $managed $privacy.ledgerKey (lt (len (b64dec $privacy.ledgerKey)) 32) -}}
+{{- $errors = append $errors "privacy.ledgerKey must be base64 of at least 32 bytes (`openssl rand -base64 32`), and never the password pepper." -}}
+{{- end -}}
+{{- $db := $privacy.database -}}
+{{- $source := include "tankovault.privacyDbSource" $ctx -}}
+{{- if and $db.createRole (has $source (list "value" "secret")) -}}
+{{- $errors = append $errors "privacy.database.createRole is set together with privacy.database.url or privacy.database.existingSecret. The chart can only set a password it also writes into the URL; manage that role yourself and leave createRole unset, or drop the URL to let the chart build one." -}}
+{{- end -}}
+{{- if and (eq $source "derived") $managed (not $ctx.Values.postgresql.enabled) (not $ctx.Values.externalDatabase.url) -}}
+{{- $errors = append $errors "privacy.database.dedicatedRole is on, but the database URL is in externalDatabase.existingSecret, so the chart cannot derive the `tankovault_privacy` role's URL from it. Set privacy.database.url or privacy.database.existingSecret, or privacy.database.dedicatedRole=false to connect as the owner." -}}
+{{- end -}}
+{{- if and $db.password (not (regexMatch "^[A-Za-z0-9]+$" $db.password)) -}}
+{{- $errors = append $errors "privacy.database.password must be alphanumeric: it is spliced into the connection URL unescaped." -}}
+{{- end -}}
+{{- if include "tankovault.privacyBlobOnVolume" $ctx -}}
+{{- $modes := $privacy.blob.persistence.accessModes -}}
+{{- if and (has "ReadWriteOncePod" $modes) $ctx.Values.services.api.enabled -}}
+{{- $errors = append $errors "privacy.blob.persistence.accessModes includes ReadWriteOncePod, but `api` and `privacy` both mount the blob volume. Use ReadWriteOnce (both pods are then scheduled onto one node) or ReadWriteMany, or privacy.blob.backend=s3." -}}
+{{- end -}}
+{{- if include "tankovault.privacyBlobSingleNode" $ctx -}}
+{{- $svc := $ctx.Values.services.privacy -}}
+{{- if or (gt (int $svc.replicaCount) 1) (and $svc.autoscaling $svc.autoscaling.enabled) -}}
+{{- $errors = append $errors "services.privacy runs more than one replica on a ReadWriteOnce blob volume. Its replicas would all have to share one node with `api`; use privacy.blob.persistence.accessModes=[ReadWriteMany] or privacy.blob.backend=s3 to scale it." -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{- if $errors -}}
 {{- fail (printf "\n\nTankoVault chart configuration is invalid:\n\n  - %s\n" (join "\n  - " $errors)) -}}
 {{- end -}}

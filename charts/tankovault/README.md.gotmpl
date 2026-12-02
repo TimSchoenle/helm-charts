@@ -215,7 +215,7 @@ whose name is *not* a configuration path: one token is read as `internal.caller.
 caller that presents it and as `internal.peers.<caller>.token` by each of its callees, so the
 Secret key is storage and the projected file name carries the configuration path.
 
-Every credential the nine images declare, and which of them read each one:
+Every credential the ten images declare, and which of them read each one:
 
 <!-- @config-credentials -->
 Every credential below is read from a **file in the secrets directory**, named for the
@@ -232,15 +232,19 @@ where a note below says otherwise.
 | `auth__password_pepper` | no | `auth.passwordPepper` | `api`, `bootstrap` | generated on a first install only — see above |
 | `channels__discord_webhook_url` | no | `channels.discordWebhookUrl` | `notifier` | `services.notifier.enabled`, for the Discord channel |
 | `channels__webhook_url` | no | `channels.webhookUrl` | `notifier` | `services.notifier.enabled`, for a generic webhook |
-| `database__url` | yes |  | `api`, `bootstrap`, `control-plane`, `notifier`, `sync`, `worker` | derived from `postgresql` or `externalDatabase`; set it only through `config` or an `existingSecret` |
+| `database__url` | yes |  | `api`, `bootstrap`, `control-plane`, `notifier`, `privacy`, `sync`, `worker` | derived from `postgresql` or `externalDatabase`; set it only through `config` or an `existingSecret` |
 | `email__password` | no | `email.password` | `api`, `notifier` | with `email.host` |
 | `email__url` | no |  | `api`, `notifier` | not surfaced as a value; write it into `config` or the Secret |
-| `internal__caller__token` | no |  | `api`, `challenge-solver`, `control-plane`, `notifier`, `render`, `sync`, `worker` | `internal.identity=token`; stored under the Secret key `internal__tokens__<caller>` and projected to this file name, one per caller — see above |
-| `internal__token` | no |  | `api`, `challenge-solver`, `control-plane`, `notifier`, `render`, `sync`, `worker` | the pre-4.0 shared token, refused at boot upstream; see the migration note above |
-| `nats__url` | yes |  | `api`, `control-plane`, `notifier`, `worker` | derived from `nats` or `externalNats` |
-| `redis__url` | no |  | `api`, `control-plane` | derived from `redis` or `externalRedis` |
+| `internal__caller__token` | no |  | `api`, `challenge-solver`, `control-plane`, `notifier`, `privacy`, `render`, `sync`, `worker` | `internal.identity=token`; stored under the Secret key `internal__tokens__<caller>` and projected to this file name, one per caller — see above |
+| `internal__token` | no |  | `api`, `challenge-solver`, `control-plane`, `notifier`, `privacy`, `render`, `sync`, `worker` | the pre-4.0 shared token, refused at boot upstream; see the migration note above |
+| `nats__url` | yes |  | `api`, `control-plane`, `notifier`, `privacy`, `worker` | derived from `nats` or `externalNats` |
+| `privacy__blob__access_key_id` | no | `privacy.blob.accessKeyId` | `api`, `privacy` | `privacy.blob.backend=s3` |
+| `privacy__blob__secret_access_key` | no | `privacy.blob.secretAccessKey` | `api`, `privacy` | `privacy.blob.backend=s3` |
+| `privacy__kek__keys` | no |  | `api`, `privacy` | always (`api` and `privacy`); one Secret key `privacy__kek__keys__<id>` per id in `privacy.kek.keys`, generated when empty |
+| `privacy__ledger_key` | no | `privacy.ledgerKey` | `privacy` | `services.privacy.enabled`; generated when empty |
+| `redis__url` | no |  | `api`, `control-plane`, `privacy` | derived from `redis` or `externalRedis` |
 | `seed_admin_password` | no | `bootstrap.seedAdmin.password` | `bootstrap` | `bootstrap.seedAdmin.enabled`; generated when empty |
-| `telemetry__sentry__dsn` | no | `telemetry.sentry.dsn` | `api`, `challenge-solver`, `control-plane`, `frontend`, `notifier`, `render`, `sync`, `worker` | `telemetry.sentry.enabled` |
+| `telemetry__sentry__dsn` | no | `telemetry.sentry.dsn` | `api`, `challenge-solver`, `control-plane`, `frontend`, `notifier`, `privacy`, `render`, `sync`, `worker` | `telemetry.sentry.enabled` |
 
 The same value is addressable as the variable `TANKOVAULT_<PATH>`, upper-cased with `.`
 written as `__`, and that spelling with `_FILE` appended names a file whose contents

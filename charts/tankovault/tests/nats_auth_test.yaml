@@ -15,7 +15,7 @@ set:
   nats.enabled: true
   externalNats.url: ""
 tests:
-  - it: runs the broker from a config file that defines the four users
+  - it: runs the broker from a config file that defines the five users
     template: nats.yaml
     asserts:
       - matchRegex:
@@ -39,6 +39,13 @@ tests:
       - matchRegex:
           path: data["nats.conf"]
           pattern: 'user: notifier\n\s+password: \$TANKOVAULT_NATS_PASSWORD_NOTIFIER\n'
+        documentSelector:
+          path: kind
+          value: ConfigMap
+      # Publish-only, and only to the subjects a finished export is announced on.
+      - matchRegex:
+          path: data["nats.conf"]
+          pattern: 'user: privacy\n\s+password: \$TANKOVAULT_NATS_PASSWORD_PRIVACY\n\s+permissions: \{\n\s+publish: \{ allow: \["notify\.user\.>"\] \}\n\s+subscribe: \{ deny: \[">"\] \}'
         documentSelector:
           path: kind
           value: ConfigMap
@@ -72,7 +79,7 @@ tests:
                 key: nats__password__notifier
       - lengthEqual:
           path: spec.template.spec.containers[0].env
-          count: 4
+          count: 5
       - exists:
           path: spec.template.metadata.annotations["checksum/config"]
 

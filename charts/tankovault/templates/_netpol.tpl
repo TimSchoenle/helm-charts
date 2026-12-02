@@ -216,7 +216,12 @@ outside this release and gets no in-cluster grant, exactly as `trawl.redis.url` 
 {{- if and (eq $service "challengeSolver") $ctx.Values.trawl.enabled -}}
 {{- $egress = append $egress (merge (dict "port" 8191) (include "tankovault.netpol.plan.componentPeer" (dict "ctx" $ctx "component" "trawl") | fromYaml)) -}}
 {{- end -}}
-{{- if $spec.egressInternet -}}
+{{- /*
+  `privacy` reaches nothing outside the cluster unless its blobs live in a bucket. A bucket inside
+  the cluster sits in the private ranges this rule excludes; `networkPolicy.extraEgress` covers it.
+*/ -}}
+{{- $s3Egress := and (eq $service "privacy") (eq $ctx.Values.privacy.blob.backend "s3") -}}
+{{- if or $spec.egressInternet $s3Egress -}}
 {{- $egress = append $egress (dict "internet" true) -}}
 {{- end -}}
 

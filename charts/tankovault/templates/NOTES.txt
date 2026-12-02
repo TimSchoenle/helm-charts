@@ -8,6 +8,21 @@ than weakening it. `internal.token` now fails the render, but the chart cannot s
 {{- if eq .Values.internal.identity "token" }} and add `internal__tokens__api` and
 `internal__tokens__worker` instead{{- end }}. See UPGRADING.md#400.
 {{ end }}
+{{- if .Values.services.privacy.enabled }}
+BACK UP the export key-encryption keys (`privacy__kek__keys__*`) and the erasure ledger key
+(`privacy__ledger_key`) from the Secret {{ include "tankovault.secretName" . }}, with your database
+backups' own secrets. Losing the first makes sealed exports undownloadable; losing the second stops
+`reapply-erasures` from erasing accounts a restored backup brings back.
+{{- if include "tankovault.privacyBlobOnVolume" . }}
+Back up the claim {{ include "tankovault.privacyBlobClaim" . }} too: its `ledger/` is the erasure
+ledger. It is kept on `helm uninstall` and holds personal data, so delete it by hand when the data
+must go.
+{{- end }}
+{{- if .Release.IsUpgrade }}
+{{- if .Values.existingSecret }} Chart 7.0.0 needs new keys in your existingSecret, and
+`api` and `privacy` refuse to boot without them.{{- end }} See UPGRADING.md#700.
+{{- end }}
+{{ end }}
 {{- if eq .Values.internal.identity "mtls" }}
 {{- $tls := .Values.internal.tls }}
 Inter-service authentication is mTLS. Each service presents its own certificate and is identified

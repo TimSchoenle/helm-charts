@@ -83,6 +83,19 @@ credentials:
   - key: telemetry.sentry.dsn
     value: telemetry.sentry.dsn
     note: "`telemetry.sentry.enabled`"
+  - key: privacy.blob.access_key_id
+    value: privacy.blob.accessKeyId
+    note: "`privacy.blob.backend=s3`"
+  - key: privacy.blob.secret_access_key
+    value: privacy.blob.secretAccessKey
+    note: "`privacy.blob.backend=s3`"
+  - key: privacy.kek.keys
+    note: >-
+      always (`api` and `privacy`); one Secret key `privacy__kek__keys__<id>` per id in
+      `privacy.kek.keys`, generated when empty
+  - key: privacy.ledger_key
+    value: privacy.ledgerKey
+    note: "`services.privacy.enabled`; generated when empty"
 
 # Whether `just check-config-bindings` holds this chart's values against the keys below.
 #
@@ -213,6 +226,18 @@ unbound:
       description from the name and tagline alone, and `worker` reads the crawler user-agent and
       nothing else. Emitting the whole block to all three would give each of them keys it never
       opens. The marker on the value names the documents that do receive it.
+  - keys:
+      - privacy.blob.access_key_id
+      - privacy.blob.secret_access_key
+      - privacy.ledger_key
+      - privacy.kek.keys
+    reason: >-
+      Delivered as files in TANKOVAULT_SECRETS_DIR for the reason the group above gives, from the
+      chart's Secret or from `existingSecret`. `privacy.kek.keys` is a map, and each entry arrives
+      as its own file, `privacy__kek__keys__<id>` — the same shape `internal.peers.<caller>.token`
+      already takes — so the contract's `structured` text form describes the map as a whole and
+      no single chart value could carry a marker for it. `privacy.kek.keys` in values.yaml lists
+      the ids and, optionally, the keys.
 
 documents:
   - name: frontend
@@ -249,6 +274,8 @@ documents:
           existingSecret: tankovault-contract-probe
           email.host: smtp.render-prerequisite.invalid
           branding.wordmark.lead: Render
+          privacy.blob.bucket: render-prerequisite
+          privacy.kek.keys.contract-probe-privacy-kek-current: ""
 
         reason: >-
           `tankovault.validateValues` refuses this chart's own default render, and it does so from
@@ -282,7 +309,11 @@ documents:
           is written only when `email.host` or a base URL is set, so without a host the six
           `email.*` cases assert against a block that is not there. And
           `branding.wordmark.accent` is refused without `branding.wordmark.lead` — the accent half
-          is only ever drawn beside a lead half. Each of the two is a chart value a case probing
+          is only ever drawn beside a lead half. `privacy.blob.bucket` answers the same kind of
+          guard: the case probing `privacy.blob.backend` writes `s3`, which is refused without a
+          bucket. The key named `contract-probe-privacy-kek-current` answers the guard on
+          `privacy.kek.current`, which must name an entry of `privacy.kek.keys`: the probe for it is
+          that id, and the empty value is generated like any other key. Each of these is a chart value a case probing
           *it* then collides with, and the generator answers that by routing those probes back into
           the raw tree rather than by dropping the prerequisite.
 
@@ -426,6 +457,32 @@ documents:
       reason: >-
         The service's own configuration layer, which outranks both `.Values.config` and everything
         the chart derives from its first-class values.
+
+  - name: privacy
+    source: { selector: { app.kubernetes.io/component: privacy } }
+    images:
+      - values: services.privacy.image
+    # Written out for the `migrate` init container, as for `api`, and for `ensure-db-role`, which
+    # runs the PostgreSQL image's `psql` and reads no configuration document at all.
+    consumers:
+      - workload: { kind: Deployment, selector: { app.kubernetes.io/component: privacy } }
+        containers: [privacy]
+    tests:
+      prerequisites: *prerequisites
+      probe: services.privacy.config
+      reason: >-
+        The service's own configuration layer, which outranks both `.Values.config` and everything
+        the chart derives from its first-class values.
+      unrouted:
+        - keys:
+            - privacy.backup_retention_days
+          reason: >-
+            `tankovault.validateValues` refuses a `privacy.backupRetentionDays` above
+            `privacy.ledgerRetentionDays`, or above the image's 400-day default when that is unset,
+            because upstream refuses it at boot. The generated probe is a number with no relation to
+            the ledger's retention, so the case writes through this service's own `config` block,
+            where the guard does not read. That the chart's value reaches the document is the
+            default render itself: `backup_retention_days = 30` in every privacy document.
 
   # The migration Job rather than a Deployment. It reads the same configuration the long-running
   # services do — the database URL it migrates against is the one the API will use — so leaving it

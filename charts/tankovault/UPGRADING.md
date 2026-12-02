@@ -7,6 +7,12 @@ Some of them require a manual step that nothing will remind you about:
 
 | Version | Applies to | Step |
 |---|---|---|
+| [7.0.0](#700) | releases keeping database backups longer than 30 days | set `privacy.backupRetentionDays` to that number of days; it defaults to `30` |
+| [7.0.0](#700) | releases sharing an external PostgreSQL cluster with another release | set `privacy.database.createRole=false` on all of them and manage `tankovault_privacy` yourself |
+| [7.0.0](#700) | releases using `existingSecret` | add `privacy__kek__keys__v1` and `privacy__ledger_key`, and the `tankovault_privacy` role's `privacy__database__url` and `privacy__database__password`; with the bundled NATS also `nats__password__privacy` and `nats__url__privacy` |
+| [7.0.0](#700) | releases with `externalDatabase.existingSecret` | set `privacy.database.existingSecret` (or `privacy.database.url`), or `privacy.database.dedicatedRole=false` |
+| [7.0.0](#700) | releases with `externalDatabase.url` whose owner role lacks `CREATEROLE` | create `tankovault_privacy` yourself and set `privacy.database.createRole=false` and `privacy.database.password` |
+| [7.0.0](#700) | releases on Argo CD (no `lookup`) | set `privacy.kek.keys.v1`, `privacy.ledgerKey`, `privacy.database.password` and `nats.auth.passwords.privacy` |
 | [6.5.0](#650) | releases using `existingSecret` with the bundled NATS | add the per-service `nats__password__*` and `nats__url__*` keys, or set `nats.auth.enabled=false` |
 | [6.5.0](#650) | releases with the bundled NATS and `externalNats.perServiceSecret` | drop `externalNats.perServiceSecret`, or set `nats.auth.enabled=false` |
 | [6.5.0](#650) | releases with `bootstrap.seedAdmin.enabled=true` | set it to `false` once the administrator exists |
@@ -29,6 +35,86 @@ Some of them require a manual step that nothing will remind you about:
 
 The values contract is enforced by `values.schema.json`, so a key a new major removed or
 renamed fails the render with the offending path named, rather than being silently ignored.
+
+## 7.0.0
+
+**TankoVault v12.1.0: a tenth service, `privacy`, and the keys it shares with `api`.** v12.0.0
+moved personal-data export and account erasure onto a job engine run by the new `privacy` service,
+and v12.1.0 adds an S3 blob backend, Art. 18/21 restriction of processing and a least-privilege
+database role for it. Both `api` and `privacy` refuse to start without the export
+key-encryption keys, which is why this is a major.
+
+**What a release that lets the chart render its Secret gets on `helm upgrade`:**
+
+- `services.privacy` (port 8086, ops listener only), on by default. It runs export and erasure jobs
+  only once the `privacy.async_export` / `privacy.async_erasure` features are switched on in the
+  console, but it also applies scheduled restriction lifts and reconciles the erasure ledger, so
+  leave it on.
+- `privacy.kek.keys.v1` and `privacy.ledgerKey`, generated and remembered like the AniList key.
+  **Back both up**: losing the export key makes sealed volumes undownloadable, losing the ledger
+  key stops `reapply-erasures` from recognising erased accounts after a restore.
+- The `tankovault_privacy` database role. The `privacy` pod creates it, sets its password and
+  grants it from an `ensure-db-role` initContainer (PostgreSQL image, owner's URL) before `migrate`
+  runs, on every start; the role's URL is projected onto the pod's `database__url`, so `privacy`
+  never holds the owner's credential. With the bundled PostgreSQL this needs nothing. With
+  `externalDatabase.url` the owner role needs `CREATEROLE`; otherwise create the role yourself
+  (upstream `docs/OPERATIONS.md`, "The privacy service's database role"), set
+  `privacy.database.createRole=false` and give its password in `privacy.database.password`.
+  `privacy.database.dedicatedRole=false` connects `privacy` as the owner instead.
+- A `privacy` user on the bundled NATS (publish `notify.user.>`, nothing else), generated like the
+  other four. The broker restarts with the new config.
+- `<fullname>-privacy-blobs`, a 5Gi `ReadWriteOnce` claim mounted read-write into `privacy` and
+  read-only into `api`, kept on uninstall (`helm.sh/resource-policy: keep`) because it holds the
+  erasure ledger. On `ReadWriteOnce` the `api` pods get a required pod affinity to the `privacy`
+  pod's node and `privacy` is held to one replica; use
+  `privacy.blob.persistence.accessModes=[ReadWriteMany]` or `privacy.blob.backend=s3`
+  (`privacy.blob.bucket`, `.endpoint`, `.pathStyle`, `.accessKeyId`, `.secretAccessKey`) to lift
+  both. With `s3` the chart mounts nothing and opens internet egress for `privacy`; a bucket inside
+  the cluster needs a `networkPolicy.extraEgress` rule. Switching an existing release between
+  backends moves nothing; follow upstream's "Moving export storage to S3".
+
+**`privacy.backupRetentionDays`** is required by the image and has no upstream default. The chart
+defaults it to `30`, upstream's compose value, so an upgrade does not stop on it — but nothing can
+check it against your real backups. Set it to how long they are actually kept;
+`privacy.ledgerRetentionDays` (image default 400) must be at least that, and the render refuses
+a shorter one.
+
+**One role per PostgreSQL cluster.** `tankovault_privacy` is a cluster-wide role whose name is
+fixed upstream. `ensure-db-role` resets its password on every start, so two releases on one
+external PostgreSQL cluster would lock each other out. Give them `privacy.database.createRole=false`
+and one role with one password managed by you. The bundled PostgreSQL is per release and needs
+nothing.
+
+**The blob claim outlives the release.** `<fullname>-privacy-blobs` is kept on `helm uninstall`
+because it holds the erasure ledger, and a reinstall under the same release name adopts it with its
+contents. It also holds export parts, which are personal data in the clear: delete it by hand
+(`kubectl delete pvc <fullname>-privacy-blobs`) when the data must go. Back it up with the
+database on the `filesystem` backend; a restore without its `ledger/` cannot erase again the
+accounts the restored database brings back.
+
+**`existingSecret`** releases get no chart-rendered Secret; add, before upgrading:
+
+| Key | Read by | Value |
+|---|---|---|
+| `privacy__kek__keys__<id>` | `api`, `privacy` | `openssl rand -base64 32`, one per id in `privacy.kek.keys` (default `v1`) |
+| `privacy__ledger_key` | `privacy` | `openssl rand -base64 32`; never the password pepper |
+| `privacy__database__url` | `privacy` | `postgres://tankovault_privacy:<password>@<host>:5432/<db>` |
+| `privacy__database__password` | `ensure-db-role` | the same `<password>`, alphanumeric |
+| `nats__password__privacy`, `nats__url__privacy` | NATS, `privacy` | as for the other users (see [6.5.0](#650)) |
+| `privacy__blob__access_key_id`, `privacy__blob__secret_access_key` | `api`, `privacy` | with `privacy.blob.backend=s3` |
+
+**`internal.tls.source=existingSecrets`** needs `internal.tls.existingSecrets.privacy`: like
+`notifier`, `privacy` presents a certificate to NATS.
+
+New `api` settings: `privacy.maxAttempts`, `privacy.ticketTtlSecs`,
+`privacy.restrictionLiftNoticeDays`. Everything the `privacy` service reads is under `privacy.*`.
+
+**Reverse proxies:** download tickets travel in the request path
+(`/v1/privacy/downloads/<ticket>`). The app redacts them in its own logs; exclude that path from
+your Ingress controller's or Gateway's access log, and do not let it buffer those responses to disk.
+
+`helm rollback` to 6.5.x works: the 11.3.0 images ignore the new Secret keys, and the claim is
+left in place.
 
 ## 6.5.0
 

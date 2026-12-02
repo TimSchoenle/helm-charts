@@ -352,3 +352,77 @@ spec:
   template:
     {{- $podTemplate | nindent 4 }}
 {{- end -}}
+
+{{/*
+The `ensure-db-role` initContainer of the `privacy` pod: creates `tankovault_privacy`, sets its
+password, and grants it when the schema already exists.
+
+Upstream's `deploy/postgres/initdb/10-privacy-role.sh`, run with the owner's URL instead of the
+image's init hook, because a PostgreSQL init script runs only on an empty data directory and every
+release upgrading to v12 already has one. Idempotent: the role is created once and its password
+reset on every start, which is what keeps a password rotated in the Secret in step with the
+server. It runs before `migrate`, which grants the role (`tankovault_grant_privacy_role()`); the
+grant here covers `bootstrap.migrate.mode=job`, where the migration ran before this pod existed.
+
+The owner's URL and the role's password are projected into a volume of this container's own, so
+the `privacy` container never holds the owner's credential. The password reaches `psql` as a
+variable quoted by `format('%L')`, never spliced into SQL text. Both files are read in their own
+checked assignments, and an empty or missing one stops the container before `psql` runs: the
+projection is `optional`, and an `ALTER ROLE ... PASSWORD ''` would lock out every pod already
+connected with the real one. The secrets directory arrives as `$1` rather than being spliced into
+the script, so a path with spaces in it stays one word.
+
+The role is cluster-wide in PostgreSQL and its name is fixed upstream, so two releases sharing one
+PostgreSQL cluster would reset each other's password. Automatic management therefore assumes a
+cluster of the release's own — always true of the bundled PostgreSQL; see `privacy.database`.
+
+`psql` comes from `postgresql.image`, the one image in this chart that carries it.
+
+Args: ctx (root).
+*/}}
+{{- define "tankovault.ensureDbRoleContainer" -}}
+{{- $root := . -}}
+{{- $values := include "tankovault.bootstrapValues" $root | fromYaml -}}
+{{- $_ := set $values "image" (merge (deepCopy $root.Values.postgresql.image) (deepCopy ($root.Values.image | default dict))) -}}
+{{- $ctx := dict "Values" $values "Chart" $root.Chart "Release" $root.Release "Capabilities" $root.Capabilities "Template" $root.Template "Files" $root.Files -}}
+{{- $dir := $root.Values.configReload.secretsDir -}}
+{{- include "common.container" (dict
+      "ctx" $ctx
+      "name" "ensure-db-role"
+      "command" (list "sh" "-c" `set -eu
+dir="$1"
+url="$(cat "$dir/database__url")"
+password="$(cat "$dir/privacy__database__password")"
+if [ -z "$url" ] || [ -z "$password" ]; then
+  echo "ensure-db-role: database__url or privacy__database__password is missing or empty in $dir" >&2
+  exit 1
+fi
+psql "$url" -v ON_ERROR_STOP=1 -v privacy_password="$password" <<'SQL'
+SELECT 'CREATE ROLE tankovault_privacy LOGIN'
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tankovault_privacy') \gexec
+SELECT format('ALTER ROLE tankovault_privacy LOGIN PASSWORD %L', :'privacy_password') \gexec
+SELECT 'SELECT tankovault_grant_privacy_role()'
+WHERE EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'tankovault_grant_privacy_role') \gexec
+SQL
+` "ensure-db-role" $dir)
+      "env" (list (dict "name" "HOME" "value" "/tmp"))
+      "volumeMounts" (list (dict "name" "db-role-secrets" "mountPath" $dir "readOnly" true))
+    ) -}}
+{{- end -}}
+
+{{/*
+The volume `ensure-db-role` reads: the owner's URL, through the same projection every other
+reader of it uses (so `externalDatabase.existingSecret` is honoured), and the role's password.
+
+Args: ctx (root).
+*/}}
+{{- define "tankovault.ensureDbRoleVolumes" -}}
+- name: db-role-secrets
+  projected:
+    defaultMode: 0400
+    sources:
+      {{- include "tankovault.secretSources" (dict
+            "ctx" .
+            "keys" (list "database__url" "privacy__database__password")
+          ) | nindent 6 }}
+{{- end -}}

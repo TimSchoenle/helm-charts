@@ -114,6 +114,22 @@ notifier:
     - email__password
     - channels__discord_webhook_url
     - channels__webhook_url
+privacy:
+  slug: privacy
+  port: 8086
+  scalable: true
+  ingressFrom: []
+  egressServices: []
+  egressInternet: false
+  needsDatabase: true
+  needsRedis: true
+  needsNats: true
+  internalIdentity: true
+  internalCaller: ""
+  internalPeers: []
+  secretKeys:
+    - redis__url
+    - privacy__ledger_key
 sync:
   slug: sync
   port: 8083
@@ -400,6 +416,15 @@ collapse two services onto one name.
 {{- if eq ($httpGet.port | toString) "http" -}}
 {{- $_ := set $httpGet "port" "probes" -}}
 {{- end -}}
+{{- end -}}
+{{- end -}}
+{{- /*
+  With the export blobs on a single-node volume `api` has to run where `privacy` does; see
+  `tankovault.apiPrivacyAffinity`.
+*/ -}}
+{{- if eq $service "api" -}}
+{{- with include "tankovault.apiPrivacyAffinity" (dict "ctx" $ctx "values" $values) | fromYaml -}}
+{{- $_ := set $values "affinity" . -}}
 {{- end -}}
 {{- end -}}
 {{- toYaml $values -}}

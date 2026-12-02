@@ -3,7 +3,7 @@
     "app": {
       "name": "tankovault-api",
       "source": "https://github.com/TimSchoenle/TankoVault",
-      "version": "v11.3.0"
+      "version": "v12.1.0"
     },
     "external": {
       "env": [
@@ -524,6 +524,104 @@
           },
           "type": "object"
         },
+        "privacy": {
+          "additionalProperties": false,
+          "properties": {
+            "blob": {
+              "additionalProperties": false,
+              "properties": {
+                "access_key_id": {
+                  "description": "Access key id. Required with `backend = \"s3\"`.",
+                  "type": "string",
+                  "writeOnly": true
+                },
+                "backend": {
+                  "default": "filesystem",
+                  "description": "`filesystem` keeps blobs under `privacy.blob_root`; `s3` keeps them in the bucket below.",
+                  "enum": [
+                    "filesystem",
+                    "s3"
+                  ],
+                  "type": "string"
+                },
+                "bucket": {
+                  "default": "",
+                  "description": "Bucket the blobs go into. It must exist. Required with `backend = \"s3\"`.",
+                  "type": "string"
+                },
+                "endpoint": {
+                  "description": "Base URL of the S3 service, such as `https://s3.eu-central-1.amazonaws.com` or\n`http://rustfs:9000`; such a service root needs `path_style = true`, and without it the\nendpoint must be the bucket's own URL. Empty uses AWS's endpoint for the region.\n`http://` only on a private network: the bucket holds subject data.",
+                  "type": "string"
+                },
+                "path_style": {
+                  "default": false,
+                  "description": "Address the bucket in the path instead of the host name. Required when `endpoint` is a\nservice root rather than the bucket's own URL, as with most self-hosted servers.",
+                  "type": "boolean"
+                },
+                "prefix": {
+                  "description": "Key prefix every blob is stored under, so one bucket can serve several deployments:\nlowercase letters, digits, `.`, `_`, `-` and `/`.",
+                  "type": "string"
+                },
+                "region": {
+                  "default": "us-east-1",
+                  "description": "Signing region.",
+                  "type": "string"
+                },
+                "secret_access_key": {
+                  "description": "Secret access key. Required with `backend = \"s3\"`.",
+                  "type": "string",
+                  "writeOnly": true
+                }
+              },
+              "type": "object"
+            },
+            "blob_root": {
+              "default": "/var/lib/tankovault/privacy",
+              "description": "Directory the `privacy` service writes sealed volumes to. Read only.",
+              "type": "string"
+            },
+            "kek": {
+              "additionalProperties": false,
+              "properties": {
+                "current": {
+                  "description": "Id of the key that seals new volumes.",
+                  "type": "string"
+                },
+                "keys": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "description": "Base64 (standard alphabet) 32-byte keys by id. Keep a previous key until every volume it\nsealed has expired. An id with an empty value counts as not set.",
+                  "type": "object",
+                  "writeOnly": true
+                }
+              },
+              "type": "object"
+            },
+            "max_attempts": {
+              "default": 5,
+              "description": "Attempts each task of a job gets before the job fails.",
+              "maximum": 4294967295,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "restriction_lift_notice_days": {
+              "default": 14,
+              "description": "Days between telling a subject that a restriction of processing will be lifted and the\nlift taking effect (GDPR Art. 18(3)). 1 to 90.",
+              "maximum": 90,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "ticket_ttl_secs": {
+              "default": 60,
+              "description": "Seconds a download ticket can be redeemed for.",
+              "maximum": 3600,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
         "rate_limit": {
           "additionalProperties": false,
           "properties": {
@@ -856,7 +954,7 @@
     "producer": {
       "loader": "figment",
       "name": "terrace-config",
-      "version": "0.18.2"
+      "version": "0.19.0"
     },
     "schema": {
       "dialect": {
@@ -3792,6 +3890,368 @@
           "text_form": "structured",
           "ty": "Vec<String>",
           "values": []
+        },
+        {
+          "aliases": [],
+          "constraint": {
+            "maximum": 4294967295,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "default": "5",
+          "default_value": 5,
+          "docs": "Attempts each task of a job gets before the job fails.",
+          "env": "TANKOVAULT_PRIVACY__MAX_ATTEMPTS",
+          "env_aliases": [],
+          "env_file": "TANKOVAULT_PRIVACY__MAX_ATTEMPTS_FILE",
+          "env_file_aliases": [],
+          "note": null,
+          "path": "privacy.max_attempts",
+          "required": false,
+          "reserved": false,
+          "secret": false,
+          "secrets_file": "privacy__max_attempts",
+          "secrets_file_aliases": [],
+          "text_constraint": {
+            "pattern": "^\\s*\\+?[0-9]+\\s*$",
+            "type": "string"
+          },
+          "text_form": "integer",
+          "ty": "u32",
+          "values": []
+        },
+        {
+          "aliases": [],
+          "constraint": {
+            "maximum": 3600,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "default": "60",
+          "default_value": 60,
+          "docs": "Seconds a download ticket can be redeemed for.",
+          "env": "TANKOVAULT_PRIVACY__TICKET_TTL_SECS",
+          "env_aliases": [],
+          "env_file": "TANKOVAULT_PRIVACY__TICKET_TTL_SECS_FILE",
+          "env_file_aliases": [],
+          "note": null,
+          "path": "privacy.ticket_ttl_secs",
+          "required": false,
+          "reserved": false,
+          "secret": false,
+          "secrets_file": "privacy__ticket_ttl_secs",
+          "secrets_file_aliases": [],
+          "text_constraint": {
+            "pattern": "^\\s*\\+?[0-9]+\\s*$",
+            "type": "string"
+          },
+          "text_form": "integer",
+          "ty": "u64",
+          "values": []
+        },
+        {
+          "aliases": [],
+          "constraint": {
+            "type": "string"
+          },
+          "default": "/var/lib/tankovault/privacy",
+          "default_value": "/var/lib/tankovault/privacy",
+          "docs": "Directory the `privacy` service writes sealed volumes to. Read only.",
+          "env": "TANKOVAULT_PRIVACY__BLOB_ROOT",
+          "env_aliases": [],
+          "env_file": "TANKOVAULT_PRIVACY__BLOB_ROOT_FILE",
+          "env_file_aliases": [],
+          "note": null,
+          "path": "privacy.blob_root",
+          "required": false,
+          "reserved": false,
+          "secret": false,
+          "secrets_file": "privacy__blob_root",
+          "secrets_file_aliases": [],
+          "text_form": "text",
+          "ty": "String",
+          "values": []
+        },
+        {
+          "aliases": [],
+          "constraint": {
+            "enum": [
+              "filesystem",
+              "s3"
+            ],
+            "type": "string"
+          },
+          "default": "filesystem",
+          "default_value": "filesystem",
+          "docs": "`filesystem` keeps blobs under `privacy.blob_root`; `s3` keeps them in the bucket below.",
+          "env": "TANKOVAULT_PRIVACY__BLOB__BACKEND",
+          "env_aliases": [],
+          "env_file": "TANKOVAULT_PRIVACY__BLOB__BACKEND_FILE",
+          "env_file_aliases": [],
+          "note": null,
+          "path": "privacy.blob.backend",
+          "required": false,
+          "reserved": false,
+          "secret": false,
+          "secrets_file": "privacy__blob__backend",
+          "secrets_file_aliases": [],
+          "text_constraint": {
+            "pattern": "^\\s*(filesystem|s3)\\s*$",
+            "type": "string"
+          },
+          "text_form": "choice",
+          "ty": "BlobBackend",
+          "values": [
+            "filesystem",
+            "s3"
+          ]
+        },
+        {
+          "aliases": [],
+          "constraint": {
+            "type": "string"
+          },
+          "default": null,
+          "default_value": null,
+          "docs": "Base URL of the S3 service, such as `https://s3.eu-central-1.amazonaws.com` or\n`http://rustfs:9000`; such a service root needs `path_style = true`, and without it the\nendpoint must be the bucket's own URL. Empty uses AWS's endpoint for the region.\n`http://` only on a private network: the bucket holds subject data.",
+          "env": "TANKOVAULT_PRIVACY__BLOB__ENDPOINT",
+          "env_aliases": [],
+          "env_file": "TANKOVAULT_PRIVACY__BLOB__ENDPOINT_FILE",
+          "env_file_aliases": [],
+          "note": null,
+          "path": "privacy.blob.endpoint",
+          "required": false,
+          "reserved": false,
+          "secret": false,
+          "secrets_file": "privacy__blob__endpoint",
+          "secrets_file_aliases": [],
+          "text_form": "text",
+          "ty": "String",
+          "values": []
+        },
+        {
+          "aliases": [],
+          "constraint": {
+            "type": "string"
+          },
+          "default": "us-east-1",
+          "default_value": "us-east-1",
+          "docs": "Signing region.",
+          "env": "TANKOVAULT_PRIVACY__BLOB__REGION",
+          "env_aliases": [],
+          "env_file": "TANKOVAULT_PRIVACY__BLOB__REGION_FILE",
+          "env_file_aliases": [],
+          "note": null,
+          "path": "privacy.blob.region",
+          "required": false,
+          "reserved": false,
+          "secret": false,
+          "secrets_file": "privacy__blob__region",
+          "secrets_file_aliases": [],
+          "text_form": "text",
+          "ty": "String",
+          "values": []
+        },
+        {
+          "aliases": [],
+          "constraint": {
+            "type": "string"
+          },
+          "default": "\"\"",
+          "default_value": "",
+          "docs": "Bucket the blobs go into. It must exist. Required with `backend = \"s3\"`.",
+          "env": "TANKOVAULT_PRIVACY__BLOB__BUCKET",
+          "env_aliases": [],
+          "env_file": "TANKOVAULT_PRIVACY__BLOB__BUCKET_FILE",
+          "env_file_aliases": [],
+          "note": null,
+          "path": "privacy.blob.bucket",
+          "required": false,
+          "reserved": false,
+          "secret": false,
+          "secrets_file": "privacy__blob__bucket",
+          "secrets_file_aliases": [],
+          "text_form": "text",
+          "ty": "String",
+          "values": []
+        },
+        {
+          "aliases": [],
+          "constraint": {
+            "type": "boolean"
+          },
+          "default": "false",
+          "default_value": false,
+          "docs": "Address the bucket in the path instead of the host name. Required when `endpoint` is a\nservice root rather than the bucket's own URL, as with most self-hosted servers.",
+          "env": "TANKOVAULT_PRIVACY__BLOB__PATH_STYLE",
+          "env_aliases": [],
+          "env_file": "TANKOVAULT_PRIVACY__BLOB__PATH_STYLE_FILE",
+          "env_file_aliases": [],
+          "note": null,
+          "path": "privacy.blob.path_style",
+          "required": false,
+          "reserved": false,
+          "secret": false,
+          "secrets_file": "privacy__blob__path_style",
+          "secrets_file_aliases": [],
+          "text_constraint": {
+            "pattern": "^\\s*(true|false)\\s*$",
+            "type": "string"
+          },
+          "text_form": "boolean",
+          "ty": "bool",
+          "values": []
+        },
+        {
+          "aliases": [],
+          "constraint": {
+            "type": "string"
+          },
+          "default": null,
+          "default_value": null,
+          "docs": "Access key id. Required with `backend = \"s3\"`.",
+          "env": "TANKOVAULT_PRIVACY__BLOB__ACCESS_KEY_ID",
+          "env_aliases": [],
+          "env_file": "TANKOVAULT_PRIVACY__BLOB__ACCESS_KEY_ID_FILE",
+          "env_file_aliases": [],
+          "note": null,
+          "path": "privacy.blob.access_key_id",
+          "required": false,
+          "reserved": false,
+          "secret": true,
+          "secrets_file": "privacy__blob__access_key_id",
+          "secrets_file_aliases": [],
+          "text_form": "text",
+          "ty": "SecretString",
+          "values": []
+        },
+        {
+          "aliases": [],
+          "constraint": {
+            "type": "string"
+          },
+          "default": null,
+          "default_value": null,
+          "docs": "Secret access key. Required with `backend = \"s3\"`.",
+          "env": "TANKOVAULT_PRIVACY__BLOB__SECRET_ACCESS_KEY",
+          "env_aliases": [],
+          "env_file": "TANKOVAULT_PRIVACY__BLOB__SECRET_ACCESS_KEY_FILE",
+          "env_file_aliases": [],
+          "note": null,
+          "path": "privacy.blob.secret_access_key",
+          "required": false,
+          "reserved": false,
+          "secret": true,
+          "secrets_file": "privacy__blob__secret_access_key",
+          "secrets_file_aliases": [],
+          "text_form": "text",
+          "ty": "SecretString",
+          "values": []
+        },
+        {
+          "aliases": [],
+          "constraint": {
+            "type": "string"
+          },
+          "default": null,
+          "default_value": null,
+          "docs": "Key prefix every blob is stored under, so one bucket can serve several deployments:\nlowercase letters, digits, `.`, `_`, `-` and `/`.",
+          "env": "TANKOVAULT_PRIVACY__BLOB__PREFIX",
+          "env_aliases": [],
+          "env_file": "TANKOVAULT_PRIVACY__BLOB__PREFIX_FILE",
+          "env_file_aliases": [],
+          "note": null,
+          "path": "privacy.blob.prefix",
+          "required": false,
+          "reserved": false,
+          "secret": false,
+          "secrets_file": "privacy__blob__prefix",
+          "secrets_file_aliases": [],
+          "text_form": "text",
+          "ty": "String",
+          "values": []
+        },
+        {
+          "aliases": [],
+          "constraint": {
+            "maximum": 90,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "default": "14",
+          "default_value": 14,
+          "docs": "Days between telling a subject that a restriction of processing will be lifted and the\nlift taking effect (GDPR Art. 18(3)). 1 to 90.",
+          "env": "TANKOVAULT_PRIVACY__RESTRICTION_LIFT_NOTICE_DAYS",
+          "env_aliases": [],
+          "env_file": "TANKOVAULT_PRIVACY__RESTRICTION_LIFT_NOTICE_DAYS_FILE",
+          "env_file_aliases": [],
+          "note": null,
+          "path": "privacy.restriction_lift_notice_days",
+          "required": false,
+          "reserved": false,
+          "secret": false,
+          "secrets_file": "privacy__restriction_lift_notice_days",
+          "secrets_file_aliases": [],
+          "text_constraint": {
+            "pattern": "^\\s*\\+?[0-9]+\\s*$",
+            "type": "string"
+          },
+          "text_form": "integer",
+          "ty": "u64",
+          "values": []
+        },
+        {
+          "aliases": [],
+          "constraint": {
+            "type": "string"
+          },
+          "default": null,
+          "default_value": null,
+          "docs": "Id of the key that seals new volumes.",
+          "env": "TANKOVAULT_PRIVACY__KEK__CURRENT",
+          "env_aliases": [],
+          "env_file": "TANKOVAULT_PRIVACY__KEK__CURRENT_FILE",
+          "env_file_aliases": [],
+          "note": null,
+          "path": "privacy.kek.current",
+          "required": true,
+          "reserved": false,
+          "secret": false,
+          "secrets_file": "privacy__kek__current",
+          "secrets_file_aliases": [],
+          "text_form": "text",
+          "ty": "String",
+          "values": []
+        },
+        {
+          "aliases": [],
+          "constraint": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "default": null,
+          "default_value": null,
+          "docs": "Base64 (standard alphabet) 32-byte keys by id. Keep a previous key until every volume it\nsealed has expired. An id with an empty value counts as not set.",
+          "env": "TANKOVAULT_PRIVACY__KEK__KEYS",
+          "env_aliases": [],
+          "env_file": "TANKOVAULT_PRIVACY__KEK__KEYS_FILE",
+          "env_file_aliases": [],
+          "note": null,
+          "path": "privacy.kek.keys",
+          "required": false,
+          "reserved": false,
+          "secret": true,
+          "secrets_file": "privacy__kek__keys",
+          "secrets_file_aliases": [],
+          "text_constraint": {
+            "pattern": "^\\s*[\\[\\{][\\s\\S]*[\\]\\}]\\s*$",
+            "type": "string"
+          },
+          "text_form": "structured",
+          "ty": "BTreeMap<String, SecretString>",
+          "values": []
         }
       ],
       "loader": [
@@ -3825,9 +4285,9 @@
     "terrace_contract": 1
   },
   "source": {
-    "digest": "sha256:5e6e3a4b154544f9d5bba77b193a4c1fccccca925fad2155b14abd9fc5e37b20",
-    "fetched": "2026-11-24T13:37:42Z",
+    "digest": "sha256:9a92ce33cae2b0fb6aa3f321caa27ca4b6ee2c4100ac28558666aedff5f1d2fe",
+    "fetched": "2026-12-02T07:33:38Z",
     "image": "docker.io/timschoenle/tankovault-api",
-    "sha256": "a0a5174e41772a29332db59d1ed7c5ac5c4bd60edac1632ef30c5aab5a63b1cb"
+    "sha256": "a0809070104ac5a6217fd0f17ebbd326dd2f9672ef618018f8e3aec0283ba17c"
   }
 }

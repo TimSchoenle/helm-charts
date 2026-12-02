@@ -162,6 +162,14 @@ the schema also keeps the ordering guarantee intact.
 {{- if $seedsAdmin -}}
 {{- $volumes = concat $volumes (include "tankovault.seedAdminVolumes" $root | fromYamlArray) -}}
 {{- end -}}
+{{- $ensuresRole := and (eq $service "privacy") (include "tankovault.privacyCreatesRole" $root) -}}
+{{- if $ensuresRole -}}
+{{- $volumes = concat $volumes (include "tankovault.ensureDbRoleVolumes" $root | fromYamlArray) -}}
+{{- end -}}
+{{- with include "tankovault.privacyBlobVolume" (dict "ctx" $root "service" $service) | fromYamlArray -}}
+{{- $volumes = concat $volumes . -}}
+{{- $mounts = concat $mounts (include "tankovault.privacyBlobVolumeMount" (dict "ctx" $root "service" $service) | fromYamlArray) -}}
+{{- end -}}
 {{- if eq $service "render" -}}
 {{- $volumes = concat $volumes (include "tankovault.renderVolumes" $root | fromYamlArray) -}}
 {{- $mounts = concat $mounts (include "tankovault.renderVolumeMounts" $root | fromYamlArray) -}}
@@ -196,7 +204,13 @@ spec:
   selector:
     matchLabels:
       {{- include "common.selectorLabels" $ctx | nindent 6 }}
-  {{- with (include "common.updateStrategy" (dict "ctx" $ctx)) }}
+  {{- /*
+    `privacy` on a single-node blob volume rolls with `Recreate` unless a strategy is set: a
+    surged replacement cannot mount a `ReadWriteOncePod` claim the old pod still holds, and on
+    `ReadWriteOnce` it may be scheduled onto another node and wait on the attachment forever.
+  */}}
+  {{- $rwo := and (eq $service "privacy") (include "tankovault.privacyBlobSingleNode" $root) }}
+  {{- with (include "common.updateStrategy" (dict "ctx" $ctx "rwo" $rwo)) }}
   strategy:
     {{- . | nindent 4 }}
   {{- end }}
@@ -225,8 +239,12 @@ spec:
         `just check-config` can only require the switch.
       */}}
       enableServiceLinks: false
-      {{- if or $migrates $seedsAdmin }}
+      {{- if or $migrates $seedsAdmin $ensuresRole }}
       initContainers:
+        {{- /* Before `migrate`, so the migration's own grant finds the role. */}}
+        {{- if $ensuresRole }}
+        {{- include "tankovault.ensureDbRoleContainer" $root | nindent 8 }}
+        {{- end }}
         {{- if $migrates }}
         {{- include "tankovault.bootstrapContainer" (dict
               "ctx" $root

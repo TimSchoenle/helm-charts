@@ -242,7 +242,164 @@ differently.
 {{- else if not $ctx.Values.externalNats.perServiceSecret -}}
 {{- with include "tankovault.natsUrl" $ctx }}{{- $_ := set $data "nats__url" . }}{{- end -}}
 {{- end -}}
+{{- with include "tankovault.privacySecretData" $ctx | fromYaml -}}
+{{- $data = merge $data . -}}
+{{- end -}}
 {{- toYaml $data -}}
+{{- end -}}
+
+{{/*
+Whether anything reads the `privacy` keys: the export keys are opened by `api` and sealed by
+`privacy`, so either one being on is enough. Emits "true" or "".
+*/}}
+{{- define "tankovault.privacyKeysNeeded" -}}
+{{- if or .Values.services.api.enabled .Values.services.privacy.enabled -}}true{{- end -}}
+{{- end -}}
+
+{{/*
+The Secret key one export key-encryption key is stored under, and the file name it is projected
+to: the configuration path `privacy.kek.keys.<id>`, which upstream reads as one entry of the map.
+
+Args: the key id.
+*/}}
+{{- define "tankovault.privacyKekKey" -}}
+{{- printf "privacy__kek__keys__%s" . -}}
+{{- end -}}
+
+{{/*
+Whether `privacy` connects as its own role, and where that role's URL comes from.
+
+  ""          the shared owner URL (`privacy.database.dedicatedRole=false`)
+  secret      `privacy.database.existingSecret`
+  value       `privacy.database.url`
+  derived     built by the chart from the bundled PostgreSQL or `externalDatabase.url`, or read
+              from the global `existingSecret` under the same keys the chart would render
+
+Args: ctx (root).
+*/}}
+{{- define "tankovault.privacyDbSource" -}}
+{{- $db := .Values.privacy.database -}}
+{{- if $db.dedicatedRole -}}
+{{- if $db.existingSecret -}}secret
+{{- else if $db.url -}}value
+{{- else -}}derived
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Whether the `ensure-db-role` initContainer runs. `createRole: null` follows the URL's source: the
+chart can only set a password it also writes into the URL. Emits "true" or "".
+
+Args: ctx (root).
+*/}}
+{{- define "tankovault.privacyCreatesRole" -}}
+{{- $db := .Values.privacy.database -}}
+{{- $source := include "tankovault.privacyDbSource" . -}}
+{{- if and .Values.services.privacy.enabled $source -}}
+{{- if kindIs "invalid" $db.createRole -}}
+{{- if eq $source "derived" -}}true{{- end -}}
+{{- else if $db.createRole -}}true{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+The role's password: whatever the operator set, else generated and remembered. Alphanumeric,
+with a leading letter, because it is spliced into a URL unescaped and passed to `psql` as a
+variable.
+*/}}
+{{- define "tankovault.privacyDbPassword" -}}
+{{- if .Values.privacy.database.password -}}
+{{- .Values.privacy.database.password -}}
+{{- else -}}
+{{- include "tankovault.rememberedSecret" (dict "ctx" . "key" "privacy__database__password" "fallback" (printf "%s%s" (randAlpha 1) (randAlphaNum 31))) -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+The credentials TankoVault v12's privacy features add, as a `key: value` YAML map merged into
+`tankovault.secretData`.
+
+The export keys and the ledger key are generated and remembered like the AniList key: they are
+local, have no meaning an operator could supply better than `rand`, and must never change. The
+generated form, `randAlphaNum 32 | b64enc`, is base64 of exactly 32 bytes, which is what both
+upstream checks require; it is never all zeroes or one repeated byte, which they refuse.
+
+Args: ctx (root).
+*/}}
+{{- define "tankovault.privacySecretData" -}}
+{{- $ctx := . -}}
+{{- $privacy := $ctx.Values.privacy -}}
+{{- $data := dict -}}
+{{- if include "tankovault.privacyKeysNeeded" $ctx -}}
+{{- range $id, $value := $privacy.kek.keys -}}
+{{- $key := include "tankovault.privacyKekKey" $id -}}
+{{- if not $value -}}
+{{- $value = include "tankovault.rememberedSecret" (dict "ctx" $ctx "key" $key "fallback" (randAlphaNum 32 | b64enc)) -}}
+{{- end -}}
+{{- $_ := set $data $key $value -}}
+{{- end -}}
+{{- if eq $privacy.blob.backend "s3" -}}
+{{- with $privacy.blob.accessKeyId }}{{- $_ := set $data "privacy__blob__access_key_id" . }}{{- end -}}
+{{- with $privacy.blob.secretAccessKey }}{{- $_ := set $data "privacy__blob__secret_access_key" . }}{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if $ctx.Values.services.privacy.enabled -}}
+{{- $ledgerKey := $privacy.ledgerKey -}}
+{{- if not $ledgerKey -}}
+{{- $ledgerKey = include "tankovault.rememberedSecret" (dict "ctx" $ctx "key" "privacy__ledger_key" "fallback" (randAlphaNum 32 | b64enc)) -}}
+{{- end -}}
+{{- $_ := set $data "privacy__ledger_key" $ledgerKey -}}
+{{- $source := include "tankovault.privacyDbSource" $ctx -}}
+{{- if eq $source "value" -}}
+{{- $_ := set $data "privacy__database__url" $privacy.database.url -}}
+{{- else if eq $source "derived" -}}
+{{- $password := include "tankovault.privacyDbPassword" $ctx -}}
+{{- $_ := set $data "privacy__database__password" $password -}}
+{{- if $ctx.Values.postgresql.enabled -}}
+{{- $host := include "common.fullname.suffixed" (dict "ctx" $ctx "suffix" "postgresql") -}}
+{{- $_ := set $data "privacy__database__url" (printf "postgres://%s:%s@%s:5432/%s" "tankovault_privacy" $password $host $ctx.Values.postgresql.auth.database) -}}
+{{- else if $ctx.Values.externalDatabase.url -}}
+{{- $url := urlParse $ctx.Values.externalDatabase.url -}}
+{{- $_ := set $url "userinfo" (printf "tankovault_privacy:%s" $password) -}}
+{{- $_ := set $data "privacy__database__url" (urlJoin $url) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- toYaml $data -}}
+{{- end -}}
+
+{{/*
+The `privacy` projections for one workload, as `key`/`path` pairs: the export keys and the S3
+credentials for `api` and `privacy`, and the ledger key and the role's URL for `privacy` alone.
+
+The URL is stored as `privacy__database__url` and projected onto `database__url`, the path the
+image reads, so the `privacy` pod never holds the owner's URL — the `migrate` initContainer that
+needs it brings its own projection.
+
+Args: ctx (root), service.
+*/}}
+{{- define "tankovault.privacySecretItems" -}}
+{{- $ctx := .ctx -}}
+{{- $privacy := $ctx.Values.privacy -}}
+{{- if has .service (list "api" "privacy") -}}
+{{- range $id, $_ := $privacy.kek.keys }}
+- key: {{ include "tankovault.privacyKekKey" $id }}
+  path: {{ include "tankovault.privacyKekKey" $id }}
+{{- end }}
+{{- if eq $privacy.blob.backend "s3" }}
+- key: privacy__blob__access_key_id
+  path: privacy__blob__access_key_id
+- key: privacy__blob__secret_access_key
+  path: privacy__blob__secret_access_key
+{{- end }}
+{{- end -}}
+{{- if eq .service "privacy" }}
+{{- if has (include "tankovault.privacyDbSource" $ctx) (list "value" "derived") }}
+- key: privacy__database__url
+  path: database__url
+{{- end }}
+{{- end -}}
 {{- end -}}
 
 {{/*
@@ -324,6 +481,13 @@ form; the bootstrap steps that pass `keys` are not internal peers and speak to N
 {{- if not $keys -}}
 {{- $spec = include "tankovault.spec" $service | fromYaml -}}
 {{- $keys = $spec.secretKeys | default list -}}
+{{- /*
+  `privacy` reads the owner's URL only when it is not given a role of its own; otherwise
+  `tankovault.privacySecretItems` projects the role's URL onto the same path.
+*/ -}}
+{{- if and (eq $service "privacy") (not (include "tankovault.privacyDbSource" $ctx)) -}}
+{{- $keys = append $keys "database__url" -}}
+{{- end -}}
 {{- end -}}
 {{- /*
 The Sentry DSN is the one credential that is not a static property of a service, so it is
@@ -366,6 +530,11 @@ mapped onto the same `nats__url` path, so no pod ever holds another service's br
 {{- $items = append $items (dict "key" (include "tankovault.natsUrlKey" $spec.slug) "path" "nats__url") -}}
 {{- end -}}
 {{- if $service -}}
+{{- with include "tankovault.privacySecretItems" (dict "ctx" $ctx "service" $service) | fromYamlArray -}}
+{{- $items = concat $items . -}}
+{{- end -}}
+{{- end -}}
+{{- if $service -}}
 {{- with include "tankovault.internalSecretItems" (dict "ctx" $ctx "service" $service) | fromYamlArray -}}
 {{- $items = concat $items . -}}
 {{- end -}}
@@ -399,6 +568,13 @@ mapped onto the same `nats__url` path, so no pod ever holds another service's br
     name: {{ $ctx.Values.externalDatabase.existingSecret }}
     items:
       - key: {{ $ctx.Values.externalDatabase.urlKey }}
+        path: database__url
+{{- end }}
+{{- if and (eq $service "privacy") (eq (include "tankovault.privacyDbSource" $ctx) "secret") }}
+- secret:
+    name: {{ $ctx.Values.privacy.database.existingSecret }}
+    items:
+      - key: {{ $ctx.Values.privacy.database.urlKey | quote }}
         path: database__url
 {{- end }}
 {{- if $redisExternal }}

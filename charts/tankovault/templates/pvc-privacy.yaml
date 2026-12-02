@@ -1,0 +1,33 @@
+{{- /*
+The volume behind `privacy.blob.backend: filesystem`: parts, sealed export volumes and the erasure
+ledger. Kept on `helm uninstall` (`helm.sh/resource-policy: keep`): the ledger is what erases
+accounts again after a database restore, and it must outlive the release that wrote it.
+*/ -}}
+{{- if and (include "tankovault.privacyBlobOnVolume" .) (not .Values.privacy.blob.persistence.existingClaim) }}
+{{- $persistence := .Values.privacy.blob.persistence }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "tankovault.privacyBlobClaim" . }}
+  namespace: {{ include "common.namespace" . }}
+  labels:
+    {{- include "common.labels" . | nindent 4 }}
+    app.kubernetes.io/component: privacy
+  annotations:
+    helm.sh/resource-policy: keep
+    {{- with (include "common.annotations" .) }}
+    {{- . | nindent 4 }}
+    {{- end }}
+    {{- with $persistence.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  accessModes:
+    {{- toYaml $persistence.accessModes | nindent 4 }}
+  {{- with $persistence.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $persistence.size | quote }}
+{{- end }}

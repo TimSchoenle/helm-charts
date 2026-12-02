@@ -275,6 +275,7 @@ documents:
           email.host: smtp.render-prerequisite.invalid
           branding.wordmark.lead: Render
           privacy.blob.bucket: render-prerequisite
+          privacy.kek.keys.contract-probe-privacy-kek-current: ""
 
         reason: >-
           `tankovault.validateValues` refuses this chart's own default render, and it does so from
@@ -310,7 +311,9 @@ documents:
           `branding.wordmark.accent` is refused without `branding.wordmark.lead` — the accent half
           is only ever drawn beside a lead half. `privacy.blob.bucket` answers the same kind of
           guard: the case probing `privacy.blob.backend` writes `s3`, which is refused without a
-          bucket. Each of these is a chart value a case probing
+          bucket. The key named `contract-probe-privacy-kek-current` answers the guard on
+          `privacy.kek.current`, which must name an entry of `privacy.kek.keys`: the probe for it is
+          that id, and the empty value is generated like any other key. Each of these is a chart value a case probing
           *it* then collides with, and the generator answers that by routing those probes back into
           the raw tree rather than by dropping the prerequisite.
 
@@ -370,15 +373,6 @@ documents:
             prove that layer reaches each key in the document. That the chart's own `branding.*`
             values reach it too is covered by `branding_test.yaml`, which can use real URLs because
             a person wrote them.
-        - keys:
-            - privacy.kek.current
-          reason: >-
-            `tankovault.validateValues` refuses a `privacy.kek.current` that names no entry of
-            `privacy.kek.keys`, because both `api` and `privacy` refuse to boot on it. The probe is
-            a token naming the key it tests, not one of the ids the chart generates a key for, so
-            the case writes through this service's own `config` block, where the guard does not
-            read. That the chart's own value reaches the document is covered by
-            `privacy_test.yaml`.
 
   - name: control-plane
     source: { selector: { app.kubernetes.io/component: control-plane } }
@@ -489,15 +483,6 @@ documents:
             the ledger's retention, so the case writes through this service's own `config` block,
             where the guard does not read. That the chart's value reaches the document is the
             default render itself: `backup_retention_days = 30` in every privacy document.
-        - keys:
-            - privacy.kek.current
-          reason: >-
-            `tankovault.validateValues` refuses a `privacy.kek.current` that names no entry of
-            `privacy.kek.keys`, because both `api` and `privacy` refuse to boot on it. The probe is
-            a token naming the key it tests, not one of the ids the chart generates a key for, so
-            the case writes through this service's own `config` block, where the guard does not
-            read. That the chart's own value reaches the document is covered by
-            `privacy_test.yaml`.
 
   # The migration Job rather than a Deployment. It reads the same configuration the long-running
   # services do — the database URL it migrates against is the one the API will use — so leaving it

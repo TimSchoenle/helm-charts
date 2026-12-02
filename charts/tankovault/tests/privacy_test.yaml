@@ -279,7 +279,7 @@ tests:
       privacy.kek.current: v2
     asserts:
       - failedTemplate:
-          errorPattern: "privacy.kek.current is \"v2\", but privacy.kek.keys has no entry"
+          errorPattern: "The current export key is \"v2\""
 
   - it: refuses an export key that is not 32 bytes
     template: serviceaccount.yaml
@@ -497,3 +497,26 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "the image defaults it to 400 when unset"
+
+  - it: refuses a per-service current key that privacy.kek.keys does not hold
+    # The override reaches both documents, but only privacy.kek.keys is projected, so neither
+    # service would be given the key it is told to use.
+    template: serviceaccount.yaml
+    set:
+      services.api.config.privacy.kek.current: v2
+    asserts:
+      - failedTemplate:
+          errorPattern: 'The current export key is "v2" \(privacy.kek.current, or an override'
+
+  - it: accepts a per-service current key that privacy.kek.keys holds
+    template: configmap.yaml
+    set:
+      services.api.config.privacy.kek.current: v2
+      privacy.kek.keys.v2: YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXowMTIzNDU=
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '\[privacy\.kek\]\ncurrent = "v2"'
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-tankovault-privacy-config

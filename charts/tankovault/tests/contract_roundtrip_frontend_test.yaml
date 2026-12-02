@@ -55,20 +55,23 @@ release:
 # against a block that is not there. And `branding.wordmark.accent` is refused without
 # `branding.wordmark.lead` — the accent half is only ever drawn beside a lead half.
 # `privacy.blob.bucket` answers the same kind of guard: the case probing `privacy.blob.backend`
-# writes `s3`, which is refused without a bucket. Each of these is a chart value a case probing
-# *it* then collides with, and the generator answers that by routing those probes back into the
-# raw tree rather than by dropping the prerequisite. `existingSecret` answers one more guard,
-# and a different one. Every `telemetry.sentry.*` key carries a `when telemetry.sentry.enabled`
-# clause, so a case probing one switches Sentry on for the whole release — and the chart then
-# refuses the render unless a DSN is available. Naming a Secret satisfies that without a
-# credential-shaped string in a committed file, and changes nothing any case asserts against:
-# the DSN travels as a file in the secrets directory and never reaches a `config.toml`. The
-# Secret does not have to exist for a template render. It also takes over the generation of
-# every other credential this chart would otherwise write, which is why the tokens and the JWT
-# secret above are still set explicitly: with `existingSecret` the chart fills in nothing, and
-# the values are what the guards read. The probe root still wins over everything these values
-# derive: each service's own `config` block is the last layer `tankovault.configToml` merges, so
-# a probe written there outranks the wiring the chart builds from the values above.
+# writes `s3`, which is refused without a bucket. The key named
+# `contract-probe-privacy-kek-current` answers the guard on `privacy.kek.current`, which must
+# name an entry of `privacy.kek.keys`: the probe for it is that id, and the empty value is
+# generated like any other key. Each of these is a chart value a case probing *it* then collides
+# with, and the generator answers that by routing those probes back into the raw tree rather
+# than by dropping the prerequisite. `existingSecret` answers one more guard, and a different
+# one. Every `telemetry.sentry.*` key carries a `when telemetry.sentry.enabled` clause, so a
+# case probing one switches Sentry on for the whole release — and the chart then refuses the
+# render unless a DSN is available. Naming a Secret satisfies that without a credential-shaped
+# string in a committed file, and changes nothing any case asserts against: the DSN travels as a
+# file in the secrets directory and never reaches a `config.toml`. The Secret does not have to
+# exist for a template render. It also takes over the generation of every other credential this
+# chart would otherwise write, which is why the tokens and the JWT secret above are still set
+# explicitly: with `existingSecret` the chart fills in nothing, and the values are what the
+# guards read. The probe root still wins over everything these values derive: each service's own
+# `config` block is the last layer `tankovault.configToml` merges, so a probe written there
+# outranks the wiring the chart builds from the values above.
 tests:
   # Every case below selects its document by the key it carries and by
   # `app.kubernetes.io/component: frontend`, because this chart renders `config.toml` into more
@@ -96,6 +99,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
     asserts:
@@ -136,6 +140,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.frontend.config.bind_addr: contract-probe-bind-addr
@@ -162,6 +167,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.frontend.config.branding.bot_user_agent: contract-probe-branding-bot-user-agent
@@ -188,6 +194,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.frontend.config.branding.copyright.holder: contract-probe-branding-copyright-holder
@@ -214,6 +221,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.frontend.config.branding.copyright.notice: contract-probe-branding-copyright-notice
@@ -240,6 +248,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.frontend.config.branding.copyright.year: contract-probe-branding-copyright-year
@@ -266,6 +275,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.frontend.config.branding.licence.name: contract-probe-branding-licence-name
@@ -292,6 +302,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.frontend.config.branding.licence.url: contract-probe-branding-licence-url
@@ -318,6 +329,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       branding.name: contract-probe-branding-name
@@ -344,6 +356,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.frontend.config.branding.project_url: contract-probe-branding-project-url
@@ -370,6 +383,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.frontend.config.branding.releases_url: contract-probe-branding-releases-url
@@ -396,6 +410,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       branding.tagline: contract-probe-branding-tagline
@@ -422,6 +437,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.frontend.config.branding.wordmark.accent: contract-probe-branding-wordmark-accent
@@ -448,6 +464,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.frontend.config.branding.wordmark.lead: contract-probe-branding-wordmark-lead
@@ -474,6 +491,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.frontend.config.frontend.api_upstream: contract-probe-frontend-api-upstream
@@ -500,6 +518,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       cloudflare.scriptNonce: true
@@ -526,6 +545,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       cloudflare.turnstile: true
@@ -552,6 +572,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       frontend.connectTimeoutSecs: 4242
@@ -578,6 +599,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       frontend.hstsMaxAgeSecs: 4242
@@ -604,6 +626,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       frontend.maxBodyBytes: 4242
@@ -630,6 +653,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       frontend.noticesJsonPath: contract-probe-frontend-notices-json-path
@@ -656,6 +680,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       frontend.noticesPath: contract-probe-frontend-notices-path
@@ -682,6 +707,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       frontend.staticDir: contract-probe-frontend-static-dir
@@ -708,6 +734,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       metrics.enabled: false
@@ -734,6 +761,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       metrics.httpRequests: false
@@ -760,6 +788,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.frontend.config.metrics.listen: contract-probe-metrics-listen
@@ -786,6 +815,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       metrics.route: contract-probe-metrics-route
@@ -812,6 +842,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.jsonLogs: true
@@ -838,6 +869,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.logFilter: contract-probe-telemetry-log-filter
@@ -864,6 +896,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -891,6 +924,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -918,6 +952,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -945,6 +980,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -972,6 +1008,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -998,6 +1035,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -1025,6 +1063,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -1052,6 +1091,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -1079,6 +1119,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -1106,6 +1147,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -1133,6 +1175,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -1160,6 +1203,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -1187,6 +1231,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -1214,6 +1259,7 @@ tests:
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
       privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.frontend.config.telemetry.service_name: contract-probe-telemetry-service-name

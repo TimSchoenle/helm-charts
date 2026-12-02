@@ -475,14 +475,20 @@ never be scheduled; failing the render names the value instead.
 */ -}}
 {{- $privacy := $ctx.Values.privacy -}}
 {{- if or $ctx.Values.services.api.enabled $ctx.Values.services.privacy.enabled -}}
-{{- $kekId := "^[a-z0-9]+(_[a-z0-9]+)*$" -}}
-{{- range $id := prepend (keys ($privacy.kek.keys | default dict) | sortAlpha) $privacy.kek.current -}}
-{{- if not (regexMatch $kekId $id) -}}
-{{- $errors = append $errors (printf "privacy.kek key id %q is not lowercase letters and digits joined by single underscores. The id is part of the file name `privacy__kek__keys__<id>` the key is delivered under, where `__` separates nesting levels, so an id containing it, or any other character, never reaches the service as that id." $id) -}}
+{{- /*
+  The current key as both services will read it: `privacy.kek.current`, or an override of it under
+  either service's `config`, which `tankovault.privacy.shared` carries into both documents. Only
+  `privacy.kek.keys` is projected, so it is the effective id that has to name one of them.
+*/ -}}
+{{- $kekCurrent := (include "tankovault.privacy.shared" $ctx | fromYaml).kekCurrent -}}
+{{- $kekId := "^[a-z0-9]+([_-][a-z0-9]+)*$" -}}
+{{- range $id := prepend (keys ($privacy.kek.keys | default dict) | sortAlpha) $kekCurrent -}}
+{{- if not (regexMatch $kekId (toString $id)) -}}
+{{- $errors = append $errors (printf "privacy.kek key id %q is not lowercase letters and digits joined by single underscores or hyphens. The id is part of the file name `privacy__kek__keys__<id>` the key is delivered under, where `__` separates nesting levels, so an id containing it, or any other character, never reaches the service as that id." $id) -}}
 {{- end -}}
 {{- end -}}
-{{- if not (hasKey ($privacy.kek.keys | default dict) $privacy.kek.current) -}}
-{{- $errors = append $errors (printf "privacy.kek.current is %q, but privacy.kek.keys has no entry by that id. `api` and `privacy` refuse to start without the current key; add it to privacy.kek.keys (an empty value is generated)." $privacy.kek.current) -}}
+{{- if not (hasKey ($privacy.kek.keys | default dict) (toString $kekCurrent)) -}}
+{{- $errors = append $errors (printf "The current export key is %q (privacy.kek.current, or an override of it under services.api.config or services.privacy.config), but privacy.kek.keys has no entry by that id, so neither service is given it. `api` and `privacy` refuse to start without the current key; add it to privacy.kek.keys (an empty value is generated)." $kekCurrent) -}}
 {{- end -}}
 {{- if $managed -}}
 {{- range $id, $value := ($privacy.kek.keys | default dict) -}}

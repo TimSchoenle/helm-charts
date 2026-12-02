@@ -1,6 +1,6 @@
 # tankovault
 
-![Version: 6.5.1](https://img.shields.io/badge/Version-6.5.1-informational?style=flat-square) ![AppVersion: 11.3.0](https://img.shields.io/badge/AppVersion-11.3.0-informational?style=flat-square)
+![Version: 6.5.2](https://img.shields.io/badge/Version-6.5.2-informational?style=flat-square) ![AppVersion: 11.3.0](https://img.shields.io/badge/AppVersion-11.3.0-informational?style=flat-square)
 
 This chart deploys the full TankoVault manga aggregator stack — frontend, api, control-plane, worker, notifier, sync, challenge-solver and render — hardened to the restricted Pod Security Standard, with file-backed configuration that reloads in place instead of restarting pods, optional bundled PostgreSQL, Valkey, NATS JetStream and TRAWL, and optional Prometheus metrics, alerting rules and Grafana dashboards.
 
@@ -2234,12 +2234,12 @@ lookup; the chart fails the render if FQDN destinations are named with the DNS r
 | trawl.strategy.type | string | `"RollingUpdate"` | `RollingUpdate` or `Recreate`. |
 | trawl.tolerations | list | `[]` | Tolerations for TRAWL's pods. |
 | trawl.topologySpreadConstraints | list | `[]` | Topology spread constraints for TRAWL's pods. |
-| valkey | object | `{"affinity":{},"enabled":false,"image":{"repository":"valkey/valkey","tag":"9.2.0-alpine@sha256:c8e2d17498838af5d91e12eb7c11220b3434a7b7131a333e3af52ad5e0b80882"},"nodeSelector":{},"podAntiAffinity":"","priorityClassName":"","resources":{"limits":{"memory":"512Mi"},"requests":{"cpu":"100m","memory":"256Mi"}},"tolerations":[],"topologySpreadConstraints":[]}` | Bundled Valkey, backing the API rate limiter and the control-plane's leader election. Embedded rather than taken as a subchart: the official Valkey chart defines its own `common.image`, and Helm's template namespace is global across dependencies, so it and the `common` library overwrite each other. TankoVault degrades gracefully without Valkey — the rate limiter falls back to per-replica in-memory counters and the scheduler to sole-leader. |
+| valkey | object | `{"affinity":{},"enabled":false,"image":{"repository":"valkey/valkey","tag":"9.2.1-alpine@sha256:3ad5a213cb1bc2fd4a113c89b6248a88655a6bf1dda69519d04e03cd3e3d2742"},"nodeSelector":{},"podAntiAffinity":"","priorityClassName":"","resources":{"limits":{"memory":"512Mi"},"requests":{"cpu":"100m","memory":"256Mi"}},"tolerations":[],"topologySpreadConstraints":[]}` | Bundled Valkey, backing the API rate limiter and the control-plane's leader election. Embedded rather than taken as a subchart: the official Valkey chart defines its own `common.image`, and Helm's template namespace is global across dependencies, so it and the `common` library overwrite each other. TankoVault degrades gracefully without Valkey — the rate limiter falls back to per-replica in-memory counters and the scheduler to sole-leader. |
 | valkey.affinity | object | `{}` | Explicit affinity rules for Valkey. Wins over `podAntiAffinity` when set. |
 | valkey.enabled | bool | `false` | Deploy the bundled Valkey. |
-| valkey.image | object | `{"repository":"valkey/valkey","tag":"9.2.0-alpine@sha256:c8e2d17498838af5d91e12eb7c11220b3434a7b7131a333e3af52ad5e0b80882"}` | Repository and tag for the bundled Valkey. |
+| valkey.image | object | `{"repository":"valkey/valkey","tag":"9.2.1-alpine@sha256:3ad5a213cb1bc2fd4a113c89b6248a88655a6bf1dda69519d04e03cd3e3d2742"}` | Repository and tag for the bundled Valkey. |
 | valkey.image.repository | string | `"valkey/valkey"` | Image repository. |
-| valkey.image.tag | string | `"9.2.0-alpine@sha256:c8e2d17498838af5d91e12eb7c11220b3434a7b7131a333e3af52ad5e0b80882"` | Image tag, pinned by digest. |
+| valkey.image.tag | string | `"9.2.1-alpine@sha256:3ad5a213cb1bc2fd4a113c89b6248a88655a6bf1dda69519d04e03cd3e3d2742"` | Image tag, pinned by digest. |
 | valkey.nodeSelector | object | `{}` | Node selector for Valkey's pod. |
 | valkey.podAntiAffinity | string | `""` | Pod anti-affinity across nodes for Valkey. `soft` prefers spreading replicas, `hard` requires it. Meaningless at the default `replicaCount: 1`. |
 | valkey.priorityClassName | string | `""` | Priority class for Valkey's pod. |

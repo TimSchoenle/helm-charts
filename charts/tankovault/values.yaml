@@ -6831,13 +6831,14 @@ privacy:
     # type: string
     # @schema
     # -- Id of the key that seals new volumes (`privacy.kek.current`). Must name an entry of
-    # `keys`. Lowercase, because the id is also the file name the key is delivered under.
+    # `keys`. Lowercase letters and digits, optionally joined by single underscores: the id is
+    # part of the file name the key is delivered under, where `__` is the nesting separator.
     current: v1
 
     # @schema
     # type: object
     # propertyNames:
-    #   pattern: ^[a-z0-9_]+$
+    #   pattern: ^[a-z0-9]+(_[a-z0-9]+)*$
     # additionalProperties:
     #   type: string
     # @schema
@@ -6892,6 +6893,11 @@ privacy:
     # grant it when the schema already exists. `null` does so whenever the chart builds the role's
     # URL itself — the bundled PostgreSQL, or `externalDatabase.url` — and not when `url` or
     # `existingSecret` below supply it. Runs `psql` from `postgresql.image`.
+    #
+    # The role is cluster-wide in PostgreSQL and its name is fixed upstream, so this assumes the
+    # PostgreSQL cluster belongs to this release alone, as the bundled one does. Two releases
+    # sharing an external cluster would each reset the other's password on every start: set
+    # `false` on both and manage the one role, with one password, yourself.
     createRole: null
 
     # @schema

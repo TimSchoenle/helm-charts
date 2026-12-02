@@ -7,7 +7,8 @@ Some of them require a manual step that nothing will remind you about:
 
 | Version | Applies to | Step |
 |---|---|---|
-| [7.0.0](#700) | **every release** | set `privacy.backupRetentionDays` to how long your database backups are kept (defaults to `30`) |
+| [7.0.0](#700) | releases keeping database backups longer than 30 days | set `privacy.backupRetentionDays` to that number of days; it defaults to `30` |
+| [7.0.0](#700) | releases sharing an external PostgreSQL cluster with another release | set `privacy.database.createRole=false` on all of them and manage `tankovault_privacy` yourself |
 | [7.0.0](#700) | releases using `existingSecret` | add `privacy__kek__keys__v1` and `privacy__ledger_key`, and the `tankovault_privacy` role's `privacy__database__url` and `privacy__database__password`; with the bundled NATS also `nats__password__privacy` and `nats__url__privacy` |
 | [7.0.0](#700) | releases with `externalDatabase.existingSecret` | set `privacy.database.existingSecret` (or `privacy.database.url`), or `privacy.database.dedicatedRole=false` |
 | [7.0.0](#700) | releases with `externalDatabase.url` whose owner role lacks `CREATEROLE` | create `tankovault_privacy` yourself and set `privacy.database.createRole=false` and `privacy.database.password` |
@@ -73,8 +74,23 @@ key-encryption keys, which is why this is a major.
   backends moves nothing; follow upstream's "Moving export storage to S3".
 
 **`privacy.backupRetentionDays`** is required by the image and has no upstream default. The chart
-sets `30`, upstream's compose value. Set it to how long your backups really are kept;
-`privacy.ledgerRetentionDays` (image default 400) must be at least that.
+defaults it to `30`, upstream's compose value, so an upgrade does not stop on it — but nothing can
+check it against your real backups. Set it to how long they are actually kept;
+`privacy.ledgerRetentionDays` (image default 400) must be at least that, and the render refuses
+a shorter one.
+
+**One role per PostgreSQL cluster.** `tankovault_privacy` is a cluster-wide role whose name is
+fixed upstream. `ensure-db-role` resets its password on every start, so two releases on one
+external PostgreSQL cluster would lock each other out. Give them `privacy.database.createRole=false`
+and one role with one password managed by you. The bundled PostgreSQL is per release and needs
+nothing.
+
+**The blob claim outlives the release.** `<fullname>-privacy-blobs` is kept on `helm uninstall`
+because it holds the erasure ledger, and a reinstall under the same release name adopts it with its
+contents. It also holds export parts, which are personal data in the clear: delete it by hand
+(`kubectl delete pvc <fullname>-privacy-blobs`) when the data must go. Back it up with the
+database on the `filesystem` backend; a restore without its `ledger/` cannot erase again the
+accounts the restored database brings back.
 
 **`existingSecret`** releases get no chart-rendered Secret; add, before upgrading:
 

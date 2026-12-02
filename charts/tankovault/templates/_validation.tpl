@@ -475,6 +475,12 @@ never be scheduled; failing the render names the value instead.
 */ -}}
 {{- $privacy := $ctx.Values.privacy -}}
 {{- if or $ctx.Values.services.api.enabled $ctx.Values.services.privacy.enabled -}}
+{{- $kekId := "^[a-z0-9]+(_[a-z0-9]+)*$" -}}
+{{- range $id := prepend (keys ($privacy.kek.keys | default dict) | sortAlpha) $privacy.kek.current -}}
+{{- if not (regexMatch $kekId $id) -}}
+{{- $errors = append $errors (printf "privacy.kek key id %q is not lowercase letters and digits joined by single underscores. The id is part of the file name `privacy__kek__keys__<id>` the key is delivered under, where `__` separates nesting levels, so an id containing it, or any other character, never reaches the service as that id." $id) -}}
+{{- end -}}
+{{- end -}}
 {{- if not (hasKey ($privacy.kek.keys | default dict) $privacy.kek.current) -}}
 {{- $errors = append $errors (printf "privacy.kek.current is %q, but privacy.kek.keys has no entry by that id. `api` and `privacy` refuse to start without the current key; add it to privacy.kek.keys (an empty value is generated)." $privacy.kek.current) -}}
 {{- end -}}
@@ -483,6 +489,25 @@ never be scheduled; failing the render names the value instead.
 {{- if and $value (ne (len (b64dec $value)) 32) -}}
 {{- $errors = append $errors (printf "privacy.kek.keys.%s must be base64 of exactly 32 bytes (`openssl rand -base64 32`); upstream refuses anything else at boot." $id) -}}
 {{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $apiOverride := dig "config" "privacy" dict ($ctx.Values.services.api | default dict) -}}
+{{- $privacyOverride := dig "config" "privacy" dict ($ctx.Values.services.privacy | default dict) -}}
+{{- range $path := list "blob.backend" "blob.bucket" "blob.endpoint" "blob.path_style" "blob.prefix" "blob.region" "blob_root" "kek.current" -}}
+{{- $keys := splitList "." $path -}}
+{{- $a := "<unset>" -}}
+{{- $b := "<unset>" -}}
+{{- if eq (len $keys) 1 -}}
+{{- if hasKey $apiOverride $path }}{{ $a = toString (index $apiOverride $path) }}{{ end -}}
+{{- if hasKey $privacyOverride $path }}{{ $b = toString (index $privacyOverride $path) }}{{ end -}}
+{{- else -}}
+{{- $apiTable := index $apiOverride (first $keys) | default dict -}}
+{{- $privacyTable := index $privacyOverride (first $keys) | default dict -}}
+{{- if and (kindIs "map" $apiTable) (hasKey $apiTable (last $keys)) }}{{ $a = toString (index $apiTable (last $keys)) }}{{ end -}}
+{{- if and (kindIs "map" $privacyTable) (hasKey $privacyTable (last $keys)) }}{{ $b = toString (index $privacyTable (last $keys)) }}{{ end -}}
+{{- end -}}
+{{- if and (ne $a "<unset>") (ne $b "<unset>") (ne $a $b) -}}
+{{- $errors = append $errors (printf "services.api.config.privacy.%s and services.privacy.config.privacy.%s disagree (%s vs %s). `privacy` writes what `api` serves, so the two must read the same blob store and current key; set it once under `privacy.*` instead." $path $path $a $b) -}}
 {{- end -}}
 {{- end -}}
 {{- if eq $privacy.blob.backend "s3" -}}
@@ -521,6 +546,9 @@ never be scheduled; failing the render names the value instead.
 {{- end -}}
 {{- if include "tankovault.privacyBlobSingleNode" $ctx -}}
 {{- $svc := $ctx.Values.services.privacy -}}
+{{- if and $ctx.Values.services.api.enabled (eq (int $svc.replicaCount) 0) (not (and $svc.autoscaling $svc.autoscaling.enabled)) -}}
+{{- $errors = append $errors "services.privacy.replicaCount is 0 on a ReadWriteOnce blob volume, but `api` pods are required to run on the privacy pod's node to share it, so they would stay Pending. Set services.privacy.enabled=false to stop the service (`api` then mounts no blob volume), or use privacy.blob.persistence.accessModes=[ReadWriteMany] or privacy.blob.backend=s3." -}}
+{{- end -}}
 {{- if or (gt (int $svc.replicaCount) 1) (and $svc.autoscaling $svc.autoscaling.enabled) -}}
 {{- $errors = append $errors "services.privacy runs more than one replica on a ReadWriteOnce blob volume. Its replicas would all have to share one node with `api`; use privacy.blob.persistence.accessModes=[ReadWriteMany] or privacy.blob.backend=s3 to scale it." -}}
 {{- end -}}

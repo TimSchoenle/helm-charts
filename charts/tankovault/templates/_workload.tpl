@@ -204,7 +204,13 @@ spec:
   selector:
     matchLabels:
       {{- include "common.selectorLabels" $ctx | nindent 6 }}
-  {{- with (include "common.updateStrategy" (dict "ctx" $ctx)) }}
+  {{- /*
+    `privacy` on a single-node blob volume rolls with `Recreate` unless a strategy is set: a
+    surged replacement cannot mount a `ReadWriteOncePod` claim the old pod still holds, and on
+    `ReadWriteOnce` it may be scheduled onto another node and wait on the attachment forever.
+  */}}
+  {{- $rwo := and (eq $service "privacy") (include "tankovault.privacyBlobSingleNode" $root) }}
+  {{- with (include "common.updateStrategy" (dict "ctx" $ctx "rwo" $rwo)) }}
   strategy:
     {{- . | nindent 4 }}
   {{- end }}

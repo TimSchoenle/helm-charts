@@ -6,6 +6,8 @@ suite: test the privacy service and its credentials
 # on is rendered from one value.
 templates:
   - deployment.yaml
+  - networkpolicy.yaml
+  - ciliumnetworkpolicy.yaml
   - configmap.yaml
   - secret.yaml
   - pvc-privacy.yaml
@@ -330,3 +332,144 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "the chart cannot derive the `tankovault_privacy` role's URL"
+
+  - it: renders a non-default current key into both documents
+    template: configmap.yaml
+    set:
+      privacy.kek.current: v2
+      privacy.kek.keys.v2: YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXowMTIzNDU=
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '\[privacy\.kek\]\ncurrent = "v2"'
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-tankovault-api-config
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '\[privacy\.kek\]\ncurrent = "v2"'
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-tankovault-privacy-config
+
+  - it: carries one service's override of the shared blob store into the other's document
+    # The service's own `config` outranks everything the chart derives, so without this an
+    # override under `api` alone would point it at a bucket `privacy` never writes to.
+    template: configmap.yaml
+    set:
+      services.api.config.privacy.blob.bucket: from-api
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: 'bucket = "from-api"'
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-tankovault-privacy-config
+
+  - it: refuses the two services overriding the shared blob store differently
+    template: serviceaccount.yaml
+    set:
+      services.api.config.privacy.blob.bucket: bucket-a
+      services.privacy.config.privacy.blob.bucket: bucket-b
+    asserts:
+      - failedTemplate:
+          errorPattern: "services.api.config.privacy.blob.bucket and services.privacy.config.privacy.blob.bucket disagree"
+
+  - it: refuses a key id containing the nesting separator
+    template: serviceaccount.yaml
+    set:
+      privacy.kek.keys.v2__east: YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXowMTIzNDU=
+    asserts:
+      - failedTemplate:
+          errorPattern: 'privacy.kek key id "v2__east"'
+
+  - it: refuses stopping privacy by replica count while api follows it onto its node
+    template: serviceaccount.yaml
+    set:
+      services.privacy.replicaCount: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: "services.privacy.replicaCount is 0 on a ReadWriteOnce blob volume"
+
+  - it: recreates the privacy pod rather than surging it on a single-node volume
+    template: deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-tankovault-privacy
+    asserts:
+      - equal:
+          path: spec.strategy
+          value:
+            type: Recreate
+
+  - it: keeps rolling updates on a ReadWriteMany volume
+    template: deployment.yaml
+    set:
+      privacy.blob.persistence.accessModes: [ReadWriteMany]
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-tankovault-privacy
+    asserts:
+      - notEqual:
+          path: spec.strategy.type
+          value: Recreate
+
+  - it: checks both credential files before running any SQL, and takes the directory as one argument
+    template: deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-tankovault-privacy
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.initContainers[0].command[2]
+          pattern: 'if \[ -z "\$url" \] \|\| \[ -z "\$password" \]; then\n.*\n  exit 1\nfi\npsql "\$url"'
+      - equal:
+          path: spec.template.spec.initContainers[0].command[3]
+          value: ensure-db-role
+      - equal:
+          path: spec.template.spec.initContainers[0].command[4]
+          value: /etc/tankovault/secrets
+
+  - it: opens no internet egress for privacy with the filesystem backend
+    template: networkpolicy.yaml
+    set:
+      networkPolicy.enabled: true
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-tankovault-privacy
+    asserts:
+      - notExists:
+          path: spec.egress[?(@.to[0].ipBlock)]
+
+  - it: opens internet egress for privacy with the S3 backend, in both dialects
+    templates:
+      - networkpolicy.yaml
+      - ciliumnetworkpolicy.yaml
+    set:
+      networkPolicy.enabled: true
+      networkPolicy.engine: both
+      privacy.blob.backend: s3
+      privacy.blob.bucket: tankovault-privacy
+      privacy.blob.accessKeyId: probe-access-key
+      privacy.blob.secretAccessKey: probe-secret-key
+    asserts:
+      - contains:
+          path: spec.egress[?(@.to[0].ipBlock)].to
+          content:
+            ipBlock:
+              cidr: 0.0.0.0/0
+              except:
+                - 10.0.0.0/8
+                - 172.16.0.0/12
+                - 192.168.0.0/16
+                - 169.254.0.0/16
+        template: networkpolicy.yaml
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-tankovault-privacy
+      - exists:
+          path: spec.egress
+        template: ciliumnetworkpolicy.yaml
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-tankovault-privacy

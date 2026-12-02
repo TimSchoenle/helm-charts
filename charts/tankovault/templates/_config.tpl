@@ -575,16 +575,17 @@ security:
 {{- end }}
 {{- if has $service (list "api" "privacy") }}
 {{- $privacy := $ctx.Values.privacy }}
+{{- $shared := include "tankovault.privacy.shared" $ctx | fromYaml }}
 privacy:
   {{- with include "tankovault.privacy.blobConfig" $ctx }}
   blob:
     {{- . | nindent 4 }}
   {{- end }}
-  {{- if ne $privacy.blob.backend "s3" }}
-  blob_root: {{ $privacy.blobRoot | quote }}
+  {{- if ne $shared.blob.backend "s3" }}
+  blob_root: {{ $shared.blobRoot | quote }}
   {{- end }}
   kek:
-    current: {{ $privacy.kek.current | quote }}
+    current: {{ $shared.kekCurrent | quote }}
   {{- if eq $service "api" }}
   {{- if not (kindIs "invalid" $privacy.maxAttempts) }}
   max_attempts: {{ $privacy.maxAttempts | int64 }}
@@ -657,6 +658,36 @@ privacy:
 {{- end -}}
 
 {{/*
+The settings `api` and `privacy` must agree on — the blob store, its root and the current key —
+as one YAML map: `blob` (keyed like `.Values.privacy.blob`), `blobRoot` and `kekCurrent`.
+
+Each service's own `config` block outranks everything the chart derives, so an override written
+under only one of them would otherwise point that service at storage or a key the other never
+uses: exports `privacy` writes that `api` cannot open. An override of one of these keys under
+either service is therefore folded into this map, and so reaches both documents;
+`tankovault.validateValues` refuses the two services overriding the same key differently.
+
+Args: ctx (root).
+*/}}
+{{- define "tankovault.privacy.shared" -}}
+{{- $privacy := .Values.privacy -}}
+{{- $blob := deepCopy $privacy.blob -}}
+{{- $blobRoot := $privacy.blobRoot -}}
+{{- $kekCurrent := $privacy.kek.current -}}
+{{- range $service := list "api" "privacy" -}}
+{{- $override := dig "config" "privacy" dict (index $.Values.services $service | default dict) -}}
+{{- range $key, $camel := dict "backend" "backend" "bucket" "bucket" "endpoint" "endpoint" "path_style" "pathStyle" "prefix" "prefix" "region" "region" -}}
+{{- if hasKey ($override.blob | default dict) $key -}}
+{{- $_ := set $blob $camel (index $override.blob $key) -}}
+{{- end -}}
+{{- end -}}
+{{- if hasKey $override "blob_root" }}{{ $blobRoot = $override.blob_root }}{{ end -}}
+{{- if hasKey ($override.kek | default dict) "current" }}{{ $kekCurrent = $override.kek.current }}{{ end -}}
+{{- end -}}
+{{- toYaml (dict "blob" $blob "blobRoot" $blobRoot "kekCurrent" $kekCurrent) -}}
+{{- end -}}
+
+{{/*
 The `[privacy.blob]` block, identical in the `api` and `privacy` documents.
 
 Upstream requires the two services to agree on the backend and its bucket — `privacy` writes what
@@ -666,7 +697,7 @@ override of either drift. The S3 credentials are not here: they travel the secre
 Args: ctx (root).
 */}}
 {{- define "tankovault.privacy.blobConfig" -}}
-{{- $blob := .Values.privacy.blob -}}
+{{- $blob := (include "tankovault.privacy.shared" . | fromYaml).blob -}}
 backend: {{ $blob.backend | quote }}
 {{- /*
   The S3 settings are written whenever they are set, not only under `backend = "s3"`: the image

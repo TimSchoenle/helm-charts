@@ -574,7 +574,7 @@ mapped onto the same `nats__url` path, so no pod ever holds another service's br
 - secret:
     name: {{ $ctx.Values.privacy.database.existingSecret }}
     items:
-      - key: {{ $ctx.Values.privacy.database.urlKey }}
+      - key: {{ $ctx.Values.privacy.database.urlKey | quote }}
         path: database__url
 {{- end }}
 {{- if $redisExternal }}

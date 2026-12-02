@@ -9,7 +9,7 @@
 # Chart:       tankovault
 # Declaration: charts/tankovault/config-contract.yaml (document `privacy`)
 # Contract:    charts/tankovault/contracts/privacy.json
-# Coverage:    69 of 84 contract keys carry a probe, 58 through the chart's own value
+# Coverage:    69 of 84 contract keys carry a probe, 57 through the chart's own value
 #
 # Regenerate with `just contract-tests`. `just check-contract-tests` fails a pull request whose
 # committed copy has drifted from the contract it was generated against.
@@ -120,6 +120,14 @@ tests:
   # `tests` block in the chart's `config-contract.yaml` with the reason repeated here: such a
   # case proves the raw tree reaches the document and says nothing about the chart's mapping
   # onto the key.
+  #
+  # privacy.backup_retention_days:
+  #   `tankovault.validateValues` refuses a `privacy.backupRetentionDays` above
+  #   `privacy.ledgerRetentionDays`, or above the image's 400-day default when that is unset,
+  #   because upstream refuses it at boot. The generated probe is a number with no relation to
+  #   the ledger's retention, so the case writes through this service's own `config` block,
+  #   where the guard does not read. That the chart's value reaches the document is the default
+  #   render itself: `backup_retention_days = 30` in every privacy document.
   #
   # privacy.kek.current:
   #   `tankovault.validateValues` refuses a `privacy.kek.current` that names no entry of
@@ -674,7 +682,7 @@ tests:
           path: data["config.toml"]
           pattern: '(?m)^\[privacy\]$\n(?:[^\[\n][^\n]*\n|\n)*^artifact_ttl_secs = 4242$'
 
-  - it: delivers privacy.backup_retention_days into config.toml from privacy.backupRetentionDays
+  - it: delivers privacy.backup_retention_days into config.toml
     documentSelector:
       path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="privacy")].data["config.toml"]'
     set:
@@ -694,7 +702,7 @@ tests:
       privacy.blob.bucket: render-prerequisite
       services.render.enabled: true
       trawl.enabled: true
-      privacy.backupRetentionDays: 4242
+      services.privacy.config.privacy.backup_retention_days: 4242
     asserts:
       - matchRegex:
           path: data["config.toml"]

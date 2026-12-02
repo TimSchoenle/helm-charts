@@ -493,7 +493,12 @@ never be scheduled; failing the render names the value instead.
 {{- end -}}
 {{- $apiOverride := dig "config" "privacy" dict ($ctx.Values.services.api | default dict) -}}
 {{- $privacyOverride := dig "config" "privacy" dict ($ctx.Values.services.privacy | default dict) -}}
-{{- range $path := list "blob.backend" "blob.bucket" "blob.endpoint" "blob.path_style" "blob.prefix" "blob.region" "blob_root" "kek.current" -}}
+{{- range $service, $override := dict "api" $apiOverride "privacy" $privacyOverride -}}
+{{- if or (hasKey $override "blob_root") (hasKey ((kindIs "map" $override.blob) | ternary $override.blob dict) "backend") -}}
+{{- $errors = append $errors (printf "services.%s.config.privacy sets blob.backend or blob_root. Those two also decide the blob volume, its mount path, the S3 credentials projected and privacy's egress, which follow privacy.blob.backend and privacy.blobRoot; set them there instead." $service) -}}
+{{- end -}}
+{{- end -}}
+{{- range $path := list "blob.bucket" "blob.endpoint" "blob.path_style" "blob.prefix" "blob.region" "kek.current" -}}
 {{- $keys := splitList "." $path -}}
 {{- $a := "<unset>" -}}
 {{- $b := "<unset>" -}}
@@ -522,8 +527,8 @@ never be scheduled; failing the render names the value instead.
 {{- if $ctx.Values.services.privacy.enabled -}}
 {{- if kindIs "invalid" $privacy.backupRetentionDays -}}
 {{- $errors = append $errors "privacy.backupRetentionDays is required: the privacy service refuses to start without it, because only you know how long your database backups are kept. Set it to that number of days." -}}
-{{- else if and (not (kindIs "invalid" $privacy.ledgerRetentionDays)) (lt (int64 $privacy.ledgerRetentionDays) (int64 $privacy.backupRetentionDays)) -}}
-{{- $errors = append $errors "privacy.ledgerRetentionDays must be at least privacy.backupRetentionDays: no backup that could bring an erased account back may outlive the ledger entry that erases it again. Upstream refuses this at boot." -}}
+{{- else if lt (int64 (ternary 400 $privacy.ledgerRetentionDays (kindIs "invalid" $privacy.ledgerRetentionDays))) (int64 $privacy.backupRetentionDays) -}}
+{{- $errors = append $errors "privacy.ledgerRetentionDays (the image defaults it to 400 when unset) must be at least privacy.backupRetentionDays: no backup that could bring an erased account back may outlive the ledger entry that erases it again. Upstream refuses this at boot; raise privacy.ledgerRetentionDays." -}}
 {{- end -}}
 {{- if and $managed $privacy.ledgerKey (lt (len (b64dec $privacy.ledgerKey)) 32) -}}
 {{- $errors = append $errors "privacy.ledgerKey must be base64 of at least 32 bytes (`openssl rand -base64 32`), and never the password pepper." -}}

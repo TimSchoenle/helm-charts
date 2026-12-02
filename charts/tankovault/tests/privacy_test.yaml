@@ -314,7 +314,7 @@ tests:
       privacy.ledgerRetentionDays: 10
     asserts:
       - failedTemplate:
-          errorPattern: "privacy.ledgerRetentionDays must be at least privacy.backupRetentionDays"
+          errorPattern: "privacy.ledgerRetentionDays \\(the image defaults it to 400 when unset\\) must be at least privacy.backupRetentionDays"
 
   - it: refuses a second privacy replica on a ReadWriteOnce volume
     template: serviceaccount.yaml
@@ -473,3 +473,27 @@ tests:
         documentSelector:
           path: metadata.name
           value: RELEASE-NAME-tankovault-privacy
+
+  - it: refuses a per-service override of the blob backend or root, which the volume ignores
+    template: serviceaccount.yaml
+    set:
+      services.api.config.privacy.blob_root: /elsewhere
+    asserts:
+      - failedTemplate:
+          errorPattern: "services.api.config.privacy sets blob.backend or blob_root"
+
+  - it: refuses a per-service override of the blob backend
+    template: serviceaccount.yaml
+    set:
+      services.privacy.config.privacy.blob.backend: s3
+    asserts:
+      - failedTemplate:
+          errorPattern: "services.privacy.config.privacy sets blob.backend or blob_root"
+
+  - it: holds an unset ledger retention to the image default against the backup retention
+    template: serviceaccount.yaml
+    set:
+      privacy.backupRetentionDays: 401
+    asserts:
+      - failedTemplate:
+          errorPattern: "the image defaults it to 400 when unset"

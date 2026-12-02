@@ -667,6 +667,10 @@ uses: exports `privacy` writes that `api` cannot open. An override of one of the
 either service is therefore folded into this map, and so reaches both documents;
 `tankovault.validateValues` refuses the two services overriding the same key differently.
 
+`blob.backend` and `blob_root` are not folded: they also decide which volume is mounted where,
+which Secret keys are projected and whether `privacy` gets internet egress, all of which read
+`.Values.privacy.*`. `tankovault.validateValues` refuses overriding either of them per service.
+
 Args: ctx (root).
 */}}
 {{- define "tankovault.privacy.shared" -}}
@@ -676,12 +680,11 @@ Args: ctx (root).
 {{- $kekCurrent := $privacy.kek.current -}}
 {{- range $service := list "api" "privacy" -}}
 {{- $override := dig "config" "privacy" dict (index $.Values.services $service | default dict) -}}
-{{- range $key, $camel := dict "backend" "backend" "bucket" "bucket" "endpoint" "endpoint" "path_style" "pathStyle" "prefix" "prefix" "region" "region" -}}
+{{- range $key, $camel := dict "bucket" "bucket" "endpoint" "endpoint" "path_style" "pathStyle" "prefix" "prefix" "region" "region" -}}
 {{- if hasKey ($override.blob | default dict) $key -}}
 {{- $_ := set $blob $camel (index $override.blob $key) -}}
 {{- end -}}
 {{- end -}}
-{{- if hasKey $override "blob_root" }}{{ $blobRoot = $override.blob_root }}{{ end -}}
 {{- if hasKey ($override.kek | default dict) "current" }}{{ $kekCurrent = $override.kek.current }}{{ end -}}
 {{- end -}}
 {{- toYaml (dict "blob" $blob "blobRoot" $blobRoot "kekCurrent" $kekCurrent) -}}

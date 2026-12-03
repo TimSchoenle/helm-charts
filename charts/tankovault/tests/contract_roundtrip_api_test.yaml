@@ -9,7 +9,7 @@
 # Chart:       tankovault
 # Declaration: charts/tankovault/config-contract.yaml (document `api`)
 # Contract:    charts/tankovault/contracts/api.json
-# Coverage:    105 of 125 contract keys carry a probe, 83 through the chart's own value
+# Coverage:    113 of 136 contract keys carry a probe, 82 through the chart's own value
 #
 # Regenerate with `just contract-tests`. `just check-contract-tests` fails a pull request whose
 # committed copy has drifted from the contract it was generated against.
@@ -318,7 +318,7 @@ tests:
           path: data["config.toml"]
           pattern: '(?m)^\[auth\]$\n(?:[^\[\n][^\n]*\n|\n)*^access_ttl_minutes = 4242$'
 
-  - it: delivers auth.cookie_secure into config.toml from auth.cookieSecure
+  - it: delivers auth.dpop into config.toml
     documentSelector:
       path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
     set:
@@ -339,11 +339,65 @@ tests:
       privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
-      auth.cookieSecure: false
+      services.api.config.auth.dpop: required
     asserts:
       - matchRegex:
           path: data["config.toml"]
-          pattern: '(?m)^\[auth\]$\n(?:[^\[\n][^\n]*\n|\n)*^cookie_secure = false$'
+          pattern: '(?m)^\[auth\]$\n(?:[^\[\n][^\n]*\n|\n)*^dpop = "required"$'
+
+  - it: delivers auth.dpop_nonce_secs into config.toml
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      services.api.config.auth.dpop_nonce_secs: 4242
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[auth\]$\n(?:[^\[\n][^\n]*\n|\n)*^dpop_nonce_secs = 4242$'
+
+  - it: delivers auth.dpop_origin into config.toml
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      services.api.config.auth.dpop_origin: contract-probe-auth-dpop-origin
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[auth\]$\n(?:[^\[\n][^\n]*\n|\n)*^dpop_origin = "contract-probe-auth-dpop-origin"$'
 
   - it: delivers auth.mfa_challenge_ttl_minutes into config.toml from auth.mfaChallengeTtlMinutes
     documentSelector:
@@ -399,6 +453,60 @@ tests:
           path: data["config.toml"]
           pattern: '(?m)^\[auth\]$\n(?:[^\[\n][^\n]*\n|\n)*^refresh_ttl_days = 4242$'
 
+  - it: delivers auth.signing_key_path into config.toml
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      services.api.config.auth.signing_key_path: contract-probe-auth-signing-key-path
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[auth\]$\n(?:[^\[\n][^\n]*\n|\n)*^signing_key_path = "contract-probe-auth-signing-key-path"$'
+
+  - it: delivers auth.signing_key_stage_secs into config.toml
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      services.api.config.auth.signing_key_stage_secs: 4242
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[auth\]$\n(?:[^\[\n][^\n]*\n|\n)*^signing_key_stage_secs = 4242$'
+
   - it: delivers auth.step_up_max_ttl_minutes into config.toml from auth.stepUpMaxTtlMinutes
     documentSelector:
       path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
@@ -452,6 +560,114 @@ tests:
       - matchRegex:
           path: data["config.toml"]
           pattern: '(?m)^\[auth\]$\n(?:[^\[\n][^\n]*\n|\n)*^step_up_ttl_minutes = 4242$'
+
+  - it: delivers auth.token_audience into config.toml
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      services.api.config.auth.token_audience: contract-probe-auth-token-audience
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[auth\]$\n(?:[^\[\n][^\n]*\n|\n)*^token_audience = "contract-probe-auth-token-audience"$'
+
+  - it: delivers auth.token_issuer into config.toml
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      services.api.config.auth.token_issuer: contract-probe-auth-token-issuer
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[auth\]$\n(?:[^\[\n][^\n]*\n|\n)*^token_issuer = "contract-probe-auth-token-issuer"$'
+
+  - it: delivers auth.token_next_public_key into config.toml
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      services.api.config.auth.token_next_public_key: contract-probe-auth-token-next-public-key
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[auth\]$\n(?:[^\[\n][^\n]*\n|\n)*^token_next_public_key = "contract-probe-auth-token-next-public-key"$'
+
+  - it: delivers auth.token_previous_public_key into config.toml
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      services.api.config.auth.token_previous_public_key: contract-probe-auth-token-previous-public-key
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[auth\]$\n(?:[^\[\n][^\n]*\n|\n)*^token_previous_public_key = "contract-probe-auth-token-previous-public-key"$'
 
   - it: delivers auth.totp_issuer into config.toml from auth.totpIssuer
     documentSelector:
@@ -3006,12 +3222,19 @@ tests:
   # Contract keys carrying no case, and why. An unexplained absence is indistinguishable from an
   # oversight, so every one of them is named here rather than simply left out.
   #
+  # auth.dpop_nonce_key: `secret: true`: the probe would be committed to this repository, and a
+  #                      credential-shaped value in a test file is a credential
+  # auth.dpop_nonce_previous_key: `secret: true`: the probe would be committed to this
+  #                               repository, and a credential-shaped value in a test file is a
+  #                               credential
   # auth.jwt_secret: `secret: true`: the probe would be committed to this repository, and a
   #                  credential-shaped value in a test file is a credential
   # auth.mfa_encryption_key: `secret: true`: the probe would be committed to this repository,
   #                          and a credential-shaped value in a test file is a credential
   # auth.password_pepper: `secret: true`: the probe would be committed to this repository, and a
   #                       credential-shaped value in a test file is a credential
+  # auth.token_signing_key: `secret: true`: the probe would be committed to this repository, and
+  #                         a credential-shaped value in a test file is a credential
   # database.url: `secret: true`: the probe would be committed to this repository, and a
   #               credential-shaped value in a test file is a credential
   # email.password: `secret: true`: the probe would be committed to this repository, and a

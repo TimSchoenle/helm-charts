@@ -80,8 +80,9 @@ configReload:
 # @schema
 # additionalProperties: true
 # @schema
-# -- The three long-lived secrets the API signs and seals with. Each is generated on a first
-# install and kept across upgrades; the pepper and the MFA key can never change afterwards.
+# -- The long-lived secrets the API signs and seals with, and its session settings. Each secret is
+# generated on a first install and kept across upgrades; the pepper and the MFA key can never
+# change afterwards.
 auth:
   # @schema
   # type: string
@@ -122,6 +123,27 @@ auth:
   mfaEncryptionKey: ""
 
   # @schema
+  # type: string
+  # @schema
+  # -- The Ed25519 key that signs access tokens (`auth.token_signing_key`): base64 (standard
+  # alphabet) of the PKCS#8 DER, the first line upstream's `cargo run -p xtask -- keygen` prints.
+  # A production profile refuses to start without one. Left empty the chart generates one and
+  # remembers it across upgrades, which is the recommended setting; set one explicitly only if it
+  # has to be known outside the release. Rotating it signs every user out at once unless it is
+  # staged with `tokenNextPublicKey` and `tokenPreviousPublicKey`. Not generated while
+  # `signingKeyPath` is set, which replaces it.
+  tokenSigningKey: ""
+
+  # @schema
+  # type: string
+  # @schema
+  # -- The key DPoP nonces are derived from (`auth.dpop_nonce_key`): at least 32 bytes, the same on
+  # every replica, so a nonce one replica issues is accepted by all. A production profile refuses
+  # to start without one. Left empty the chart generates one and remembers it across upgrades.
+  # Never the JWT secret or the pepper.
+  dpopNonceKey: ""
+
+  # @schema
   # # @config projection auth.access_ttl_minutes optional
   # type: [integer, 'null']
   # @schema
@@ -131,12 +153,92 @@ auth:
   accessTtlMinutes: null
 
   # @schema
-  # # @config projection auth.cookie_secure optional
-  # type: [boolean, 'null']
+  # # @config projection auth.dpop optional
+  # type: [string, 'null']
+  # enum: [optional, required, null]
   # @schema
-  # -- Marks the refresh cookie `Secure` (`auth.cookie_secure`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `true`.
-  cookieSecure: null
+  # -- Proof of possession for access tokens (`DPoP`, RFC 9449, `auth.dpop`). `optional` binds a
+  # session to the key its sign-in proves and then requires that key; an unbound session keeps
+  # working with bearer tokens. `required` refuses every unbound token.
+  # @default -- `null` (unset): the key is left out and the image default applies, `optional`.
+  dpop: null
+
+  # @schema
+  # # @config projection auth.dpop_nonce_secs optional
+  # type: [integer, 'null']
+  # @schema
+  # -- Length of one DPoP nonce bucket in seconds. A nonce is accepted for its bucket and the next,
+  # which bounds how long a proof signed in advance stays usable (`auth.dpop_nonce_secs`).
+  # @default -- `null` (unset): the key is left out and the image default applies, `120`.
+  dpopNonceSecs: null
+
+  # @schema
+  # # @config projection auth.dpop_origin optional
+  # type: [string, 'null']
+  # @schema
+  # -- The public origin DPoP proofs name, with any path prefix a proxy strips, e.g.
+  # `https://tanko.example.com`. Must be `https` in production (`auth.dpop_origin`).
+  # @default -- `null` (unset): the key is left out and the image falls back to `auth.webauthn_origin`, which this chart derives from the external URL.
+  dpopOrigin: null
+
+  # @schema
+  # # @config projection auth.signing_key_path optional
+  # type: [string, 'null']
+  # @schema
+  # -- A file holding the access-token signing key instead of `tokenSigningKey`: PKCS#8 as PEM
+  # (what cert-manager writes to `tls.key`) or DER, reread every few seconds, so a renewed key
+  # rotates with no deploy (`auth.signing_key_path`). Mount the file yourself, e.g. with
+  # `services.api.extraVolumes`. Excludes `tokenSigningKey`, `tokenNextPublicKey` and
+  # `tokenPreviousPublicKey`.
+  # @default -- `null` (unset): the key is left out and the chart delivers `tokenSigningKey`.
+  signingKeyPath: null
+
+  # @schema
+  # # @config projection auth.signing_key_stage_secs optional
+  # type: [integer, 'null']
+  # @schema
+  # -- Seconds a renewed key from `signingKeyPath` only verifies before it signs: longer than the
+  # slowest replica takes to see the renewed file, about a minute for a Kubernetes Secret
+  # (`auth.signing_key_stage_secs`).
+  # @default -- `null` (unset): the key is left out and the image default applies, `120`.
+  signingKeyStageSecs: null
+
+  # @schema
+  # # @config projection auth.token_audience optional
+  # type: [string, 'null']
+  # @schema
+  # -- The `aud` every access token carries and must carry (`auth.token_audience`).
+  # @default -- `null` (unset): the key is left out and the image default applies, `tankovault-api`.
+  tokenAudience: null
+
+  # @schema
+  # # @config projection auth.token_issuer optional
+  # type: [string, 'null']
+  # @schema
+  # -- The `iss` every access token carries and must carry: this deployment's public origin
+  # (`auth.token_issuer`).
+  # @default -- `null` (unset): the key is left out and the image falls back to `auth.webauthn_origin`, which this chart derives from the external URL.
+  tokenIssuer: null
+
+  # @schema
+  # # @config projection auth.token_next_public_key optional
+  # type: [string, 'null']
+  # @schema
+  # -- During a signing-key rotation's stage phase: the new key's public JWK, the second line
+  # `keygen` prints. Every replica then accepts tokens the new key signs before any replica signs
+  # with it (`auth.token_next_public_key`).
+  # @default -- `null` (unset): the key is left out.
+  tokenNextPublicKey: null
+
+  # @schema
+  # # @config projection auth.token_previous_public_key optional
+  # type: [string, 'null']
+  # @schema
+  # -- During a signing-key rotation's promote phase: the replaced key's public JWK, which keeps
+  # verifying the tokens it signed until they expire. Remove it once one access-token lifetime has
+  # passed (`auth.token_previous_public_key`).
+  # @default -- `null` (unset): the key is left out.
+  tokenPreviousPublicKey: null
 
   # @schema
   # # @config projection auth.mfa_challenge_ttl_minutes optional
@@ -3829,7 +3931,7 @@ ingress:
     # @schema
     # type: boolean
     # @schema
-    # -- Terminate TLS. Note `auth.cookie_secure` defaults to true, so sessions are lost over
+    # -- Terminate TLS. Note the refresh cookie is always `Secure`, so sessions are lost over
     # plain HTTP on any host other than `localhost`.
     enabled: false
 
@@ -4006,7 +4108,7 @@ gateway:
     # -- The hostname is served over HTTPS. Two effects: it adds the HTTPS listener when
     # `create` is set, and it is what the derived external URL takes its scheme from — so set it
     # even when the Gateway is somebody else's and it is their listener terminating TLS.
-    # Note `auth.cookie_secure` defaults to true, so sessions are lost over plain HTTP on any
+    # Note the refresh cookie is always `Secure`, so sessions are lost over plain HTTP on any
     # host other than `localhost`.
     enabled: false
 

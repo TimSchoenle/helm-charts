@@ -7,6 +7,9 @@ Some of them require a manual step that nothing will remind you about:
 
 | Version | Applies to | Step |
 |---|---|---|
+| [8.0.0](#800) | releases that set `auth.cookieSecure` | remove it; the refresh cookie is always `Secure`, so serve the app over HTTPS (plain HTTP works on `localhost` only) |
+| [8.0.0](#800) | releases using `existingSecret` | add `auth__token_signing_key` and `auth__dpop_nonce_key` |
+| [8.0.0](#800) | releases on Argo CD (no `lookup`) | set `auth.tokenSigningKey` and `auth.dpopNonceKey` |
 | [7.0.0](#700) | releases keeping database backups longer than 30 days | set `privacy.backupRetentionDays` to that number of days; it defaults to `30` |
 | [7.0.0](#700) | releases sharing an external PostgreSQL cluster with another release | set `privacy.database.createRole=false` on all of them and manage `tankovault_privacy` yourself |
 | [7.0.0](#700) | releases using `existingSecret` | add `privacy__kek__keys__v1` and `privacy__ledger_key`, and the `tankovault_privacy` role's `privacy__database__url` and `privacy__database__password`; with the bundled NATS also `nats__password__privacy` and `nats__url__privacy` |
@@ -35,6 +38,46 @@ Some of them require a manual step that nothing will remind you about:
 
 The values contract is enforced by `values.schema.json`, so a key a new major removed or
 renamed fails the render with the offending path named, rather than being silently ignored.
+
+## 8.0.0
+
+**TankoVault v13.0.0: sessions through tessera, Ed25519 access tokens and DPoP.** v13 issues and
+ends sessions through its new session system, signs access tokens with an Ed25519 key instead of
+the JWT secret, and derives DPoP nonces from a key of their own. A production profile refuses to
+start without either key, and `auth.cookie_secure` is gone, which is why this is a major.
+
+**What a release that lets the chart render its Secret gets on `helm upgrade`:**
+
+- `auth.tokenSigningKey` and `auth.dpopNonceKey`, generated and remembered like the other
+  credentials, and projected into `api` only. The signing key is generated as Ed25519 PKCS#8 and
+  delivered as the base64 DER upstream reads. Existing sessions carry over, since v13 adopts
+  them, and `auth.jwtSecret` still verifies access tokens minted before the upgrade until they
+  expire.
+- New optional session settings, all unset by default so the image's defaults apply: `auth.dpop`
+  (`optional` or `required`), `auth.dpopOrigin`, `auth.dpopNonceSecs`, `auth.tokenIssuer`,
+  `auth.tokenAudience`, the rotation keys `auth.tokenNextPublicKey` and
+  `auth.tokenPreviousPublicKey`, and `auth.signingKeyPath` with `auth.signingKeyStageSecs` for a
+  key file mounted from elsewhere (cert-manager, for one). `auth.signingKeyPath` replaces
+  `auth.tokenSigningKey`, and the chart then generates none.
+
+**What you have to do:**
+
+- **`auth.cookieSecure` is removed.** The refresh cookie is always `Secure` now, and the schema
+  refuses the old value. A browser keeps a `Secure` cookie over plain HTTP for `localhost` only, so
+  a release served over `http://` on any other host loses its sessions: serve it over HTTPS. The
+  chart's plaintext-origin check under `gateway.*` no longer accepts `config.auth.cookie_secure:
+  false` as a way out.
+- **`existingSecret`**: add both keys, or `api` refuses to start in production:
+
+  ```shell
+  kubectl patch secret tankovault-credentials --type merge -p "{\"stringData\":{
+    \"auth__token_signing_key\":\"$(openssl genpkey -algorithm ed25519 -outform DER | base64 -w0)\",
+    \"auth__dpop_nonce_key\":\"$(openssl rand -hex 32)\"}}"
+  ```
+
+  During a rotation of the nonce key, `auth__dpop_nonce_previous_key` carries the key it replaced.
+- **Argo CD** renders without `lookup`, so a generated key would change on every sync and sign
+  everyone out each time. Set `auth.tokenSigningKey` and `auth.dpopNonceKey` explicitly.
 
 ## 7.0.0
 

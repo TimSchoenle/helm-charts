@@ -163,7 +163,7 @@
     },
     "auth": {
       "additionalProperties": true,
-      "description": "The three long-lived secrets the API signs and seals with. Each is generated on a first\ninstall and kept across upgrades; the pepper and the MFA key can never change afterwards.",
+      "description": "The long-lived secrets the API signs and seals with, and its session settings. Each secret is\ngenerated on a first install and kept across upgrades; the pepper and the MFA key can never\nchange afterwards.",
       "properties": {
         "accessTtlMinutes": {
           "default": "null",
@@ -175,13 +175,45 @@
             "null"
           ]
         },
-        "cookieSecure": {
+        "dpop": {
           "default": "null",
-          "description": "Marks the refresh cookie `Secure` (`auth.cookie_secure`).",
+          "description": "Proof of possession for access tokens (`DPoP`, RFC 9449, `auth.dpop`). `optional` binds a\nsession to the key its sign-in proves and then requires that key; an unbound session keeps\nworking with bearer tokens. `required` refuses every unbound token.",
+          "enum": [
+            "optional",
+            "required",
+            null
+          ],
           "required": [],
-          "title": "cookieSecure",
+          "title": "dpop",
           "type": [
-            "boolean",
+            "string",
+            "null"
+          ]
+        },
+        "dpopNonceKey": {
+          "default": "",
+          "description": "The key DPoP nonces are derived from (`auth.dpop_nonce_key`): at least 32 bytes, the same on\nevery replica, so a nonce one replica issues is accepted by all. A production profile refuses\nto start without one. Left empty the chart generates one and remembers it across upgrades.\nNever the JWT secret or the pepper.",
+          "required": [],
+          "title": "dpopNonceKey",
+          "type": "string"
+        },
+        "dpopNonceSecs": {
+          "default": "null",
+          "description": "Length of one DPoP nonce bucket in seconds. A nonce is accepted for its bucket and the next,\nwhich bounds how long a proof signed in advance stays usable (`auth.dpop_nonce_secs`).",
+          "required": [],
+          "title": "dpopNonceSecs",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "dpopOrigin": {
+          "default": "null",
+          "description": "The public origin DPoP proofs name, with any path prefix a proxy strips, e.g.\n`https://tanko.example.com`. Must be `https` in production (`auth.dpop_origin`).",
+          "required": [],
+          "title": "dpopOrigin",
+          "type": [
+            "string",
             "null"
           ]
         },
@@ -226,6 +258,26 @@
             "null"
           ]
         },
+        "signingKeyPath": {
+          "default": "null",
+          "description": "A file holding the access-token signing key instead of `tokenSigningKey`: PKCS#8 as PEM\n(what cert-manager writes to `tls.key`) or DER, reread every few seconds, so a renewed key\nrotates with no deploy (`auth.signing_key_path`). Mount the file yourself, e.g. with\n`services.api.extraVolumes`. Excludes `tokenSigningKey`, `tokenNextPublicKey` and\n`tokenPreviousPublicKey`.",
+          "required": [],
+          "title": "signingKeyPath",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "signingKeyStageSecs": {
+          "default": "null",
+          "description": "Seconds a renewed key from `signingKeyPath` only verifies before it signs: longer than the\nslowest replica takes to see the renewed file, about a minute for a Kubernetes Secret\n(`auth.signing_key_stage_secs`).",
+          "required": [],
+          "title": "signingKeyStageSecs",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "stepUpMaxTtlMinutes": {
           "default": "null",
           "description": "The ceiling on that sliding: the longest an elevation is honoured after it was earned,\nhowever continuously it is used (`auth.step_up_max_ttl_minutes`).",
@@ -245,6 +297,53 @@
             "integer",
             "null"
           ]
+        },
+        "tokenAudience": {
+          "default": "null",
+          "description": "The `aud` every access token carries and must carry (`auth.token_audience`).",
+          "required": [],
+          "title": "tokenAudience",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tokenIssuer": {
+          "default": "null",
+          "description": "The `iss` every access token carries and must carry: this deployment's public origin\n(`auth.token_issuer`).",
+          "required": [],
+          "title": "tokenIssuer",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tokenNextPublicKey": {
+          "default": "null",
+          "description": "During a signing-key rotation's stage phase: the new key's public JWK, the second line\n`keygen` prints. Every replica then accepts tokens the new key signs before any replica signs\nwith it (`auth.token_next_public_key`).",
+          "required": [],
+          "title": "tokenNextPublicKey",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tokenPreviousPublicKey": {
+          "default": "null",
+          "description": "During a signing-key rotation's promote phase: the replaced key's public JWK, which keeps\nverifying the tokens it signed until they expire. Remove it once one access-token lifetime has\npassed (`auth.token_previous_public_key`).",
+          "required": [],
+          "title": "tokenPreviousPublicKey",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tokenSigningKey": {
+          "default": "",
+          "description": "The Ed25519 key that signs access tokens (`auth.token_signing_key`): base64 (standard\nalphabet) of the PKCS#8 DER, the first line upstream's `cargo run -p xtask -- keygen` prints.\nA production profile refuses to start without one. Left empty the chart generates one and\nremembers it across upgrades, which is the recommended setting; set one explicitly only if it\nhas to be known outside the release. Rotating it signs every user out at once unless it is\nstaged with `tokenNextPublicKey` and `tokenPreviousPublicKey`. Not generated while\n`signingKeyPath` is set, which replaces it.",
+          "required": [],
+          "title": "tokenSigningKey",
+          "type": "string"
         },
         "totpIssuer": {
           "default": "null",
@@ -3023,7 +3122,7 @@
             },
             "enabled": {
               "default": false,
-              "description": "The hostname is served over HTTPS. Two effects: it adds the HTTPS listener when\n`create` is set, and it is what the derived external URL takes its scheme from — so set it\neven when the Gateway is somebody else's and it is their listener terminating TLS.\nNote `auth.cookie_secure` defaults to true, so sessions are lost over plain HTTP on any\nhost other than `localhost`.",
+              "description": "The hostname is served over HTTPS. Two effects: it adds the HTTPS listener when\n`create` is set, and it is what the derived external URL takes its scheme from — so set it\neven when the Gateway is somebody else's and it is their listener terminating TLS.\nNote the refresh cookie is always `Secure`, so sessions are lost over plain HTTP on any\nhost other than `localhost`.",
               "required": [],
               "title": "enabled",
               "type": "boolean"
@@ -3185,7 +3284,7 @@
           "properties": {
             "enabled": {
               "default": false,
-              "description": "Terminate TLS. Note `auth.cookie_secure` defaults to true, so sessions are lost over\nplain HTTP on any host other than `localhost`.",
+              "description": "Terminate TLS. Note the refresh cookie is always `Secure`, so sessions are lost over\nplain HTTP on any host other than `localhost`.",
               "required": [],
               "title": "enabled",
               "type": "boolean"

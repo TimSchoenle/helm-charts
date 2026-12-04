@@ -46,6 +46,9 @@ api:
     - auth__jwt_secret
     - auth__password_pepper
     - auth__mfa_encryption_key
+    - auth__token_signing_key
+    - auth__dpop_nonce_key
+    - auth__dpop_nonce_previous_key
     - database__url
     - redis__url
     - email__username

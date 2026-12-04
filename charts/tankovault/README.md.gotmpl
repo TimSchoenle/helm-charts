@@ -160,7 +160,7 @@ kubectl get pods -l app.kubernetes.io/part-of=tankovault \
   -o custom-columns=NAME:.metadata.name,RESTARTS:.status.containerStatuses[0].restartCount
 ```
 
-Four changes do not behave like the rest:
+Five changes do not behave like the rest:
 
 | Change | Effect |
 |---|---|
@@ -207,7 +207,9 @@ The chart then generates nothing, so this Secret must carry every key the enable
 
 ```shell
 kubectl create secret generic tankovault-credentials \
-  --from-literal=auth__jwt_secret="$(openssl rand -hex 32)"   --from-literal=auth__token_signing_key="$(openssl genpkey -algorithm ed25519 -outform DER | base64 -w0)"   --from-literal=auth__dpop_nonce_key="$(openssl rand -hex 32)" \
+  --from-literal=auth__jwt_secret="$(openssl rand -hex 32)" \
+  --from-literal=auth__token_signing_key="$(openssl genpkey -algorithm ed25519 -outform DER | openssl base64 -A)" \
+  --from-literal=auth__dpop_nonce_key="$(openssl rand -hex 32)" \
   --from-literal=anilist__token_encryption_key="$(openssl rand -base64 32)" \
   --from-literal=internal__tokens__api="$(openssl rand -hex 32)" \
   --from-literal=internal__tokens__worker="$(openssl rand -hex 32)"
@@ -231,7 +233,7 @@ where a note below says otherwise.
 | `anilist__client_secret` | yes | `anilist.clientSecret` | `sync` | `services.sync.enabled`, and issued by AniList rather than generated |
 | `anilist__token_encryption_key` | yes | `anilist.tokenEncryptionKey` | `sync` | `services.sync.enabled`; generated when empty |
 | `auth__dpop_nonce_key` | no | `auth.dpopNonceKey` | `api` | `services.api.enabled`; generated when empty |
-| `auth__dpop_nonce_previous_key` | no |  | `api` | during a rotation of the DPoP nonce key only; not surfaced as a value, set it in the Secret or an `existingSecret` |
+| `auth__dpop_nonce_previous_key` | no | `auth.dpopNoncePreviousKey` | `api` | during a rotation of the DPoP nonce key only |
 | `auth__jwt_secret` | yes | `auth.jwtSecret` | `api` | always; generated when empty |
 | `auth__mfa_encryption_key` | no | `auth.mfaEncryptionKey` | `api` | `services.api.enabled`; generated when empty |
 | `auth__password_pepper` | no | `auth.passwordPepper` | `api`, `bootstrap` | generated on a first install only — see above |

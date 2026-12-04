@@ -62,8 +62,8 @@ start without either key, and `auth.cookie_secure` is gone, which is why this is
 
 **What you have to do:**
 
-- **`auth.cookieSecure` is removed.** The refresh cookie is always `Secure` now, and the schema
-  refuses the old value. A browser keeps a `Secure` cookie over plain HTTP for `localhost` only, so
+- **`auth.cookieSecure` is removed.** The refresh cookie is always `Secure` now, and the chart
+  refuses the old value at render time. A browser keeps a `Secure` cookie over plain HTTP for `localhost` only, so
   a release served over `http://` on any other host loses its sessions: serve it over HTTPS. The
   chart's plaintext-origin check under `gateway.*` no longer accepts `config.auth.cookie_secure:
   false` as a way out.
@@ -71,11 +71,12 @@ start without either key, and `auth.cookie_secure` is gone, which is why this is
 
   ```shell
   kubectl patch secret tankovault-credentials --type merge -p "{\"stringData\":{
-    \"auth__token_signing_key\":\"$(openssl genpkey -algorithm ed25519 -outform DER | base64 -w0)\",
+    \"auth__token_signing_key\":\"$(openssl genpkey -algorithm ed25519 -outform DER | openssl base64 -A)\",
     \"auth__dpop_nonce_key\":\"$(openssl rand -hex 32)\"}}"
   ```
 
-  During a rotation of the nonce key, `auth__dpop_nonce_previous_key` carries the key it replaced.
+  During a rotation of the nonce key, `auth__dpop_nonce_previous_key` (or
+  `auth.dpopNoncePreviousKey`) carries the key it replaced.
 - **Argo CD** renders without `lookup`, so a generated key would change on every sync and sign
   everyone out each time. Set `auth.tokenSigningKey` and `auth.dpopNonceKey` explicitly.
 

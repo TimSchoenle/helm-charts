@@ -41,6 +41,21 @@ tests:
       - failedTemplate:
           errorPattern: "auth.signingKeyPath is set together with auth.tokenNextPublicKey"
 
+  - it: refuses a previous staged public key next to a key file
+    set:
+      auth.signingKeyPath: /var/run/tankovault/signing/tls.key
+      auth.tokenPreviousPublicKey: '{"kty":"OKP","crv":"Ed25519","x":"AAAA"}'
+    asserts:
+      - failedTemplate:
+          errorPattern: "auth.signingKeyPath is set together with auth.tokenNextPublicKey or auth.tokenPreviousPublicKey"
+
+  - it: refuses the removed cookieSecure value rather than ignoring it
+    set:
+      auth.cookieSecure: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "auth.cookieSecure no longer exists"
+
   - it: generates the per-caller tokens rather than refusing to render without them
     set:
       internal.tokens.api: ""

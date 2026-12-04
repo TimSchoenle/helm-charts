@@ -29,6 +29,12 @@ sees nor generates any of them, and the values here are unused, so it says nothi
 {{- if and $ctx.Values.auth.tokenSigningKey $ctx.Values.auth.signingKeyPath -}}
 {{- $errors = append $errors "auth.tokenSigningKey and auth.signingKeyPath are both set. The API refuses to start with both: the file replaces the key, so set one." -}}
 {{- end -}}
+{{- if and $ctx.Values.auth.dpopNoncePreviousKey (lt (len $ctx.Values.auth.dpopNoncePreviousKey) 32) -}}
+{{- $errors = append $errors (printf "auth.dpopNoncePreviousKey must be at least 32 bytes (got %d), like the key it was." (len $ctx.Values.auth.dpopNoncePreviousKey)) -}}
+{{- end -}}
+{{- end -}}
+{{- if hasKey $ctx.Values.auth "cookieSecure" -}}
+{{- $errors = append $errors "auth.cookieSecure no longer exists: since TankoVault v13 the refresh cookie is always Secure, so a browser returns it over HTTPS (or plain HTTP on localhost) only. Remove the value and serve the app over HTTPS. See UPGRADING.md#800." -}}
 {{- end -}}
 {{- if and $ctx.Values.auth.signingKeyPath (or $ctx.Values.auth.tokenNextPublicKey $ctx.Values.auth.tokenPreviousPublicKey) -}}
 {{- $errors = append $errors "auth.signingKeyPath is set together with auth.tokenNextPublicKey or auth.tokenPreviousPublicKey. The API refuses that combination: a key file rotates by itself, so the staged public keys are for an inline auth.tokenSigningKey only." -}}

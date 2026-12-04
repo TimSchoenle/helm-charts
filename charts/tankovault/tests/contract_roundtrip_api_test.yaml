@@ -9,7 +9,7 @@
 # Chart:       tankovault
 # Declaration: charts/tankovault/config-contract.yaml (document `api`)
 # Contract:    charts/tankovault/contracts/api.json
-# Coverage:    113 of 136 contract keys carry a probe, 91 through the chart's own value
+# Coverage:    112 of 134 contract keys carry a probe, 90 through the chart's own value
 #
 # Regenerate with `just contract-tests`. `just check-contract-tests` fails a pull request whose
 # committed copy has drifted from the contract it was generated against.
@@ -317,33 +317,6 @@ tests:
       - matchRegex:
           path: data["config.toml"]
           pattern: '(?m)^\[auth\]$\n(?:[^\[\n][^\n]*\n|\n)*^access_ttl_minutes = 4242$'
-
-  - it: delivers auth.dpop into config.toml from auth.dpop
-    documentSelector:
-      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
-    set:
-      anilist.clientId: probe-anilist-client-id
-      anilist.clientSecret: probe-anilist-client-secret
-      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
-      branding.wordmark.lead: Render
-      email.host: smtp.render-prerequisite.invalid
-      existingSecret: tankovault-contract-probe
-      internal.identity: token
-      internal.tokens.api: probe-internal-token-api-0123456789ab
-      internal.tokens.worker: probe-internal-token-worker-01234567
-      nats.enabled: true
-      postgresql.auth.password: probe-postgresql-password
-      postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
-      services.render.enabled: true
-      trawl.enabled: true
-      auth.dpop: required
-    asserts:
-      - matchRegex:
-          path: data["config.toml"]
-          pattern: '(?m)^\[auth\]$\n(?:[^\[\n][^\n]*\n|\n)*^dpop = "required"$'
 
   - it: delivers auth.dpop_nonce_secs into config.toml from auth.dpopNonceSecs
     documentSelector:
@@ -3227,8 +3200,6 @@ tests:
   # auth.dpop_nonce_previous_key: `secret: true`: the probe would be committed to this
   #                               repository, and a credential-shaped value in a test file is a
   #                               credential
-  # auth.jwt_secret: `secret: true`: the probe would be committed to this repository, and a
-  #                  credential-shaped value in a test file is a credential
   # auth.mfa_encryption_key: `secret: true`: the probe would be committed to this repository,
   #                          and a credential-shaped value in a test file is a credential
   # auth.password_pepper: `secret: true`: the probe would be committed to this repository, and a

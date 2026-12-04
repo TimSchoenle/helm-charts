@@ -3,7 +3,7 @@
     "app": {
       "name": "tankovault-api",
       "source": "https://github.com/TimSchoenle/TankoVault",
-      "version": "v13.0.0"
+      "version": "v14.0.0"
     },
     "external": {
       "env": [
@@ -73,15 +73,6 @@
               "description": "How long an access token stays valid, 5 to 60 minutes. A revocation or a change to what\nthe account may do refuses it on the next request anyway; the lifetime bounds only how\nlong a copied token stays usable.",
               "type": "integer"
             },
-            "dpop": {
-              "default": "optional",
-              "description": "Proof-of-possession (`DPoP`, RFC 9449) for access tokens: `optional` binds a session to\nthe key a sign-in proves and then requires that key; `required` refuses unbound tokens.",
-              "enum": [
-                "optional",
-                "required"
-              ],
-              "type": "string"
-            },
             "dpop_nonce_key": {
               "description": "The key `DPoP` nonces are derived with, at least 32 bytes and the same on every replica,\nso a nonce one issues every other accepts. Required in production; elsewhere an unset key\nis generated per process.",
               "type": "string",
@@ -101,18 +92,13 @@
               "description": "The public origin `DPoP` proofs name, such as `https://tanko.example.com`, with any path\nprefix a proxy strips. Never read from the request's `Host`, which the client controls.\nDefaults to [`Self::webauthn_origin`], then to `email.base_url`.",
               "type": "string"
             },
-            "jwt_secret": {
-              "description": "HS256 signing key for access tokens; wrapped in `SecretString` so a `tracing::debug!(?cfg)`\non this Debug-deriving, nested struct can't publish the key that authenticates every\nsession.",
-              "type": "string",
-              "writeOnly": true
-            },
             "mfa_challenge_ttl_minutes": {
               "default": 5,
               "description": "How long a half-finished sign-in (password accepted, second factor still owed) may\nsit before the user has to start again.",
               "type": "integer"
             },
             "mfa_encryption_key": {
-              "description": "Base64 (standard alphabet) 32-byte key that seals TOTP secrets at rest.\n\nDeliberately *not* derived from [`Self::jwt_secret`]: rotating the signing key is a\nroutine operation, and deriving from it would silently invalidate every enrolled\nauthenticator app, the same class of failure as rotating `password_pepper` and\nstranding the seeded admin. Unset disables TOTP enrolment only; security keys and\nrecovery codes are unaffected, since neither stores a symmetric secret.",
+              "description": "Base64 (standard alphabet) 32-byte key that seals TOTP secrets at rest.\n\nDeliberately *not* derived from [`Self::token_signing_key`]: rotating the signing key is a\nroutine operation, and deriving from it would silently invalidate every enrolled\nauthenticator app, the same class of failure as rotating `password_pepper` and\nstranding the seeded admin. Unset disables TOTP enrolment only; security keys and\nrecovery codes are unaffected, since neither stores a symmetric secret.",
               "type": "string",
               "writeOnly": true
             },
@@ -1706,29 +1692,6 @@
           },
           "default": null,
           "default_value": null,
-          "docs": "HS256 signing key for access tokens; wrapped in `SecretString` so a `tracing::debug!(?cfg)`\non this Debug-deriving, nested struct can't publish the key that authenticates every\nsession.",
-          "env": "TANKOVAULT_AUTH__JWT_SECRET",
-          "env_aliases": [],
-          "env_file": "TANKOVAULT_AUTH__JWT_SECRET_FILE",
-          "env_file_aliases": [],
-          "note": null,
-          "path": "auth.jwt_secret",
-          "required": true,
-          "reserved": false,
-          "secret": true,
-          "secrets_file": "auth__jwt_secret",
-          "secrets_file_aliases": [],
-          "text_form": "text",
-          "ty": "SecretString",
-          "values": []
-        },
-        {
-          "aliases": [],
-          "constraint": {
-            "type": "string"
-          },
-          "default": null,
-          "default_value": null,
           "docs": "Server-side password pepper: mixed into every argon2id hash so a leak alone can't be\nbrute-forced offline. Empty (default) is un-peppered and offers no such protection;\nonce configured it must stay stable or passwords stop verifying.",
           "env": "TANKOVAULT_AUTH__PASSWORD_PEPPER",
           "env_aliases": [],
@@ -1875,7 +1838,7 @@
           },
           "default": null,
           "default_value": null,
-          "docs": "Base64 (standard alphabet) 32-byte key that seals TOTP secrets at rest.\n\nDeliberately *not* derived from [`Self::jwt_secret`]: rotating the signing key is a\nroutine operation, and deriving from it would silently invalidate every enrolled\nauthenticator app, the same class of failure as rotating `password_pepper` and\nstranding the seeded admin. Unset disables TOTP enrolment only; security keys and\nrecovery codes are unaffected, since neither stores a symmetric secret.",
+          "docs": "Base64 (standard alphabet) 32-byte key that seals TOTP secrets at rest.\n\nDeliberately *not* derived from [`Self::token_signing_key`]: rotating the signing key is a\nroutine operation, and deriving from it would silently invalidate every enrolled\nauthenticator app, the same class of failure as rotating `password_pepper` and\nstranding the seeded admin. Unset disables TOTP enrolment only; security keys and\nrecovery codes are unaffected, since neither stores a symmetric secret.",
           "env": "TANKOVAULT_AUTH__MFA_ENCRYPTION_KEY",
           "env_aliases": [],
           "env_file": "TANKOVAULT_AUTH__MFA_ENCRYPTION_KEY_FILE",
@@ -2159,40 +2122,6 @@
           "text_form": "text",
           "ty": "String",
           "values": []
-        },
-        {
-          "aliases": [],
-          "constraint": {
-            "enum": [
-              "optional",
-              "required"
-            ],
-            "type": "string"
-          },
-          "default": "optional",
-          "default_value": "optional",
-          "docs": "Proof-of-possession (`DPoP`, RFC 9449) for access tokens: `optional` binds a session to\nthe key a sign-in proves and then requires that key; `required` refuses unbound tokens.",
-          "env": "TANKOVAULT_AUTH__DPOP",
-          "env_aliases": [],
-          "env_file": "TANKOVAULT_AUTH__DPOP_FILE",
-          "env_file_aliases": [],
-          "note": null,
-          "path": "auth.dpop",
-          "required": false,
-          "reserved": false,
-          "secret": false,
-          "secrets_file": "auth__dpop",
-          "secrets_file_aliases": [],
-          "text_constraint": {
-            "pattern": "^\\s*(optional|required)\\s*$",
-            "type": "string"
-          },
-          "text_form": "choice",
-          "ty": "DpopMode",
-          "values": [
-            "optional",
-            "required"
-          ]
         },
         {
           "aliases": [],
@@ -4607,9 +4536,9 @@
     "terrace_contract": 1
   },
   "source": {
-    "digest": "sha256:966abd569563e2b8fcfc64f7809a2e9d9d88024d876b0497a37c87fbb7ceaa52",
-    "fetched": "2026-12-03T20:57:13Z",
+    "digest": "sha256:e426f2b978188c649a07f6ff7109d90c99fb4349866fa7a78b8fdfda795423c3",
+    "fetched": "2026-12-04T12:35:06Z",
     "image": "docker.io/timschoenle/tankovault-api",
-    "sha256": "4f14bbb071cefd12e54fe2a6cba95e65a5adf0d4814532658006123a329c855b"
+    "sha256": "a0b24b7d872e44f83a6a4fab37a93bd62675b2420e2524721dc6fab8a0872735"
   }
 }

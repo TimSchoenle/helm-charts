@@ -175,6 +175,14 @@ NOTE: no Redis is configured. The API rate limiter falls back to per-replica in-
 which multiplies every configured limit by the replica count, and SSE tickets become
 process-local. Set `valkey.enabled=true` or `externalRedis.url`.
 {{- end }}
+{{- $raw := mergeOverwrite (deepCopy (default dict .Values.config)) (default dict .Values.services.api.config) }}
+{{- $origin := or (include "tankovault.externalUrl" .) .Values.email.baseUrl .Values.auth.tokenIssuer (dig "auth" "token_issuer" "" $raw) (dig "auth" "webauthn_origin" "" $raw) (dig "email" "base_url" "" $raw) }}
+{{- if and .Values.services.api.enabled (not $origin) }}
+
+WARNING: the API has no public origin, and since TankoVault v13 it refuses to start without one:
+access tokens carry it as their issuer. Set `gateway.url` or `ingress.url` (or enable either
+with a host), or `email.baseUrl` or `auth.tokenIssuer`. See UPGRADING.md#800.
+{{- end }}
 
 Configuration reloads in place. Every service watches its mounted config and secret directories
 and rebuilds its runtime when the kubelet refreshes them, so `helm upgrade` with a changed

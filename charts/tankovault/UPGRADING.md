@@ -9,6 +9,7 @@ Some of them require a manual step that nothing will remind you about:
 |---|---|---|
 | [8.0.0](#800) | releases that set `auth.cookieSecure` | remove it; the refresh cookie is always `Secure`, so serve the app over HTTPS (plain HTTP works on `localhost` only) |
 | [8.0.0](#800) | releases using `existingSecret` | add `auth__token_signing_key` and `auth__dpop_nonce_key` |
+| [8.0.0](#800) | releases with no gateway or ingress URL | set `email.baseUrl` or `auth.tokenIssuer` to the public origin; the API refuses to start without one |
 | [8.0.0](#800) | releases on Argo CD (no `lookup`) | set `auth.tokenSigningKey` and `auth.dpopNonceKey` |
 | [7.0.0](#700) | releases keeping database backups longer than 30 days | set `privacy.backupRetentionDays` to that number of days; it defaults to `30` |
 | [7.0.0](#700) | releases sharing an external PostgreSQL cluster with another release | set `privacy.database.createRole=false` on all of them and manage `tankovault_privacy` yourself |
@@ -67,6 +68,11 @@ start without either key, and `auth.cookie_secure` is gone, which is why this is
   a release served over `http://` on any other host loses its sessions: serve it over HTTPS. The
   chart's plaintext-origin check under `gateway.*` no longer accepts `config.auth.cookie_secure:
   false` as a way out.
+- **A public origin is required.** Access tokens carry it as their issuer, and the API refuses to
+  start without one. The chart derives it from `gateway.*` or `ingress.*`; a release reached
+  through a port-forward or an ingress the chart does not manage has none, so set
+  `email.baseUrl` (or `auth.tokenIssuer`) to the origin browsers use. `NOTES.txt` warns when it
+  is missing.
 - **`existingSecret`**: add both keys, or `api` refuses to start in production:
 
   ```shell

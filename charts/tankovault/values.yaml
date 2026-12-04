@@ -186,7 +186,8 @@ auth:
   # type: [string, 'null']
   # @schema
   # -- The public origin DPoP proofs name, with any path prefix a proxy strips, e.g.
-  # `https://tanko.example.com`. Must be `https` in production (`auth.dpop_origin`).
+  # `https://tanko.example.com`. Must be `https` in production. Unset, the image falls back to
+  # `auth.webauthn_origin`, which this chart derives from the external URL (`auth.dpop_origin`).
   # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
   dpopOrigin: null
 
@@ -198,7 +199,7 @@ auth:
   # (what cert-manager writes to `tls.key`) or DER, reread every few seconds, so a renewed key
   # rotates with no deploy (`auth.signing_key_path`). Mount the file yourself, e.g. with
   # `services.api.extraVolumes`. Excludes `tokenSigningKey`, `tokenNextPublicKey` and
-  # `tokenPreviousPublicKey`.
+  # `tokenPreviousPublicKey`; while it is unset the chart delivers `tokenSigningKey`.
   # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
   signingKeyPath: null
 
@@ -224,8 +225,9 @@ auth:
   # # @config projection auth.token_issuer optional
   # type: [string, 'null']
   # @schema
-  # -- The `iss` every access token carries and must carry: this deployment's public origin
-  # (`auth.token_issuer`).
+  # -- The `iss` every access token carries and must carry: this deployment's public origin.
+  # Unset, the image falls back to `auth.webauthn_origin`, which this chart derives from the
+  # external URL (`auth.token_issuer`).
   # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
   tokenIssuer: null
 
@@ -236,7 +238,6 @@ auth:
   # -- During a signing-key rotation's stage phase: the new key's public JWK, the second line
   # `keygen` prints. Every replica then accepts tokens the new key signs before any replica signs
   # with it (`auth.token_next_public_key`).
-  # @default -- `null` (unset): the key is left out.
   tokenNextPublicKey: null
 
   # @schema
@@ -246,7 +247,6 @@ auth:
   # -- During a signing-key rotation's promote phase: the replaced key's public JWK, which keeps
   # verifying the tokens it signed until they expire. Remove it once one access-token lifetime has
   # passed (`auth.token_previous_public_key`).
-  # @default -- `null` (unset): the key is left out.
   tokenPreviousPublicKey: null
 
   # @schema

@@ -102,7 +102,6 @@ so `helm upgrade` never rotates one out from under a running workload.
 
 | Value | Generated when empty | Read it back with |
 |---|---|---|
-| `auth.jwtSecret` | always | `auth__jwt_secret` |
 | `auth.passwordPepper` | first install only (see below) | `auth__password_pepper` |
 | `auth.mfaEncryptionKey` | `services.api.enabled` | `auth__mfa_encryption_key` |
 | `auth.tokenSigningKey` | `services.api.enabled`, without `auth.signingKeyPath` | `auth__token_signing_key` |
@@ -160,12 +159,11 @@ kubectl get pods -l app.kubernetes.io/part-of=tankovault \
   -o custom-columns=NAME:.metadata.name,RESTARTS:.status.containerStatuses[0].restartCount
 ```
 
-Five changes do not behave like the rest:
+Four changes do not behave like the rest:
 
 | Change | Effect |
 |---|---|
 | `telemetry.*`, `metrics.*` | Installed process-globally; needs a real restart |
-| `auth.jwtSecret` | Reloads; verifies only tokens minted before TankoVault v13 |
 | `auth.tokenSigningKey` | Signs every user out, unless staged (see upstream's OPERATIONS.md) |
 | `auth.passwordPepper` | Reloads, and invalidates **every stored password** |
 | `anilist.tokenEncryptionKey` | Reloads, but does not re-seal tokens already stored |
@@ -198,7 +196,7 @@ the ingress, because all three are bound to the browser-visible origin and produ
 failures when they disagree with it.
 
 Credentials go in a `Secret` and are mounted as one file per key, named for the configuration
-path with `__` for nesting (`auth__jwt_secret`, `anilist__token_encryption_key`). **Each pod
+path with `__` for nesting (`auth__token_signing_key`, `anilist__token_encryption_key`). **Each pod
 receives only the keys its own service reads**, so the `worker` — the tier that parses untrusted
 provider HTML — never has the token-signing key on its filesystem.
 
@@ -207,7 +205,6 @@ The chart then generates nothing, so this Secret must carry every key the enable
 
 ```shell
 kubectl create secret generic tankovault-credentials \
-  --from-literal=auth__jwt_secret="$(openssl rand -hex 32)" \
   --from-literal=auth__token_signing_key="$(openssl genpkey -algorithm ed25519 -outform DER | openssl base64 -A)" \
   --from-literal=auth__dpop_nonce_key="$(openssl rand -hex 32)" \
   --from-literal=anilist__token_encryption_key="$(openssl rand -base64 32)" \
@@ -234,7 +231,6 @@ where a note below says otherwise.
 | `anilist__token_encryption_key` | yes | `anilist.tokenEncryptionKey` | `sync` | `services.sync.enabled`; generated when empty |
 | `auth__dpop_nonce_key` | no | `auth.dpopNonceKey` | `api` | `services.api.enabled`; generated when empty |
 | `auth__dpop_nonce_previous_key` | no | `auth.dpopNoncePreviousKey` | `api` | during a rotation of the DPoP nonce key only |
-| `auth__jwt_secret` | yes | `auth.jwtSecret` | `api` | always; generated when empty |
 | `auth__mfa_encryption_key` | no | `auth.mfaEncryptionKey` | `api` | `services.api.enabled`; generated when empty |
 | `auth__password_pepper` | no | `auth.passwordPepper` | `api`, `bootstrap` | generated on a first install only — see above |
 | `auth__token_signing_key` | no | `auth.tokenSigningKey` | `api` | `services.api.enabled` without `auth.signingKeyPath`; generated when empty |
@@ -465,7 +461,7 @@ but two properties are worth knowing before you touch it:
 - **It must never change once anyone has enrolled.** A TOTP secret is symmetric, unlike a password
   hash: rotating or losing the key locks every enrolled account out of its second factor, and the
   repair is clearing `user_totp` and having them enrol again. It is deliberately not derived from
-  `auth.jwtSecret`, which is routine to rotate. Back the Secret up alongside `auth.passwordPepper`.
+  `auth.tokenSigningKey`, which is routine to rotate. Back the Secret up alongside `auth.passwordPepper`.
 - **Leaving it unset is not neutral.** Unset disables authenticator-app enrolment only — security
   keys and recovery codes still work — but a second factor is required by the *authorization path*
   for any account holding an administrative permission, not by a feature flag. The seeded

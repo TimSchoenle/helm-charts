@@ -38,24 +38,23 @@ release:
 # the bundled NATS are refused together — the broker serves plaintext. The tokens are set
 # explicitly for the reason `ci/minimal-values.yaml` sets them: `helm template` has no cluster
 # to read a generated value back out of, so an empty one renders differently on every invocation
-# and the suite's own `set` block would be the only stable thing in the diff. `auth.jwtSecret`
-# is set for that reason alone. `postgresql.enabled`, `nats.enabled` and `trawl.enabled` bring
-# up the bundled datastores the enabled services require — a database for everything, JetStream
-# for the worker and the control plane, a solver backend for the challenge solver.
-# `anilist.clientId`, `anilist.clientSecret` and `anilist.redirectUri` are what
-# `services.sync.enabled` demands. `services.render.enabled` is the one service off by default,
-# and without it the `render` document has no ConfigMap and its whole suite would assert against
-# nothing. None of these is a credential. The AniList pair identifies an application registered
-# with a third party and these values identify none; the tokens and the JWT secret mean nothing
-# outside a release that does not exist; and `.invalid` is reserved by RFC 2606 and can never
-# resolve. No key any of them occupies carries a case in these suites either — every one is
-# `secret: true` in the contract, which the generator refuses to synthesise a probe for. The
-# last two answer guards that gate a whole *table* rather than the render. `[email]` is written
-# only when `email.host` or a base URL is set, so without a host the six `email.*` cases assert
-# against a block that is not there. And `branding.wordmark.accent` is refused without
-# `branding.wordmark.lead` — the accent half is only ever drawn beside a lead half.
-# `privacy.blob.bucket` answers the same kind of guard: the case probing `privacy.blob.backend`
-# writes `s3`, which is refused without a bucket. The key named
+# and the suite's own `set` block would be the only stable thing in the diff.
+# `postgresql.enabled`, `nats.enabled` and `trawl.enabled` bring up the bundled datastores the
+# enabled services require — a database for everything, JetStream for the worker and the control
+# plane, a solver backend for the challenge solver. `anilist.clientId`, `anilist.clientSecret`
+# and `anilist.redirectUri` are what `services.sync.enabled` demands. `services.render.enabled`
+# is the one service off by default, and without it the `render` document has no ConfigMap and
+# its whole suite would assert against nothing. None of these is a credential. The AniList pair
+# identifies an application registered with a third party and these values identify none; the
+# tokens mean nothing outside a release that does not exist; and `.invalid` is reserved by RFC
+# 2606 and can never resolve. No key any of them occupies carries a case in these suites either
+# — every one is `secret: true` in the contract, which the generator refuses to synthesise a
+# probe for. The last two answer guards that gate a whole *table* rather than the render.
+# `[email]` is written only when `email.host` or a base URL is set, so without a host the six
+# `email.*` cases assert against a block that is not there. And `branding.wordmark.accent` is
+# refused without `branding.wordmark.lead` — the accent half is only ever drawn beside a lead
+# half. `privacy.blob.bucket` answers the same kind of guard: the case probing
+# `privacy.blob.backend` writes `s3`, which is refused without a bucket. The key named
 # `contract-probe-privacy-kek-current` answers the guard on `privacy.kek.current`, which must
 # name an entry of `privacy.kek.keys`: the probe for it is that id, and the empty value is
 # generated like any other key. Each of these is a chart value a case probing *it* then collides
@@ -67,11 +66,11 @@ release:
 # string in a committed file, and changes nothing any case asserts against: the DSN travels as a
 # file in the secrets directory and never reaches a `config.toml`. The Secret does not have to
 # exist for a template render. It also takes over the generation of every other credential this
-# chart would otherwise write, which is why the tokens and the JWT secret above are still set
-# explicitly: with `existingSecret` the chart fills in nothing, and the values are what the
-# guards read. The probe root still wins over everything these values derive: each service's own
-# `config` block is the last layer `tankovault.configToml` merges, so a probe written there
-# outranks the wiring the chart builds from the values above.
+# chart would otherwise write, which is why the tokens above are still set explicitly: with
+# `existingSecret` the chart fills in nothing, and the values are what the guards read. The
+# probe root still wins over everything these values derive: each service's own `config` block
+# is the last layer `tankovault.configToml` merges, so a probe written there outranks the wiring
+# the chart builds from the values above.
 tests:
   # Every case below selects its document by the key it carries and by
   # `app.kubernetes.io/component: control-plane`, because this chart renders `config.toml` into
@@ -88,7 +87,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -129,7 +127,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -156,7 +153,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -183,7 +179,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -210,7 +205,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -237,7 +231,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -264,7 +257,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -291,7 +283,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -318,7 +309,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -345,7 +335,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -372,7 +361,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -399,7 +387,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -426,7 +413,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -453,7 +439,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -480,7 +465,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -507,7 +491,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -534,7 +517,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -561,7 +543,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -588,7 +569,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -615,7 +595,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -642,7 +621,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -669,7 +647,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -696,7 +673,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -723,7 +699,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -750,7 +725,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -777,7 +751,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -804,7 +777,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -831,7 +803,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -858,7 +829,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -885,7 +855,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -912,7 +881,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -939,7 +907,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -966,7 +933,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -993,7 +959,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1020,7 +985,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1047,7 +1011,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1074,7 +1037,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1101,7 +1063,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1128,7 +1089,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1155,7 +1115,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1182,7 +1141,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1209,7 +1167,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1236,7 +1193,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1263,7 +1219,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1290,7 +1245,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1317,7 +1271,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1344,7 +1297,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1371,7 +1323,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1398,7 +1349,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1425,7 +1375,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1452,7 +1401,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1479,7 +1427,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1506,7 +1453,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1533,7 +1479,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1560,7 +1505,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1587,7 +1531,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1614,7 +1557,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1641,7 +1583,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1668,7 +1609,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1695,7 +1635,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1722,7 +1661,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1749,7 +1687,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1776,7 +1713,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1803,7 +1739,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1831,7 +1766,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1859,7 +1793,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1887,7 +1820,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1915,7 +1847,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1942,7 +1873,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1970,7 +1900,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -1998,7 +1927,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -2026,7 +1954,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -2054,7 +1981,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -2082,7 +2008,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -2110,7 +2035,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -2138,7 +2062,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe
@@ -2166,7 +2089,6 @@ tests:
       anilist.clientId: probe-anilist-client-id
       anilist.clientSecret: probe-anilist-client-secret
       anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
       branding.wordmark.lead: Render
       email.host: smtp.render-prerequisite.invalid
       existingSecret: tankovault-contract-probe

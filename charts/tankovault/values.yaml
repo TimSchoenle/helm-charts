@@ -87,16 +87,6 @@ auth:
   # @schema
   # type: string
   # @schema
-  # -- Token signing secret (`auth.jwt_secret`). Left empty the chart generates one and remembers
-  # it across upgrades, which is the recommended setting; set one explicitly (minimum 32
-  # characters, e.g. `openssl rand -hex 32`) only if it has to be known outside the release. The
-  # known upstream placeholder is refused at boot in every profile, and rotating the value signs
-  # every user out.
-  jwtSecret: ""
-
-  # @schema
-  # type: string
-  # @schema
   # -- Server-side pepper mixed into every argon2id hash, so a database leak alone cannot be
   # brute-forced offline. Left empty the chart generates one **on a first install only** and
   # remembers it across upgrades; a release that already exists without a pepper keeps running
@@ -116,8 +106,8 @@ auth:
   # recommended setting; set one explicitly (`openssl rand -base64 32`) only if it has to be known
   # outside the release. **It must never change once anyone has enrolled**: rotating or losing it
   # locks every enrolled account out of its second factor, and the only repair is clearing
-  # `user_totp` and having them enrol again. Deliberately not derived from `jwtSecret`, which is
-  # routine to rotate. Unset disables authenticator-app enrolment only — security keys and
+  # `user_totp` and having them enrol again. Deliberately not derived from `tokenSigningKey`, which
+  # is routine to rotate. Unset disables authenticator-app enrolment only — security keys and
   # recovery codes still work — but the seeded administrator holds permissions that require a
   # second factor, so unset leaves it only a hardware key.
   mfaEncryptionKey: ""
@@ -140,7 +130,7 @@ auth:
   # -- The key DPoP nonces are derived from (`auth.dpop_nonce_key`): at least 32 bytes, the same on
   # every replica, so a nonce one replica issues is accepted by all. A production profile refuses
   # to start without one. Left empty the chart generates one and remembers it across upgrades.
-  # Never the JWT secret or the pepper.
+  # Never the token signing key or the pepper.
   dpopNonceKey: ""
 
   # @schema
@@ -159,18 +149,6 @@ auth:
   # expires; the refresh token is the revocable half (`auth.access_ttl_minutes`).
   # @default -- `null` (unset): the key is left out and the image default applies, `30`.
   accessTtlMinutes: null
-
-  # @schema
-  # # @config projection auth.dpop optional
-  # anyOf:
-  #   - type: 'null'
-  #   - enum: ["optional", "required"]
-  # @schema
-  # -- Proof of possession for access tokens (`DPoP`, RFC 9449, `auth.dpop`). `optional` binds a
-  # session to the key its sign-in proves and then requires that key; an unbound session keeps
-  # working with bearer tokens. `required` refuses every unbound token.
-  # @default -- `null` (unset): the key is left out and the image default applies, `optional`.
-  dpop: null
 
   # @schema
   # # @config projection auth.dpop_nonce_secs optional
@@ -797,7 +775,7 @@ channels:
 # -- Name of an existing Secret holding the credentials, instead of having the chart render one
 # from the values above. When set it takes precedence and no credential value is written into
 # the Helm release. Its keys are the configuration paths with `__` for nesting and no dots —
-# `auth__jwt_secret`, `auth__password_pepper`, `auth__mfa_encryption_key`,
+# `auth__password_pepper`, `auth__mfa_encryption_key`,
 # `auth__token_signing_key` (unless `auth.signingKeyPath` is set), `auth__dpop_nonce_key`,
 # `auth__dpop_nonce_previous_key` (during a nonce-key rotation only), `anilist__client_id`, `anilist__client_secret`, `anilist__token_encryption_key`,
 # `email__username`, `email__password`, `channels__discord_webhook_url`,
@@ -1248,7 +1226,7 @@ services:
       # type: string
       # @schema
       # -- Image tag, pinned by digest.
-      tag: v13.0.0@sha256:d60a26df7414b4a07b8a2ef5858754b2add0d016f9bc55ae2327fe45be31eb33
+      tag: v14.0.0@sha256:cceaed628aa1ecc54fc49865bf67be638e8676ae37bb599897f24d7cdb6740e9
 
     # @schema
     # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
@@ -1458,7 +1436,7 @@ services:
       # type: string
       # @schema
       # -- Image tag, pinned by digest.
-      tag: v13.0.0@sha256:966abd569563e2b8fcfc64f7809a2e9d9d88024d876b0497a37c87fbb7ceaa52
+      tag: v14.0.0@sha256:e426f2b978188c649a07f6ff7109d90c99fb4349866fa7a78b8fdfda795423c3
 
     # @schema
     # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
@@ -1668,7 +1646,7 @@ services:
       # type: string
       # @schema
       # -- Image tag, pinned by digest.
-      tag: v13.0.0@sha256:71a499e0313a1feec5ffd5af59523de5f830b77e86e8cfd0a5e3c4a9c8691e8a
+      tag: v14.0.0@sha256:19e4f808a74ff0c12cd4cba963236482666ea148d05127ba485133608a126e05
 
     # @schema
     # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
@@ -1840,7 +1818,7 @@ services:
       # type: string
       # @schema
       # -- Image tag, pinned by digest.
-      tag: v13.0.0@sha256:975b38be69b44fe5d4ac6fba0a42696c9eeec80aa5e0043eb16ca60f6c35af0f
+      tag: v14.0.0@sha256:dc18fc4d87642dedab29a8ed54ac6180f4c598ef56db5df5e30f72b224b9b89e
 
     # @schema
     # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
@@ -2048,7 +2026,7 @@ services:
       # type: string
       # @schema
       # -- Image tag, pinned by digest.
-      tag: v13.0.0@sha256:03d3858f0d0bede120f733e404291503fc9db0f7dc0ab9952c7aa10ff46dacfa
+      tag: v14.0.0@sha256:d2d018960e1ea4e661522bc04aca48a0f9451347cf19bfaa62bb455dd3e3437d
 
     # @schema
     # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
@@ -2223,7 +2201,7 @@ services:
       # type: string
       # @schema
       # -- Image tag, pinned by digest.
-      tag: v13.0.0@sha256:f407c4777253ffb0dc5ea30daab28128446f919094a7ed428b75e6d72aa7dcac
+      tag: v14.0.0@sha256:0cce3c7128844db2ec6106c07875c04af600646b4a746f341099afdbda4c2c43
 
     # @schema
     # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
@@ -2394,7 +2372,7 @@ services:
       # type: string
       # @schema
       # -- Image tag, pinned by digest.
-      tag: v13.0.0@sha256:92057f211b78d2ab662575baa9088388951d4b59d93c9cadc1c68d2874b28c7f
+      tag: v14.0.0@sha256:54a4f8a4728414d964f85ba741b6484e85d14b3867b78f0e736fde1d9431b983
 
     # @schema
     # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
@@ -2564,7 +2542,7 @@ services:
       # type: string
       # @schema
       # -- Image tag, pinned by digest.
-      tag: v13.0.0@sha256:b0f13bf66c009b39f29e72dfaae34602697bd8a9a987f2634873c9a1bd33c296
+      tag: v14.0.0@sha256:c816cdc7f9dc3573c6e5fba2e54a15f361ee8dcb10a62447ef1bd883dee71a01
 
     # @schema
     # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
@@ -2774,7 +2752,7 @@ services:
       # type: string
       # @schema
       # -- Image tag, pinned by digest.
-      tag: v13.0.0@sha256:0969aadb6f1655039cbc0c02913700c6367bb1b29e2a59d112eb090d7926e7ff
+      tag: v14.0.0@sha256:9ed5dd747fa0a218b502f0f456b6f9b846ef4b4985fa57154da2feac147f456a
 
     # @schema
     # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
@@ -2943,7 +2921,7 @@ bootstrap:
     # type: string
     # @schema
     # -- Image tag, pinned by digest.
-    tag: v13.0.0@sha256:67dc87565b3befcc50dcbc90ca22029927191f2746a787a0fd1fdebc36d596f5
+    tag: v14.0.0@sha256:9f69b29bf8fef9fcb4fa76137292840d31bc63c005b75f8d9680c7fcbda1a20e
 
   # @schema
   # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements

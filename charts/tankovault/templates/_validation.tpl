@@ -20,9 +20,6 @@ thing left to check is a value the operator did supply. With an existingSecret t
 sees nor generates any of them, and the values here are unused, so it says nothing about them.
 */ -}}
 {{- if $managed -}}
-{{- if and $ctx.Values.auth.jwtSecret (lt (len $ctx.Values.auth.jwtSecret) 32) -}}
-{{- $errors = append $errors (printf "auth.jwtSecret must be at least 32 characters (got %d). Shorter values are refused at boot." (len $ctx.Values.auth.jwtSecret)) -}}
-{{- end -}}
 {{- if and $ctx.Values.auth.dpopNonceKey (lt (len $ctx.Values.auth.dpopNonceKey) 32) -}}
 {{- $errors = append $errors (printf "auth.dpopNonceKey must be at least 32 bytes (got %d). Shorter values are refused at boot in every profile; `openssl rand -hex 32`." (len $ctx.Values.auth.dpopNonceKey)) -}}
 {{- end -}}
@@ -32,6 +29,12 @@ sees nor generates any of them, and the values here are unused, so it says nothi
 {{- if and $ctx.Values.auth.dpopNoncePreviousKey (lt (len $ctx.Values.auth.dpopNoncePreviousKey) 32) -}}
 {{- $errors = append $errors (printf "auth.dpopNoncePreviousKey must be at least 32 bytes (got %d), like the key it was." (len $ctx.Values.auth.dpopNoncePreviousKey)) -}}
 {{- end -}}
+{{- end -}}
+{{- if hasKey $ctx.Values.auth "jwtSecret" -}}
+{{- $errors = append $errors "auth.jwtSecret no longer exists: since TankoVault v14 every access token is an Ed25519 token signed with auth.tokenSigningKey, and the HS256 secret that verified tokens minted before v13 is gone. Remove the value. See UPGRADING.md#900." -}}
+{{- end -}}
+{{- if hasKey $ctx.Values.auth "dpop" -}}
+{{- $errors = append $errors "auth.dpop no longer exists: since TankoVault v14 every access token requires a DPoP proof and bearer tokens are refused, which is what `required` meant. Remove the value. See UPGRADING.md#900." -}}
 {{- end -}}
 {{- if hasKey $ctx.Values.auth "cookieSecure" -}}
 {{- $errors = append $errors "auth.cookieSecure no longer exists: since TankoVault v13 the refresh cookie is always Secure, so a browser returns it over HTTPS (or plain HTTP on localhost) only. Remove the value and serve the app over HTTPS. See UPGRADING.md#800." -}}

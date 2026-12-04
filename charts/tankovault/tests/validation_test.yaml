@@ -18,6 +18,44 @@ tests:
       - failedTemplate:
           errorPattern: "at least 32 characters"
 
+  - it: refuses a DPoP nonce key shorter than the service accepts
+    set:
+      auth.dpopNonceKey: "too-short"
+    asserts:
+      - failedTemplate:
+          errorPattern: "auth.dpopNonceKey must be at least 32 bytes"
+
+  - it: refuses an inline signing key next to a key file
+    set:
+      auth.tokenSigningKey: "MC4CAQAwBQYDK2VwBCIEIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      auth.signingKeyPath: /var/run/tankovault/signing/tls.key
+    asserts:
+      - failedTemplate:
+          errorPattern: "auth.tokenSigningKey and auth.signingKeyPath are both set"
+
+  - it: refuses staged public keys next to a key file
+    set:
+      auth.signingKeyPath: /var/run/tankovault/signing/tls.key
+      auth.tokenNextPublicKey: '{"kty":"OKP","crv":"Ed25519","x":"AAAA"}'
+    asserts:
+      - failedTemplate:
+          errorPattern: "auth.signingKeyPath is set together with auth.tokenNextPublicKey"
+
+  - it: refuses a previous staged public key next to a key file
+    set:
+      auth.signingKeyPath: /var/run/tankovault/signing/tls.key
+      auth.tokenPreviousPublicKey: '{"kty":"OKP","crv":"Ed25519","x":"AAAA"}'
+    asserts:
+      - failedTemplate:
+          errorPattern: "auth.signingKeyPath is set together with auth.tokenNextPublicKey or auth.tokenPreviousPublicKey"
+
+  - it: refuses the removed cookieSecure value rather than ignoring it
+    set:
+      auth.cookieSecure: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "auth.cookieSecure no longer exists"
+
   - it: generates the per-caller tokens rather than refusing to render without them
     set:
       internal.tokens.api: ""

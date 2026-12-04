@@ -172,6 +172,42 @@ enrolments exist: rotating it locks every enrolled account out of its second fac
 {{- end -}}
 
 {{/*
+The access-token signing key: whatever the operator set, else generated and remembered.
+
+TankoVault v13 signs access tokens with Ed25519 and a production profile refuses to start without
+the key, so a first install generates one rather than demanding it. `genPrivateKey "ed25519"` writes
+PKCS#8 as PEM; the service reads base64 of the DER, which is exactly the PEM body without its
+armour and line breaks. Rotating it signs every user out, which is why it is looked up.
+
+Not generated while `auth.signingKeyPath` is set: the service refuses both at once, and the file
+is then the operator's to provide. Only `api` reads it.
+*/}}
+{{- define "tankovault.tokenSigningKey" -}}
+{{- if .Values.auth.tokenSigningKey -}}
+{{- .Values.auth.tokenSigningKey -}}
+{{- else if and .Values.services.api.enabled (not .Values.auth.signingKeyPath) -}}
+{{- $pem := genPrivateKey "ed25519" -}}
+{{- $der := regexReplaceAll `-----[A-Z ]+-----|\s` $pem "" -}}
+{{- include "tankovault.rememberedSecret" (dict "ctx" . "key" "auth__token_signing_key" "fallback" $der) -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+The DPoP nonce key: whatever the operator set, else generated and remembered.
+
+Every replica derives the same nonces from it, so it must agree across replicas and survive
+upgrades; a production profile refuses to start without it. Upstream asks for at least 32 bytes.
+Only `api` reads it.
+*/}}
+{{- define "tankovault.dpopNonceKey" -}}
+{{- if .Values.auth.dpopNonceKey -}}
+{{- .Values.auth.dpopNonceKey -}}
+{{- else if .Values.services.api.enabled -}}
+{{- include "tankovault.rememberedSecret" (dict "ctx" . "key" "auth__dpop_nonce_key" "fallback" (randAlphaNum 64)) -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
 Every credential the chart itself manages, as a `key: value` YAML map.
 
 Keys are configuration paths with `__` for nesting and no dots, because that is exactly how
@@ -186,6 +222,9 @@ differently.
 {{- with include "tankovault.jwtSecret" $ctx }}{{- $_ := set $data "auth__jwt_secret" . }}{{- end -}}
 {{- with include "tankovault.passwordPepper" $ctx }}{{- $_ := set $data "auth__password_pepper" . }}{{- end -}}
 {{- with include "tankovault.mfaEncryptionKey" $ctx }}{{- $_ := set $data "auth__mfa_encryption_key" . }}{{- end -}}
+{{- with include "tankovault.tokenSigningKey" $ctx }}{{- $_ := set $data "auth__token_signing_key" . }}{{- end -}}
+{{- with include "tankovault.dpopNonceKey" $ctx }}{{- $_ := set $data "auth__dpop_nonce_key" . }}{{- end -}}
+{{- with $ctx.Values.auth.dpopNoncePreviousKey }}{{- $_ := set $data "auth__dpop_nonce_previous_key" . }}{{- end -}}
 {{- if eq $ctx.Values.internal.identity "token" -}}
 {{- range $caller, $service := (include "tankovault.internalCallers" $ctx | fromYaml) -}}
 {{- $_ := set $data (include "tankovault.internalTokenKey" $caller) (include "tankovault.internalToken" (dict "ctx" $ctx "caller" $caller)) -}}

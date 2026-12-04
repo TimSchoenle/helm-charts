@@ -305,7 +305,7 @@ tests:
           errorPattern: "name the same hostname"
 
   # A Secure session cookie is never sent back over http://, so the login silently loops.
-  - it: refuses a plaintext origin while the session cookie is Secure
+  - it: refuses a plaintext origin, since the session cookie is always Secure
     template: serviceaccount.yaml
     set:
       gateway.tls.enabled: false
@@ -314,11 +314,12 @@ tests:
         - name: shared-gateway
     asserts:
       - failedTemplate:
-          errorPattern: "auth.cookie_secure defaults to true"
+          errorPattern: "the refresh cookie is always Secure"
 
-  - it: accepts a plaintext origin once the cookie is not Secure
+  - it: accepts a plaintext origin on localhost, where browsers return a Secure cookie
     template: serviceaccount.yaml
     set:
+      gateway.host: localhost
       gateway.tls.enabled: false
       gateway.create: false
       # A plaintext origin has no HTTPS listener to redirect to, and the redirect `ci/gateway.yaml`
@@ -326,6 +327,5 @@ tests:
       gateway.httpsRedirect.enabled: false
       gateway.parentRefs:
         - name: shared-gateway
-      config.auth.cookie_secure: false
     asserts:
       - notFailedTemplate: {}

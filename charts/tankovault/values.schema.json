@@ -163,7 +163,7 @@
     },
     "auth": {
       "additionalProperties": true,
-      "description": "The three long-lived secrets the API signs and seals with. Each is generated on a first\ninstall and kept across upgrades; the pepper and the MFA key can never change afterwards.",
+      "description": "The long-lived secrets the API signs and seals with, and its session settings. Each secret is\ngenerated on a first install and kept across upgrades; the pepper and the MFA key can never\nchange afterwards.",
       "properties": {
         "accessTtlMinutes": {
           "default": "null",
@@ -175,13 +175,56 @@
             "null"
           ]
         },
-        "cookieSecure": {
+        "dpop": {
+          "anyOf": [
+            {
+              "required": [],
+              "type": "null"
+            },
+            {
+              "enum": [
+                "optional",
+                "required"
+              ],
+              "required": []
+            }
+          ],
           "default": "null",
-          "description": "Marks the refresh cookie `Secure` (`auth.cookie_secure`).",
+          "description": "Proof of possession for access tokens (`DPoP`, RFC 9449, `auth.dpop`). `optional` binds a\nsession to the key its sign-in proves and then requires that key; an unbound session keeps\nworking with bearer tokens. `required` refuses every unbound token.",
           "required": [],
-          "title": "cookieSecure",
+          "title": "dpop"
+        },
+        "dpopNonceKey": {
+          "default": "",
+          "description": "The key DPoP nonces are derived from (`auth.dpop_nonce_key`): at least 32 bytes, the same on\nevery replica, so a nonce one replica issues is accepted by all. A production profile refuses\nto start without one. Left empty the chart generates one and remembers it across upgrades.\nNever the JWT secret or the pepper.",
+          "required": [],
+          "title": "dpopNonceKey",
+          "type": "string"
+        },
+        "dpopNoncePreviousKey": {
+          "default": "",
+          "description": "During a rotation of `dpopNonceKey`: the key it replaced, whose nonces are still accepted\n(`auth.dpop_nonce_previous_key`). Remove it after two nonce buckets (`dpopNonceSecs` × 2).\nNever generated.",
+          "required": [],
+          "title": "dpopNoncePreviousKey",
+          "type": "string"
+        },
+        "dpopNonceSecs": {
+          "default": "null",
+          "description": "Length of one DPoP nonce bucket in seconds. A nonce is accepted for its bucket and the next,\nwhich bounds how long a proof signed in advance stays usable (`auth.dpop_nonce_secs`).",
+          "required": [],
+          "title": "dpopNonceSecs",
           "type": [
-            "boolean",
+            "integer",
+            "null"
+          ]
+        },
+        "dpopOrigin": {
+          "default": "null",
+          "description": "The public origin DPoP proofs name, with any path prefix a proxy strips, e.g.\n`https://tanko.example.com`. Must be `https` in production. Unset, the image falls back to\n`auth.webauthn_origin`, which this chart derives from the external URL (`auth.dpop_origin`).",
+          "required": [],
+          "title": "dpopOrigin",
+          "type": [
+            "string",
             "null"
           ]
         },
@@ -226,6 +269,26 @@
             "null"
           ]
         },
+        "signingKeyPath": {
+          "default": "null",
+          "description": "A file holding the access-token signing key instead of `tokenSigningKey`: PKCS#8 as PEM\n(what cert-manager writes to `tls.key`) or DER, reread every few seconds, so a renewed key\nrotates with no deploy (`auth.signing_key_path`). Mount the file yourself, e.g. with\n`services.api.extraVolumes`. Excludes `tokenSigningKey`, `tokenNextPublicKey` and\n`tokenPreviousPublicKey`; while it is unset the chart delivers `tokenSigningKey`.",
+          "required": [],
+          "title": "signingKeyPath",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "signingKeyStageSecs": {
+          "default": "null",
+          "description": "Seconds a renewed key from `signingKeyPath` only verifies before it signs: longer than the\nslowest replica takes to see the renewed file, about a minute for a Kubernetes Secret\n(`auth.signing_key_stage_secs`).",
+          "required": [],
+          "title": "signingKeyStageSecs",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "stepUpMaxTtlMinutes": {
           "default": "null",
           "description": "The ceiling on that sliding: the longest an elevation is honoured after it was earned,\nhowever continuously it is used (`auth.step_up_max_ttl_minutes`).",
@@ -245,6 +308,53 @@
             "integer",
             "null"
           ]
+        },
+        "tokenAudience": {
+          "default": "null",
+          "description": "The `aud` every access token carries and must carry (`auth.token_audience`).",
+          "required": [],
+          "title": "tokenAudience",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tokenIssuer": {
+          "default": "null",
+          "description": "The `iss` every access token carries and must carry: this deployment's public origin.\nUnset, the image falls back to `auth.webauthn_origin`, which this chart derives from the\nexternal URL (`auth.token_issuer`).",
+          "required": [],
+          "title": "tokenIssuer",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tokenNextPublicKey": {
+          "default": "null",
+          "description": "During a signing-key rotation's stage phase: the new key's public JWK, the second line\n`keygen` prints. Every replica then accepts tokens the new key signs before any replica signs\nwith it (`auth.token_next_public_key`).",
+          "required": [],
+          "title": "tokenNextPublicKey",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tokenPreviousPublicKey": {
+          "default": "null",
+          "description": "During a signing-key rotation's promote phase: the replaced key's public JWK, which keeps\nverifying the tokens it signed until they expire. Remove it once one access-token lifetime has\npassed (`auth.token_previous_public_key`).",
+          "required": [],
+          "title": "tokenPreviousPublicKey",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tokenSigningKey": {
+          "default": "",
+          "description": "The Ed25519 key that signs access tokens (`auth.token_signing_key`): base64 (standard\nalphabet) of the PKCS#8 DER, the first line upstream's `cargo run -p xtask -- keygen` prints.\nA production profile refuses to start without one. Left empty the chart generates one and\nremembers it across upgrades, which is the recommended setting; set one explicitly only if it\nhas to be known outside the release. Rotating it signs every user out at once unless it is\nstaged with `tokenNextPublicKey` and `tokenPreviousPublicKey`. Not generated while\n`signingKeyPath` is set, which replaces it.",
+          "required": [],
+          "title": "tokenSigningKey",
+          "type": "string"
         },
         "totpIssuer": {
           "default": "null",
@@ -296,7 +406,7 @@
               "type": "string"
             },
             "tag": {
-              "default": "v12.1.1@sha256:95af6f724a3422621af1ad9ad2e7bf12df65520755bb9bc61bc9d8e78a6a4bb8",
+              "default": "v13.0.0@sha256:67dc87565b3befcc50dcbc90ca22029927191f2746a787a0fd1fdebc36d596f5",
               "description": "Image tag, pinned by digest.",
               "required": [],
               "title": "tag",
@@ -2588,7 +2698,7 @@
     },
     "existingSecret": {
       "default": "",
-      "description": "Name of an existing Secret holding the credentials, instead of having the chart render one\nfrom the values above. When set it takes precedence and no credential value is written into\nthe Helm release. Its keys are the configuration paths with `__` for nesting and no dots —\n`auth__jwt_secret`, `auth__password_pepper`, `auth__mfa_encryption_key`,\n`anilist__client_id`, `anilist__client_secret`, `anilist__token_encryption_key`,\n`email__username`, `email__password`, `channels__discord_webhook_url`,\n`channels__webhook_url`, `database__url`, `redis__url`, `nats__url`. Only the keys a given\nservice reads are projected into it. `nats__url` is the broker URL the chart would otherwise\nderive from `externalNats.url`, and is not needed under `externalNats.perServiceSecret`. With\nthe bundled NATS and `nats.auth.enabled` (the default) it is replaced by one user per service:\n`nats__password__\u003cuser\u003e` for the broker and `nats__url__\u003cuser\u003e`\n(`nats://\u003cuser\u003e:\u003cpassword\u003e@\u003cfullname\u003e-nats:4222`, the bundled NATS Service) for the service, for\neach of `api`, `control_plane`, `worker`, `notifier` and `privacy` (the user names themselves are\n`api`, `control-plane`, `worker`, `notifier`, `privacy`); each password must start with a letter\nand be alphanumeric (see `nats.auth.passwords`). TankoVault v12 adds `privacy__kek__keys__\u003cid\u003e`\nfor every id in `privacy.kek.keys` (read by `api` and `privacy`), `privacy__ledger_key`, and,\nwith `privacy.database.dedicatedRole` and no `privacy.database.url`/`existingSecret`,\n`privacy__database__url` (`postgres://tankovault_privacy:\u003cpassword\u003e@\u003chost\u003e:5432/\u003cdb\u003e`) and\n`privacy__database__password`; with `privacy.blob.backend: s3` also\n`privacy__blob__access_key_id` and `privacy__blob__secret_access_key`. Under `internal.identity=token` add `internal__tokens__api` and\n`internal__tokens__worker`: those two are keyed by caller rather than by configuration path,\nbecause one token is read as `internal.caller.token` by the caller and as\n`internal.peers.\u003ccaller\u003e.token` by each of its callees, and the projection maps the key onto\nwhichever path the reading pod needs. Under `mtls` no internal credential is needed at all.",
+      "description": "Name of an existing Secret holding the credentials, instead of having the chart render one\nfrom the values above. When set it takes precedence and no credential value is written into\nthe Helm release. Its keys are the configuration paths with `__` for nesting and no dots —\n`auth__jwt_secret`, `auth__password_pepper`, `auth__mfa_encryption_key`,\n`auth__token_signing_key` (unless `auth.signingKeyPath` is set), `auth__dpop_nonce_key`,\n`auth__dpop_nonce_previous_key` (during a nonce-key rotation only), `anilist__client_id`, `anilist__client_secret`, `anilist__token_encryption_key`,\n`email__username`, `email__password`, `channels__discord_webhook_url`,\n`channels__webhook_url`, `database__url`, `redis__url`, `nats__url`. Only the keys a given\nservice reads are projected into it. `nats__url` is the broker URL the chart would otherwise\nderive from `externalNats.url`, and is not needed under `externalNats.perServiceSecret`. With\nthe bundled NATS and `nats.auth.enabled` (the default) it is replaced by one user per service:\n`nats__password__\u003cuser\u003e` for the broker and `nats__url__\u003cuser\u003e`\n(`nats://\u003cuser\u003e:\u003cpassword\u003e@\u003cfullname\u003e-nats:4222`, the bundled NATS Service) for the service, for\neach of `api`, `control_plane`, `worker`, `notifier` and `privacy` (the user names themselves are\n`api`, `control-plane`, `worker`, `notifier`, `privacy`); each password must start with a letter\nand be alphanumeric (see `nats.auth.passwords`). TankoVault v12 adds `privacy__kek__keys__\u003cid\u003e`\nfor every id in `privacy.kek.keys` (read by `api` and `privacy`), `privacy__ledger_key`, and,\nwith `privacy.database.dedicatedRole` and no `privacy.database.url`/`existingSecret`,\n`privacy__database__url` (`postgres://tankovault_privacy:\u003cpassword\u003e@\u003chost\u003e:5432/\u003cdb\u003e`) and\n`privacy__database__password`; with `privacy.blob.backend: s3` also\n`privacy__blob__access_key_id` and `privacy__blob__secret_access_key`. Under `internal.identity=token` add `internal__tokens__api` and\n`internal__tokens__worker`: those two are keyed by caller rather than by configuration path,\nbecause one token is read as `internal.caller.token` by the caller and as\n`internal.peers.\u003ccaller\u003e.token` by each of its callees, and the projection maps the key onto\nwhichever path the reading pod needs. Under `mtls` no internal credential is needed at all.",
       "required": [],
       "title": "existingSecret",
       "type": "string"
@@ -3023,7 +3133,7 @@
             },
             "enabled": {
               "default": false,
-              "description": "The hostname is served over HTTPS. Two effects: it adds the HTTPS listener when\n`create` is set, and it is what the derived external URL takes its scheme from — so set it\neven when the Gateway is somebody else's and it is their listener terminating TLS.\nNote `auth.cookie_secure` defaults to true, so sessions are lost over plain HTTP on any\nhost other than `localhost`.",
+              "description": "The hostname is served over HTTPS. Two effects: it adds the HTTPS listener when\n`create` is set, and it is what the derived external URL takes its scheme from — so set it\neven when the Gateway is somebody else's and it is their listener terminating TLS.\nNote the refresh cookie is always `Secure`, so sessions are lost over plain HTTP on any\nhost other than `localhost`.",
               "required": [],
               "title": "enabled",
               "type": "boolean"
@@ -3185,7 +3295,7 @@
           "properties": {
             "enabled": {
               "default": false,
-              "description": "Terminate TLS. Note `auth.cookie_secure` defaults to true, so sessions are lost over\nplain HTTP on any host other than `localhost`.",
+              "description": "Terminate TLS. Note the refresh cookie is always `Secure`, so sessions are lost over\nplain HTTP on any host other than `localhost`.",
               "required": [],
               "title": "enabled",
               "type": "boolean"
@@ -7305,7 +7415,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v12.1.1@sha256:0de1f0e007678216e0d36463fbbab16deaf57a3d96fe46ae7cdd4305a62a8768",
+                  "default": "v13.0.0@sha256:966abd569563e2b8fcfc64f7809a2e9d9d88024d876b0497a37c87fbb7ceaa52",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -7530,7 +7640,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v12.1.1@sha256:c03d04032c639da9769ee394932a9dc1595db9b65a3e308bf1f14b360c428a44",
+                  "default": "v13.0.0@sha256:b0f13bf66c009b39f29e72dfaae34602697bd8a9a987f2634873c9a1bd33c296",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -7704,7 +7814,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v12.1.1@sha256:042b1d490bb42d62a7deeb913eb4e4def6c3b533b4b10f534696c108b643a82b",
+                  "default": "v13.0.0@sha256:71a499e0313a1feec5ffd5af59523de5f830b77e86e8cfd0a5e3c4a9c8691e8a",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -7929,7 +8039,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v12.1.1@sha256:b4d961c757cb96f6a33b09d83a676d5730ef8e1dd0802f36842162d23be5f4af",
+                  "default": "v13.0.0@sha256:d60a26df7414b4a07b8a2ef5858754b2add0d016f9bc55ae2327fe45be31eb33",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -8103,7 +8213,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v12.1.1@sha256:f10c8d3f07a9094f578d5ab2ee9d80840081562cdd8ff5bc9a5adca645314c66",
+                  "default": "v13.0.0@sha256:03d3858f0d0bede120f733e404291503fc9db0f7dc0ab9952c7aa10ff46dacfa",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -8277,7 +8387,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v12.1.1@sha256:8a8d9ff2a7ea17f87815731f5d5670d7fb0266c55620596ddf4e6b367fa5d487",
+                  "default": "v13.0.0@sha256:f407c4777253ffb0dc5ea30daab28128446f919094a7ed428b75e6d72aa7dcac",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -8509,7 +8619,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v12.1.1@sha256:7a7185bd3c86da6db05ebe38c750c8e18bcbb847484d976b4ede70d55c3a31f0",
+                  "default": "v13.0.0@sha256:0969aadb6f1655039cbc0c02913700c6367bb1b29e2a59d112eb090d7926e7ff",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -8690,7 +8800,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v12.1.1@sha256:1c95f02e84c3683a41b786bbf49148ce252f6361e718a2cadac43aab14adccdf",
+                  "default": "v13.0.0@sha256:92057f211b78d2ab662575baa9088388951d4b59d93c9cadc1c68d2874b28c7f",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -8915,7 +9025,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v12.1.1@sha256:fcf0b8222203aded21cd1e1eb57a27c6c2f015805d5772fd16334488330d7810",
+                  "default": "v13.0.0@sha256:975b38be69b44fe5d4ac6fba0a42696c9eeec80aa5e0043eb16ca60f6c35af0f",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",

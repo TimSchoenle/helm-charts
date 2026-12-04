@@ -23,6 +23,23 @@ sees nor generates any of them, and the values here are unused, so it says nothi
 {{- if and $ctx.Values.auth.jwtSecret (lt (len $ctx.Values.auth.jwtSecret) 32) -}}
 {{- $errors = append $errors (printf "auth.jwtSecret must be at least 32 characters (got %d). Shorter values are refused at boot." (len $ctx.Values.auth.jwtSecret)) -}}
 {{- end -}}
+{{- if and $ctx.Values.auth.dpopNonceKey (lt (len $ctx.Values.auth.dpopNonceKey) 32) -}}
+{{- $errors = append $errors (printf "auth.dpopNonceKey must be at least 32 bytes (got %d). Shorter values are refused at boot in every profile; `openssl rand -hex 32`." (len $ctx.Values.auth.dpopNonceKey)) -}}
+{{- end -}}
+{{- if and $ctx.Values.auth.tokenSigningKey $ctx.Values.auth.signingKeyPath -}}
+{{- $errors = append $errors "auth.tokenSigningKey and auth.signingKeyPath are both set. The API refuses to start with both: the file replaces the key, so set one." -}}
+{{- end -}}
+{{- if and $ctx.Values.auth.dpopNoncePreviousKey (lt (len $ctx.Values.auth.dpopNoncePreviousKey) 32) -}}
+{{- $errors = append $errors (printf "auth.dpopNoncePreviousKey must be at least 32 bytes (got %d), like the key it was." (len $ctx.Values.auth.dpopNoncePreviousKey)) -}}
+{{- end -}}
+{{- end -}}
+{{- if hasKey $ctx.Values.auth "cookieSecure" -}}
+{{- $errors = append $errors "auth.cookieSecure no longer exists: since TankoVault v13 the refresh cookie is always Secure, so a browser returns it over HTTPS (or plain HTTP on localhost) only. Remove the value and serve the app over HTTPS. See UPGRADING.md#800." -}}
+{{- end -}}
+{{- if and $ctx.Values.auth.signingKeyPath (or $ctx.Values.auth.tokenNextPublicKey $ctx.Values.auth.tokenPreviousPublicKey) -}}
+{{- $errors = append $errors "auth.signingKeyPath is set together with auth.tokenNextPublicKey or auth.tokenPreviousPublicKey. The API refuses that combination: a key file rotates by itself, so the staged public keys are for an inline auth.tokenSigningKey only." -}}
+{{- end -}}
+{{- if $managed -}}
 {{- range $caller, $token := ($ctx.Values.internal.tokens | default dict) -}}
 {{- if and $token (lt (len $token) 32) -}}
 {{- $errors = append $errors (printf "internal.tokens.%s must be at least 32 characters (got %d). Upstream length-checks it in every profile; `openssl rand -hex 32`." $caller (len $token)) -}}
@@ -454,18 +471,14 @@ window, not a mistake — so nothing here objects to the pair.
 {{- $errors = append $errors "gateway.httpsRedirect.enabled is set but the Gateway this chart creates terminates no TLS, so the redirect would send every client to a port that refuses the connection." -}}
 {{- end -}}
 {{- /*
-The scheme of the derived external URL comes from `gateway.tls.enabled`. The application defaults
-`auth.cookie_secure` to true, and a cookie marked Secure is never sent back over plain HTTP — so
-an http:// origin produces a login that appears to succeed and lands straight back on the sign-in
-page, with nothing in any log to say why. `localhost` is the exception browsers make, and the one
-case where a plaintext origin is genuinely fine.
-
-Read out of the free-form `config` tree because that is the only place this setting can be
-changed from: it has no first-class value.
+The scheme of the derived external URL comes from `gateway.tls.enabled`. Since TankoVault v13 the
+refresh cookie is always `Secure`, and a cookie marked Secure is never sent back over plain HTTP —
+so an http:// origin produces a login that appears to succeed and lands straight back on the
+sign-in page, with nothing in any log to say why. `localhost` is the exception browsers make, and
+the one case where a plaintext origin is genuinely fine. There is no setting to turn it off.
 */ -}}
-{{- $cookieSecure := dig "auth" "cookie_secure" true ($ctx.Values.config | default dict) -}}
-{{- if and $gateway.enabled $gateway.host (not $gateway.tls.enabled) (not $gateway.url) $cookieSecure (ne $gateway.host "localhost") -}}
-{{- $errors = append $errors "gateway.enabled is set without gateway.tls.enabled and without gateway.url, so the derived origin is http:// — and the application's auth.cookie_secure defaults to true, meaning the session cookie is never sent back and every login lands straight back on the sign-in page. Set gateway.tls.enabled when the Gateway terminates TLS for this hostname (it does not have to be a Gateway this chart creates), set gateway.url if TLS terminates on a proxy in front of it, or set config.auth.cookie_secure=false if you really are serving plain HTTP." -}}
+{{- if and $gateway.enabled $gateway.host (not $gateway.tls.enabled) (not $gateway.url) (ne $gateway.host "localhost") -}}
+{{- $errors = append $errors "gateway.enabled is set without gateway.tls.enabled and without gateway.url, so the derived origin is http:// — and the refresh cookie is always Secure, so it is never sent back and every login lands straight back on the sign-in page. Set gateway.tls.enabled when the Gateway terminates TLS for this hostname (it does not have to be a Gateway this chart creates), or set gateway.url if TLS terminates on a proxy in front of it. Plain HTTP works on localhost only." -}}
 {{- end -}}
 {{- end -}}
 

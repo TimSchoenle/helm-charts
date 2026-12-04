@@ -228,8 +228,14 @@ auth:
   {{- if not (kindIs "invalid" $ctx.Values.auth.accessTtlMinutes) }}
   access_ttl_minutes: {{ $ctx.Values.auth.accessTtlMinutes }}
   {{- end }}
-  {{- if not (kindIs "invalid" $ctx.Values.auth.cookieSecure) }}
-  cookie_secure: {{ $ctx.Values.auth.cookieSecure }}
+  {{- with $ctx.Values.auth.dpop }}
+  dpop: {{ . | quote }}
+  {{- end }}
+  {{- if not (kindIs "invalid" $ctx.Values.auth.dpopNonceSecs) }}
+  dpop_nonce_secs: {{ $ctx.Values.auth.dpopNonceSecs }}
+  {{- end }}
+  {{- with $ctx.Values.auth.dpopOrigin }}
+  dpop_origin: {{ . | quote }}
   {{- end }}
   {{- if not (kindIs "invalid" $ctx.Values.auth.mfaChallengeTtlMinutes) }}
   mfa_challenge_ttl_minutes: {{ $ctx.Values.auth.mfaChallengeTtlMinutes }}
@@ -237,11 +243,29 @@ auth:
   {{- if not (kindIs "invalid" $ctx.Values.auth.refreshTtlDays) }}
   refresh_ttl_days: {{ $ctx.Values.auth.refreshTtlDays }}
   {{- end }}
+  {{- with $ctx.Values.auth.signingKeyPath }}
+  signing_key_path: {{ . | quote }}
+  {{- end }}
+  {{- if not (kindIs "invalid" $ctx.Values.auth.signingKeyStageSecs) }}
+  signing_key_stage_secs: {{ $ctx.Values.auth.signingKeyStageSecs }}
+  {{- end }}
   {{- if not (kindIs "invalid" $ctx.Values.auth.stepUpMaxTtlMinutes) }}
   step_up_max_ttl_minutes: {{ $ctx.Values.auth.stepUpMaxTtlMinutes }}
   {{- end }}
   {{- if not (kindIs "invalid" $ctx.Values.auth.stepUpTtlMinutes) }}
   step_up_ttl_minutes: {{ $ctx.Values.auth.stepUpTtlMinutes }}
+  {{- end }}
+  {{- with $ctx.Values.auth.tokenAudience }}
+  token_audience: {{ . | quote }}
+  {{- end }}
+  {{- with $ctx.Values.auth.tokenIssuer }}
+  token_issuer: {{ . | quote }}
+  {{- end }}
+  {{- with $ctx.Values.auth.tokenNextPublicKey }}
+  token_next_public_key: {{ . | quote }}
+  {{- end }}
+  {{- with $ctx.Values.auth.tokenPreviousPublicKey }}
+  token_previous_public_key: {{ . | quote }}
   {{- end }}
   {{- with $ctx.Values.auth.totpIssuer }}
   totp_issuer: {{ . | quote }}

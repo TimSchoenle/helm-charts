@@ -43,6 +43,12 @@ credentials:
   - key: anilist.token_encryption_key
     value: anilist.tokenEncryptionKey
     note: "`services.sync.enabled`; generated when empty"
+  - key: auth.dpop_nonce_key
+    value: auth.dpopNonceKey
+    note: "`services.api.enabled`; generated when empty"
+  - key: auth.dpop_nonce_previous_key
+    value: auth.dpopNoncePreviousKey
+    note: during a rotation of the DPoP nonce key only
   - key: auth.jwt_secret
     value: auth.jwtSecret
     note: always; generated when empty
@@ -52,6 +58,9 @@ credentials:
   - key: auth.password_pepper
     value: auth.passwordPepper
     note: generated on a first install only — see above
+  - key: auth.token_signing_key
+    value: auth.tokenSigningKey
+    note: "`services.api.enabled` without `auth.signingKeyPath`; generated when empty"
   - key: channels.discord_webhook_url
     value: channels.discordWebhookUrl
     note: "`services.notifier.enabled`, for the Discord channel"
@@ -135,7 +144,7 @@ tests: true
 # `just check-config-bindings` red until someone decides which group it belongs in.
 #
 # Three kinds of write-off, and the difference between them is what a reader needs: eleven keys
-# the chart derives from the topology it just built, sixteen delivered as files in the secrets
+# the chart derives from the topology it just built, nineteen delivered as files in the secrets
 # directory, and the `branding.*` keys that *are* surfaced but are deliberately not sent to every
 # service that declares them. Every other key has a chart value carrying its `# @config` marker.
 #
@@ -164,9 +173,12 @@ unbound:
       - anilist.client_id
       - anilist.client_secret
       - anilist.token_encryption_key
+      - auth.dpop_nonce_key
+      - auth.dpop_nonce_previous_key
       - auth.jwt_secret
       - auth.mfa_encryption_key
       - auth.password_pepper
+      - auth.token_signing_key
       - channels.discord_webhook_url
       - channels.webhook_url
       - database.url

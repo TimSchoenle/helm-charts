@@ -105,6 +105,8 @@ so `helm upgrade` never rotates one out from under a running workload.
 | `auth.jwtSecret` | always | `auth__jwt_secret` |
 | `auth.passwordPepper` | first install only (see below) | `auth__password_pepper` |
 | `auth.mfaEncryptionKey` | `services.api.enabled` | `auth__mfa_encryption_key` |
+| `auth.tokenSigningKey` | `services.api.enabled`, without `auth.signingKeyPath` | `auth__token_signing_key` |
+| `auth.dpopNonceKey` | `services.api.enabled` | `auth__dpop_nonce_key` |
 | `internal.tokens.api` | `identity=token`, api enabled | `internal__tokens__api` |
 | `internal.tokens.worker` | `identity=token`, worker enabled | `internal__tokens__worker` |
 | `anilist.tokenEncryptionKey` | `services.sync.enabled` | `anilist__token_encryption_key` |
@@ -158,12 +160,13 @@ kubectl get pods -l app.kubernetes.io/part-of=tankovault \
   -o custom-columns=NAME:.metadata.name,RESTARTS:.status.containerStatuses[0].restartCount
 ```
 
-Four changes do not behave like the rest:
+Five changes do not behave like the rest:
 
 | Change | Effect |
 |---|---|
 | `telemetry.*`, `metrics.*` | Installed process-globally; needs a real restart |
-| `auth.jwtSecret` | Reloads, and signs every user out |
+| `auth.jwtSecret` | Reloads; verifies only tokens minted before TankoVault v13 |
+| `auth.tokenSigningKey` | Signs every user out, unless staged (see upstream's OPERATIONS.md) |
 | `auth.passwordPepper` | Reloads, and invalidates **every stored password** |
 | `anilist.tokenEncryptionKey` | Reloads, but does not re-seal tokens already stored |
 
@@ -205,6 +208,8 @@ The chart then generates nothing, so this Secret must carry every key the enable
 ```shell
 kubectl create secret generic tankovault-credentials \
   --from-literal=auth__jwt_secret="$(openssl rand -hex 32)" \
+  --from-literal=auth__token_signing_key="$(openssl genpkey -algorithm ed25519 -outform DER | openssl base64 -A)" \
+  --from-literal=auth__dpop_nonce_key="$(openssl rand -hex 32)" \
   --from-literal=anilist__token_encryption_key="$(openssl rand -base64 32)" \
   --from-literal=internal__tokens__api="$(openssl rand -hex 32)" \
   --from-literal=internal__tokens__worker="$(openssl rand -hex 32)"
@@ -227,9 +232,12 @@ where a note below says otherwise.
 |---|---|---|---|---|
 | `anilist__client_secret` | yes | `anilist.clientSecret` | `sync` | `services.sync.enabled`, and issued by AniList rather than generated |
 | `anilist__token_encryption_key` | yes | `anilist.tokenEncryptionKey` | `sync` | `services.sync.enabled`; generated when empty |
+| `auth__dpop_nonce_key` | no | `auth.dpopNonceKey` | `api` | `services.api.enabled`; generated when empty |
+| `auth__dpop_nonce_previous_key` | no | `auth.dpopNoncePreviousKey` | `api` | during a rotation of the DPoP nonce key only |
 | `auth__jwt_secret` | yes | `auth.jwtSecret` | `api` | always; generated when empty |
 | `auth__mfa_encryption_key` | no | `auth.mfaEncryptionKey` | `api` | `services.api.enabled`; generated when empty |
 | `auth__password_pepper` | no | `auth.passwordPepper` | `api`, `bootstrap` | generated on a first install only — see above |
+| `auth__token_signing_key` | no | `auth.tokenSigningKey` | `api` | `services.api.enabled` without `auth.signingKeyPath`; generated when empty |
 | `channels__discord_webhook_url` | no | `channels.discordWebhookUrl` | `notifier` | `services.notifier.enabled`, for the Discord channel |
 | `channels__webhook_url` | no | `channels.webhookUrl` | `notifier` | `services.notifier.enabled`, for a generic webhook |
 | `database__url` | yes |  | `api`, `bootstrap`, `control-plane`, `notifier`, `privacy`, `sync`, `worker` | derived from `postgresql` or `externalDatabase`; set it only through `config` or an `existingSecret` |
@@ -1278,8 +1286,8 @@ route that names no parent attaches to it automatically.
 > `gateway.tls.enabled` is what the derived external URL takes its scheme from, and it is
 > meaningful even when the Gateway is somebody else's — it says this hostname is served over
 > HTTPS, not that this chart terminates it. `anilist.redirect_uri`, `email.base_url` and
-> `auth.webauthn_origin` are all derived from that URL, and the application's
-> `auth.cookie_secure` defaults to true: an `http://` origin produces a login that appears to
+> `auth.webauthn_origin` are all derived from that URL, and the refresh cookie is always
+> `Secure`: an `http://` origin produces a login that appears to
 > succeed and lands straight back on the sign-in page. The chart refuses that combination at
 > render time rather than letting you find it in production.
 

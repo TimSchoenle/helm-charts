@@ -87,16 +87,6 @@ auth:
   # @schema
   # type: string
   # @schema
-  # -- Token signing secret (`auth.jwt_secret`). Left empty the chart generates one and remembers
-  # it across upgrades, which is the recommended setting; set one explicitly (minimum 32
-  # characters, e.g. `openssl rand -hex 32`) only if it has to be known outside the release. The
-  # known upstream placeholder is refused at boot in every profile, and rotating the value signs
-  # every user out.
-  jwtSecret: ""
-
-  # @schema
-  # type: string
-  # @schema
   # -- Server-side pepper mixed into every argon2id hash, so a database leak alone cannot be
   # brute-forced offline. Left empty the chart generates one **on a first install only** and
   # remembers it across upgrades; a release that already exists without a pepper keeps running
@@ -116,8 +106,8 @@ auth:
   # recommended setting; set one explicitly (`openssl rand -base64 32`) only if it has to be known
   # outside the release. **It must never change once anyone has enrolled**: rotating or losing it
   # locks every enrolled account out of its second factor, and the only repair is clearing
-  # `user_totp` and having them enrol again. Deliberately not derived from `jwtSecret`, which is
-  # routine to rotate. Unset disables authenticator-app enrolment only — security keys and
+  # `user_totp` and having them enrol again. Deliberately not derived from `tokenSigningKey`, which
+  # is routine to rotate. Unset disables authenticator-app enrolment only — security keys and
   # recovery codes still work — but the seeded administrator holds permissions that require a
   # second factor, so unset leaves it only a hardware key.
   mfaEncryptionKey: ""
@@ -140,7 +130,7 @@ auth:
   # -- The key DPoP nonces are derived from (`auth.dpop_nonce_key`): at least 32 bytes, the same on
   # every replica, so a nonce one replica issues is accepted by all. A production profile refuses
   # to start without one. Left empty the chart generates one and remembers it across upgrades.
-  # Never the JWT secret or the pepper.
+  # Never the token signing key or the pepper.
   dpopNonceKey: ""
 
   # @schema
@@ -159,18 +149,6 @@ auth:
   # expires; the refresh token is the revocable half (`auth.access_ttl_minutes`).
   # @default -- `null` (unset): the key is left out and the image default applies, `30`.
   accessTtlMinutes: null
-
-  # @schema
-  # # @config projection auth.dpop optional
-  # anyOf:
-  #   - type: 'null'
-  #   - enum: ["optional", "required"]
-  # @schema
-  # -- Proof of possession for access tokens (`DPoP`, RFC 9449, `auth.dpop`). `optional` binds a
-  # session to the key its sign-in proves and then requires that key; an unbound session keeps
-  # working with bearer tokens. `required` refuses every unbound token.
-  # @default -- `null` (unset): the key is left out and the image default applies, `optional`.
-  dpop: null
 
   # @schema
   # # @config projection auth.dpop_nonce_secs optional
@@ -797,7 +775,7 @@ channels:
 # -- Name of an existing Secret holding the credentials, instead of having the chart render one
 # from the values above. When set it takes precedence and no credential value is written into
 # the Helm release. Its keys are the configuration paths with `__` for nesting and no dots —
-# `auth__jwt_secret`, `auth__password_pepper`, `auth__mfa_encryption_key`,
+# `auth__password_pepper`, `auth__mfa_encryption_key`,
 # `auth__token_signing_key` (unless `auth.signingKeyPath` is set), `auth__dpop_nonce_key`,
 # `auth__dpop_nonce_previous_key` (during a nonce-key rotation only), `anilist__client_id`, `anilist__client_secret`, `anilist__token_encryption_key`,
 # `email__username`, `email__password`, `channels__discord_webhook_url`,

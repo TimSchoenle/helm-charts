@@ -12,7 +12,7 @@ this is why nothing in this chart "returns a dict" directly.
   port        the service's own `bind_addr` port, from `docs/CONFIGURATION.md` §"Per-Service".
               Note `worker` is 8085, not 8084 — 8084 is `render`.
   secretKeys  the credential keys this service actually reads. Each pod projects only these,
-              so a `worker` compromise never yields `auth__jwt_secret`.
+              so a `worker` compromise never yields `auth__token_signing_key`.
   internal*   how the service takes part in inter-service authentication:
               `internalIdentity` whether it reads the `internal` config block at all — the
               `frontend` is a Node process that proxies to the API and does not;
@@ -43,7 +43,6 @@ api:
   internalCaller: api
   internalPeers: []
   secretKeys:
-    - auth__jwt_secret
     - auth__password_pepper
     - auth__mfa_encryption_key
     - auth__token_signing_key

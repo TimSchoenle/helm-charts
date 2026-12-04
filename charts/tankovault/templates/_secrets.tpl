@@ -36,21 +36,6 @@ firstInstallOnly (optional).
 {{- end -}}
 
 {{/*
-The token signing secret: whatever the operator set, else generated and remembered.
-
-Nothing outside the release ever verifies these tokens, so the value carries no meaning an
-operator could supply better than `rand` can. Rotating it signs every user out, which is exactly
-why it is looked up rather than regenerated on each upgrade.
-*/}}
-{{- define "tankovault.jwtSecret" -}}
-{{- if .Values.auth.jwtSecret -}}
-{{- .Values.auth.jwtSecret -}}
-{{- else -}}
-{{- include "tankovault.rememberedSecret" (dict "ctx" . "key" "auth__jwt_secret" "fallback" (randAlphaNum 48)) -}}
-{{- end -}}
-{{- end -}}
-
-{{/*
 The password pepper: whatever the operator set, else generated on a first install and remembered.
 
 Every argon2id hash is peppered with it, so a database leak alone cannot be brute-forced offline
@@ -219,7 +204,6 @@ differently.
 {{- define "tankovault.secretData" -}}
 {{- $ctx := . -}}
 {{- $data := dict -}}
-{{- with include "tankovault.jwtSecret" $ctx }}{{- $_ := set $data "auth__jwt_secret" . }}{{- end -}}
 {{- with include "tankovault.passwordPepper" $ctx }}{{- $_ := set $data "auth__password_pepper" . }}{{- end -}}
 {{- with include "tankovault.mfaEncryptionKey" $ctx }}{{- $_ := set $data "auth__mfa_encryption_key" . }}{{- end -}}
 {{- with include "tankovault.tokenSigningKey" $ctx }}{{- $_ := set $data "auth__token_signing_key" . }}{{- end -}}
@@ -493,7 +477,7 @@ The projected-volume sources for one workload's credentials.
 
 Each pod receives only the keys its own service reads: `docs/CONFIGURATION.md` lists which
 services consume which block, and `tankovault.serviceSpecs` encodes it. A `worker` therefore
-never has `auth__jwt_secret` on its filesystem, so compromising the tier that parses untrusted
+never has `auth__token_signing_key` on its filesystem, so compromising the tier that parses untrusted
 HTML does not yield the token-signing key.
 
 Every entry is a `key`/`path` pair rather than a bare key, because the two are not always the

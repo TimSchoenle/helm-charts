@@ -7,6 +7,8 @@ Some of them require a manual step that nothing will remind you about:
 
 | Version | Applies to | Step |
 |---|---|---|
+| [9.0.0](#900) | **every release** | stay on 8.x until it has run for 30 days; v14 refuses the bearer tokens and proofless sessions an earlier upgrade leaves behind |
+| [9.0.0](#900) | releases that set `auth.jwtSecret` or `auth.dpop` | remove them; the chart refuses both |
 | [8.0.0](#800) | releases that set `auth.cookieSecure` | remove it; the refresh cookie is always `Secure`, so serve the app over HTTPS (plain HTTP works on `localhost` only) |
 | [8.0.0](#800) | releases using `existingSecret` | add `auth__token_signing_key` and `auth__dpop_nonce_key` |
 | [8.0.0](#800) | releases with no gateway or ingress URL | set `email.baseUrl` or `auth.tokenIssuer` to the public origin; the API refuses to start without one |
@@ -39,6 +41,31 @@ Some of them require a manual step that nothing will remind you about:
 
 The values contract is enforced by `values.schema.json`, so a key a new major removed or
 renamed fails the render with the offending path named, rather than being silently ignored.
+
+## 9.0.0
+
+**TankoVault v14.0.0: DPoP for every access token.** v14 drops the legacy path v13 kept open:
+bearer tokens and sign-ins without a DPoP proof are refused, and `auth.jwt_secret` and `auth.dpop`
+are gone from the image's configuration, which is why this is a major.
+
+**Before you upgrade:** let 8.x (TankoVault v13) run for one idle window, 30 days, first. A session
+that has not presented a DPoP proof since the v13 upgrade is still unbound, and v14 refuses it, so
+upgrading earlier signs those users out. Coming from 7.x or older, upgrade to 8.x first and wait.
+
+**What a release that lets the chart render its Secret gets on `helm upgrade`:**
+
+- The Secret no longer carries `auth__jwt_secret`, and `api` no longer mounts it. Access tokens
+  are signed with `auth.tokenSigningKey` alone, as they have been since 8.0.0.
+- `config.toml` no longer carries `auth.dpop`: DPoP is always required.
+
+**What you have to do:**
+
+- **`auth.jwtSecret` and `auth.dpop` are removed**, and the chart refuses either at render time
+  rather than ignoring it. Remove them from your values. `auth.dpop: required` is what v14 does
+  unconditionally; `optional` has no equivalent. Remove `auth.dpop` from `config.auth` and
+  `services.api.config.auth` too, if you set it there: the chart passes that tree through as is.
+- **`existingSecret`**: `auth__jwt_secret` is no longer projected into any pod, so it can stay in
+  the Secret harmlessly; delete it once the upgrade has rolled out.
 
 ## 8.0.0
 

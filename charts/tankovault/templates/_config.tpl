@@ -228,9 +228,6 @@ auth:
   {{- if not (kindIs "invalid" $ctx.Values.auth.accessTtlMinutes) }}
   access_ttl_minutes: {{ $ctx.Values.auth.accessTtlMinutes }}
   {{- end }}
-  {{- with $ctx.Values.auth.dpop }}
-  dpop: {{ . | quote }}
-  {{- end }}
   {{- if not (kindIs "invalid" $ctx.Values.auth.dpopNonceSecs) }}
   dpop_nonce_secs: {{ $ctx.Values.auth.dpopNonceSecs }}
   {{- end }}

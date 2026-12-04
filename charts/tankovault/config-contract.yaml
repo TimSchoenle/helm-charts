@@ -49,9 +49,6 @@ credentials:
   - key: auth.dpop_nonce_previous_key
     value: auth.dpopNoncePreviousKey
     note: during a rotation of the DPoP nonce key only
-  - key: auth.jwt_secret
-    value: auth.jwtSecret
-    note: always; generated when empty
   - key: auth.mfa_encryption_key
     value: auth.mfaEncryptionKey
     note: "`services.api.enabled`; generated when empty"
@@ -175,7 +172,6 @@ unbound:
       - anilist.token_encryption_key
       - auth.dpop_nonce_key
       - auth.dpop_nonce_previous_key
-      - auth.jwt_secret
       - auth.mfa_encryption_key
       - auth.password_pepper
       - auth.token_signing_key
@@ -274,7 +270,6 @@ documents:
           internal.identity: token
           internal.tokens.api: probe-internal-token-api-0123456789ab
           internal.tokens.worker: probe-internal-token-worker-01234567
-          auth.jwtSecret: probe-jwt-secret-0123456789abcdef0123
           postgresql.enabled: true
           postgresql.auth.password: probe-postgresql-password
           nats.enabled: true
@@ -301,7 +296,7 @@ documents:
           set explicitly for the reason `ci/minimal-values.yaml` sets them: `helm template` has no
           cluster to read a generated value back out of, so an empty one renders differently on
           every invocation and the suite's own `set` block would be the only stable thing in the
-          diff. `auth.jwtSecret` is set for that reason alone.
+          diff.
 
           `postgresql.enabled`, `nats.enabled` and `trawl.enabled` bring up the bundled datastores
           the enabled services require — a database for everything, JetStream for the worker and
@@ -311,7 +306,7 @@ documents:
           `render` document has no ConfigMap and its whole suite would assert against nothing.
 
           None of these is a credential. The AniList pair identifies an application registered with
-          a third party and these values identify none; the tokens and the JWT secret mean nothing
+          a third party and these values identify none; the tokens mean nothing
           outside a release that does not exist; and `.invalid` is reserved by RFC 2606 and can
           never resolve. No key any of them occupies carries a case in these suites either — every
           one is `secret: true` in the contract, which the generator refuses to synthesise a probe
@@ -337,7 +332,7 @@ documents:
           against: the DSN travels as a file in the secrets directory and never reaches a
           `config.toml`. The Secret does not have to exist for a template render. It also takes
           over the generation of every other credential this chart would otherwise write, which is
-          why the tokens and the JWT secret above are still set explicitly: with `existingSecret`
+          why the tokens above are still set explicitly: with `existingSecret`
           the chart fills in nothing, and the values are what the guards read.
 
           The probe root still wins over everything these values derive: each service's own

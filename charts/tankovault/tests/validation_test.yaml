@@ -4,19 +4,19 @@ templates:
 values:
   - ../ci/default.yaml
 tests:
-  - it: generates a signing secret rather than refusing to render without one
+  - it: refuses the removed jwtSecret value rather than ignoring it
     set:
-      auth.jwtSecret: ""
-    asserts:
-      - hasDocuments:
-          count: 1
-
-  - it: refuses a signing secret shorter than the service accepts
-    set:
-      auth.jwtSecret: "too-short"
+      auth.jwtSecret: ci-jwt-secret-0123456789abcdef0123
     asserts:
       - failedTemplate:
-          errorPattern: "at least 32 characters"
+          errorPattern: "auth.jwtSecret no longer exists"
+
+  - it: refuses the removed dpop value rather than ignoring it
+    set:
+      auth.dpop: required
+    asserts:
+      - failedTemplate:
+          errorPattern: "auth.dpop no longer exists"
 
   - it: refuses a DPoP nonce key shorter than the service accepts
     set:
@@ -270,11 +270,11 @@ tests:
 
   - it: reports every problem in one failure rather than one per run
     set:
-      auth.jwtSecret: "too-short"
+      auth.dpopNonceKey: "too-short"
       anilist.clientId: ""
     asserts:
       - failedTemplate:
-          errorPattern: "(?s)auth.jwtSecret must be at least 32 characters.*anilist.clientId"
+          errorPattern: "(?s)auth.dpopNonceKey must be at least 32 bytes.*anilist.clientId"
 
   - it: generates a password for a seeded administrator rather than demanding one
     set:

@@ -1,6 +1,6 @@
 # s3-bucket-perma-link
 
-![Version: 5.2.20](https://img.shields.io/badge/Version-5.2.20-informational?style=flat-square) ![AppVersion: v2.2.10](https://img.shields.io/badge/AppVersion-v2.2.10-informational?style=flat-square)
+![Version: 5.2.21](https://img.shields.io/badge/Version-5.2.21-informational?style=flat-square) ![AppVersion: 2.2.11](https://img.shields.io/badge/AppVersion-2.2.11-informational?style=flat-square)
 
 This chart deploys a simple web server that provides permanent links to specific S3 bucket resources. It allows you to define static URL paths that always point to specific files in your S3 buckets.
 
@@ -535,11 +535,11 @@ policy pointing at the wrong Gateway looks correct and blocks everything.
 | gateway.tls.enabled | bool | `false` | Add an HTTPS listener. |
 | gateway.tls.mode | string | `"Terminate"` | TLS mode. |
 | gateway.tls.options | object | `{}` | Implementation-specific TLS options. |
-| image | object | `{"pullPolicy":"","registry":"","repository":"timschoenle/s3-bucket-perma-link","tag":"v2.2.10@sha256:17109697f6608499e8cc466edc2f284a2c8ebd15678df864ddf7ec261f5bc6e1"}` | Container image the pod runs, composed as `registry/repository:tag`. |
+| image | object | `{"pullPolicy":"","registry":"","repository":"timschoenle/s3-bucket-perma-link","tag":"v2.2.11@sha256:b1fb18540ee3fb7d7534b796a9efcef2c8fdcd20d78585cc10d69835a7ccc1bc"}` | Container image the pod runs, composed as `registry/repository:tag`. |
 | image.pullPolicy | string | `""` | The image pull policy. Empty resolves automatically from the tag/digest. |
 | image.registry | string | `""` | Registry host. Empty means Docker Hub. |
 | image.repository | string | `"timschoenle/s3-bucket-perma-link"` | The container image repository. |
-| image.tag | string | `"v2.2.10@sha256:17109697f6608499e8cc466edc2f284a2c8ebd15678df864ddf7ec261f5bc6e1"` | The container image tag, pinned by digest (`vX.Y.Z@sha256:...`). The digest pins the pull, while the tag stays on as the readable version marker. Defaults to the chart's `appVersion` when empty. |
+| image.tag | string | `"v2.2.11@sha256:b1fb18540ee3fb7d7534b796a9efcef2c8fdcd20d78585cc10d69835a7ccc1bc"` | The container image tag, pinned by digest (`vX.Y.Z@sha256:...`). The digest pins the pull, while the tag stays on as the readable version marker. Defaults to the chart's `appVersion` when empty. |
 | imagePullSecrets | list | `[]` | Optional image pull secrets for private registries. |
 | ingress | object | `{"annotations":{},"enabled":false,"hosts":[],"ingressClassName":"nginx","tls":[]}` | The Ingress in front of the Service. Off by default; `gateway` is the Gateway API alternative and the two are independent switches. |
 | ingress.annotations | object | `{}` | Custom annotations for the Ingress resource. Useful for configuring ingress controllers (e.g., cert-manager, rate limits). |

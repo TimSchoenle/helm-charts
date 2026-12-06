@@ -131,3 +131,50 @@ tests:
       - matchRegex:
           path: data["config.toml"]
           pattern: "\\[custom\\]\\nverbatim = true"
+
+  # TankoVault v15 refuses an `[auth.session]` table that does not name all seven keys, so setting
+  # one lifetime must not produce a document the API cannot start on.
+  - it: writes the whole auth.session table when only one lifetime is set
+    set:
+      auth.session.accessTtl: 15m
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-tankovault-api-config
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?s)\[auth\.session\]\nabsolute = "90d"\naccess_ttl = "15m"\ncache_cap = 1000000\nidle = "30d"\nleeway = "30s"\nrevocation_lag = "5s"\nrotation_grace = "1m"\n'
+
+  - it: leaves the auth.session, auth.feed and auth.dpop tables out while nothing sets them
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-tankovault-api-config
+    asserts:
+      - notMatchRegex:
+          path: data["config.toml"]
+          pattern: '\[auth\.(session|feed|dpop)\]'
+
+  - it: writes only the auth.feed keys that are set
+    set:
+      auth.feed.poll: 10s
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-tankovault-api-config
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?s)\[auth\.feed\]\npoll = "10s"\n(\n|$)'
+
+  # The API refuses an `[auth.dpop]` table without `origin`; the chart fills it from the origin
+  # the image would otherwise fall back to.
+  - it: fills auth.dpop.origin from the external URL when only a window is set
+    set:
+      auth.dpop.nonceBucket: 2m
+      ingress.url: https://tanko.example.com
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-tankovault-api-config
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?s)\[auth\.dpop\]\nnonce_bucket = "2m"\norigin = "https://tanko.example.com"\n'

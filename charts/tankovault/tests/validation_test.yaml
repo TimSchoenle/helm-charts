@@ -11,12 +11,48 @@ tests:
       - failedTemplate:
           errorPattern: "auth.jwtSecret no longer exists"
 
-  - it: refuses the removed dpop value rather than ignoring it
+  - it: refuses the pre-9.0 dpop mode string now that auth.dpop is a table
     set:
       auth.dpop: required
     asserts:
       - failedTemplate:
-          errorPattern: "auth.dpop no longer exists"
+          errorPattern: "auth.dpop is no longer a mode"
+
+  - it: refuses each auth key TankoVault v15 stopped reading, naming its replacement
+    set:
+      auth.accessTtlMinutes: 15
+      auth.refreshTtlDays: 30
+      auth.dpopOrigin: https://tanko.example.com
+      auth.dpopNonceSecs: 120
+    asserts:
+      - failedTemplate:
+          errorPattern: "(?s)auth.accessTtlMinutes no longer exists.*auth.session.accessTtl.*auth.dpopNonceSecs no longer exists.*auth.dpop.nonceBucket.*auth.dpopOrigin no longer exists.*auth.dpop.origin.*auth.refreshTtlDays no longer exists.*auth.session.idle"
+
+  - it: refuses a DPoP window without an origin to write beside it
+    set:
+      auth.dpop.nonceBucket: 2m
+      email.baseUrl: ""
+      gateway.url: ""
+      ingress.url: ""
+      gateway.enabled: false
+      ingress.enabled: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "the API refuses an \\[auth.dpop\\] table without one"
+
+  - it: refuses a refresh-token key shorter than the service accepts
+    set:
+      auth.refreshTokenKey: "too-short"
+    asserts:
+      - failedTemplate:
+          errorPattern: "auth.refreshTokenKey must be at least 32 bytes"
+
+  - it: refuses a previous refresh-token key shorter than the service accepts
+    set:
+      auth.refreshTokenPreviousKey: "too-short"
+    asserts:
+      - failedTemplate:
+          errorPattern: "auth.refreshTokenPreviousKey must be at least 32 bytes"
 
   - it: refuses a DPoP nonce key shorter than the service accepts
     set:

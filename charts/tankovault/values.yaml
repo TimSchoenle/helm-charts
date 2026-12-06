@@ -137,37 +137,26 @@ auth:
   # type: string
   # @schema
   # -- During a rotation of `dpopNonceKey`: the key it replaced, whose nonces are still accepted
-  # (`auth.dpop_nonce_previous_key`). Remove it after two nonce buckets (`dpopNonceSecs` × 2).
+  # (`auth.dpop_nonce_previous_key`). Remove it after two nonce buckets (`dpop.nonceBucket` × 2).
   # Never generated.
   dpopNoncePreviousKey: ""
 
   # @schema
-  # # @config projection auth.access_ttl_minutes optional
-  # type: [integer, 'null']
+  # type: string
   # @schema
-  # -- How long an access token stays valid. Short, because nothing revokes one before it
-  # expires; the refresh token is the revocable half (`auth.access_ttl_minutes`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `30`.
-  accessTtlMinutes: null
+  # -- The key refresh tokens are stored under as HMAC-SHA-256 digests instead of plain SHA-256
+  # (`auth.refresh_token_key`): at least 32 bytes. Empty keeps plain SHA-256. Once set, tokens
+  # stored under SHA-256 are still found, so no session ends; keep it stable afterwards, or every
+  # session signs out. Never generated.
+  refreshTokenKey: ""
 
   # @schema
-  # # @config projection auth.dpop_nonce_secs optional
-  # type: [integer, 'null']
+  # type: string
   # @schema
-  # -- Length of one DPoP nonce bucket in seconds. A nonce is accepted for its bucket and the next,
-  # which bounds how long a proof signed in advance stays usable (`auth.dpop_nonce_secs`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `120`.
-  dpopNonceSecs: null
-
-  # @schema
-  # # @config projection auth.dpop_origin optional
-  # type: [string, 'null']
-  # @schema
-  # -- The public origin DPoP proofs name, with any path prefix a proxy strips, e.g.
-  # `https://tanko.example.com`. Must be `https` in production. Unset, the image falls back to
-  # `auth.webauthn_origin`, which this chart derives from the external URL (`auth.dpop_origin`).
-  # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
-  dpopOrigin: null
+  # -- During a rotation of `refreshTokenKey`: the key it replaced, whose tokens are still found
+  # (`auth.refresh_token_previous_key`). Set, it replaces the SHA-256 lookup, so set it only once
+  # `session.absolute` has passed since the first key was configured. Never generated.
+  refreshTokenPreviousKey: ""
 
   # @schema
   # # @config projection auth.signing_key_path optional
@@ -239,16 +228,6 @@ auth:
   mfaChallengeTtlMinutes: null
 
   # @schema
-  # # @config projection auth.refresh_ttl_days optional
-  # type: [integer, 'null']
-  # @schema
-  # -- How long a refresh token stays valid, and so how long a signed-out-of-sight session can
-  # come back. Each use rotates the token and revokes its predecessor
-  # (`auth.refresh_ttl_days`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `30`.
-  refreshTtlDays: null
-
-  # @schema
   # # @config projection auth.step_up_max_ttl_minutes optional
   # type: [integer, 'null']
   # @schema
@@ -294,6 +273,153 @@ auth:
   # (`auth.webauthn_rp_name`).
   # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
   webauthnRpName: null
+
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- DPoP proof verification (`auth.dpop`). Written only when one of its keys is set; `origin`
+  # then defaults to the external URL the chart derives `auth.webauthn_origin` from, and the
+  # render fails if there is none. All unset, the image uses that origin and its own windows.
+  dpop:
+    # @schema
+    # # @config projection auth.dpop.iat_window optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- How far a proof's `iat` may stray from the server's clock. Wide, because the nonce
+    # supplies freshness (`auth.dpop.iat_window`).
+    # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+    iatWindow: null
+
+    # @schema
+    # # @config projection auth.dpop.nonce_bucket optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- The length of one nonce bucket. A nonce is accepted for between one and two buckets
+    # (`auth.dpop.nonce_bucket`).
+    # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+    nonceBucket: null
+
+    # @schema
+    # # @config projection auth.dpop.origin optional
+    # type: [string, 'null']
+    # @schema
+    # -- The public origin (and any path prefix) proofs name, such as `https://app.example.com`.
+    # Configured, never read from the request's `Host`, which the client controls
+    # (`auth.dpop.origin`). Must be `https` in production.
+    # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+    origin: null
+
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- The revocation change feed's intervals (`auth.feed`). `heartbeat` must be at most half of
+  # `session.revocationLag`.
+  feed:
+    # @schema
+    # # @config projection auth.feed.heartbeat optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- How often a heartbeat is requested, which must come back on the subscription. Keep it
+    # below half the policy's `revocation_lag` (`auth.feed.heartbeat`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `2s`.
+    heartbeat: null
+
+    # @schema
+    # # @config projection auth.feed.poll optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- How often the whole marker window is also read directly, in case a hint was lost
+    # (`auth.feed.poll`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `30s`.
+    poll: null
+
+    # @schema
+    # # @config projection auth.feed.reconnect_delay optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- How long to wait before resubscribing after a failure (`auth.feed.reconnect_delay`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `1s`.
+    reconnectDelay: null
+
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- Token and session lifetimes, as durations such as `30m` or `30d` (`auth.session`). The image
+  # refuses an `[auth.session]` table that does not name all seven keys, so once any of them is set
+  # the chart writes all seven, filling the unset ones with the image defaults shown here.
+  # `accessTtl` must be 5 to 60 minutes.
+  session:
+    # @schema
+    # # @config projection auth.session.absolute optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- A session ends this long after it began, however active (`auth.session.absolute`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `90d`.
+    absolute: null
+
+    # @schema
+    # # @config projection auth.session.access_ttl optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- An access token's lifetime (`auth.session.access_ttl`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `30m`.
+    accessTtl: null
+
+    # @schema
+    # # @config projection auth.session.cache_cap optional
+    # type: [integer, 'null']
+    # minimum: 1
+    # @schema
+    # -- Most markers the cache holds before it stops trusting itself
+    # (`auth.session.cache_cap`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `1000000`.
+    cacheCap: null
+
+    # @schema
+    # # @config projection auth.session.idle optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- A session ends after this long without a refresh (`auth.session.idle`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `30d`.
+    idle: null
+
+    # @schema
+    # # @config projection auth.session.leeway optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- Clock skew tolerated on `exp` across replicas (`auth.session.leeway`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `30s`.
+    leeway: null
+
+    # @schema
+    # # @config projection auth.session.revocation_lag optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- How long the change feed may be silent before the cache stops trusting itself
+    # (`auth.session.revocation_lag`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `5s`.
+    revocationLag: null
+
+    # @schema
+    # # @config projection auth.session.rotation_grace optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- How long after its own rotation a refresh token is still honoured, absorbing a raced or
+    # interrupted rotation instead of treating an honest retry as theft
+    # (`auth.session.rotation_grace`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `1m`.
+    rotationGrace: null
 
 # @schema
 # additionalProperties: true
@@ -777,7 +903,8 @@ channels:
 # the Helm release. Its keys are the configuration paths with `__` for nesting and no dots —
 # `auth__password_pepper`, `auth__mfa_encryption_key`,
 # `auth__token_signing_key` (unless `auth.signingKeyPath` is set), `auth__dpop_nonce_key`,
-# `auth__dpop_nonce_previous_key` (during a nonce-key rotation only), `anilist__client_id`, `anilist__client_secret`, `anilist__token_encryption_key`,
+# `auth__dpop_nonce_previous_key` (during a nonce-key rotation only), `auth__refresh_token_key` and
+# `auth__refresh_token_previous_key` (both optional), `anilist__client_id`, `anilist__client_secret`, `anilist__token_encryption_key`,
 # `email__username`, `email__password`, `channels__discord_webhook_url`,
 # `channels__webhook_url`, `database__url`, `redis__url`, `nats__url`. Only the keys a given
 # service reads are projected into it. `nats__url` is the broker URL the chart would otherwise

@@ -225,20 +225,20 @@ auth:
   {{- with $external }}
   webauthn_origin: {{ . | quote }}
   {{- end }}
-  {{- if not (kindIs "invalid" $ctx.Values.auth.accessTtlMinutes) }}
-  access_ttl_minutes: {{ $ctx.Values.auth.accessTtlMinutes }}
+  {{- with include "tankovault.authSession" $ctx | fromYaml }}
+  session:
+    {{- toYaml . | nindent 4 }}
   {{- end }}
-  {{- if not (kindIs "invalid" $ctx.Values.auth.dpopNonceSecs) }}
-  dpop_nonce_secs: {{ $ctx.Values.auth.dpopNonceSecs }}
+  {{- with include "tankovault.authFeed" $ctx | fromYaml }}
+  feed:
+    {{- toYaml . | nindent 4 }}
   {{- end }}
-  {{- with $ctx.Values.auth.dpopOrigin }}
-  dpop_origin: {{ . | quote }}
+  {{- with include "tankovault.authDpop" $ctx | fromYaml }}
+  dpop:
+    {{- toYaml . | nindent 4 }}
   {{- end }}
   {{- if not (kindIs "invalid" $ctx.Values.auth.mfaChallengeTtlMinutes) }}
   mfa_challenge_ttl_minutes: {{ $ctx.Values.auth.mfaChallengeTtlMinutes }}
-  {{- end }}
-  {{- if not (kindIs "invalid" $ctx.Values.auth.refreshTtlDays) }}
-  refresh_ttl_days: {{ $ctx.Values.auth.refreshTtlDays }}
   {{- end }}
   {{- with $ctx.Values.auth.signingKeyPath }}
   signing_key_path: {{ . | quote }}
@@ -1334,4 +1334,66 @@ Args: a map.
 {{- end -}}
 {{- end -}}
 {{- toYaml $out -}}
+{{- end -}}
+
+{{/*
+`auth.session`, as a YAML map, or nothing when no `auth.session.*` value is set.
+
+The image refuses an `[auth.session]` table that does not name all seven keys (tessera's `Policy`
+has no per-field defaults), so a release that sets one gets the other six at the defaults the api
+contract publishes for them. Unset entirely, the table is left out and the image applies the same
+defaults itself.
+*/}}
+{{- define "tankovault.authSession" -}}
+{{- $session := .Values.auth.session | default dict -}}
+{{- $defaults := dict "access_ttl" "30m" "leeway" "30s" "idle" "30d" "absolute" "90d" "rotation_grace" "1m" "revocation_lag" "5s" "cache_cap" 1000000 -}}
+{{- $values := dict "access_ttl" $session.accessTtl "leeway" $session.leeway "idle" $session.idle "absolute" $session.absolute "rotation_grace" $session.rotationGrace "revocation_lag" $session.revocationLag "cache_cap" $session.cacheCap -}}
+{{- $set := false -}}
+{{- range $key, $value := $values -}}
+{{- if not (kindIs "invalid" $value) -}}{{- $set = true -}}{{- end -}}
+{{- end -}}
+{{- if $set -}}
+{{- $out := dict -}}
+{{- range $key, $default := $defaults -}}
+{{- $value := get $values $key -}}
+{{- $_ := set $out $key (ternary $default $value (kindIs "invalid" $value)) -}}
+{{- end -}}
+{{- toYaml $out -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+`auth.feed`, as a YAML map of the keys that are set. Every key is optional upstream.
+*/}}
+{{- define "tankovault.authFeed" -}}
+{{- $feed := .Values.auth.feed | default dict -}}
+{{- $out := dict -}}
+{{- range $key, $value := dict "heartbeat" $feed.heartbeat "poll" $feed.poll "reconnect_delay" $feed.reconnectDelay -}}
+{{- if not (kindIs "invalid" $value) -}}{{- $_ := set $out $key $value -}}{{- end -}}
+{{- end -}}
+{{- with $out }}{{ toYaml . }}{{ end -}}
+{{- end -}}
+
+{{/*
+`auth.dpop`, as a YAML map, or nothing when no `auth.dpop.*` value is set.
+
+Upstream the table is optional, but once present it must name `origin`. Unset, the image takes the
+origin from `auth.webauthn_origin` and then `email.base_url`; the chart fills it in the same order
+(the external URL is what it writes as `webauthn_origin`), so setting only a window keeps the
+origin the release already uses. `tankovault.validateValues` refuses the case where there is none.
+*/}}
+{{- define "tankovault.authDpop" -}}
+{{- $dpop := ternary .Values.auth.dpop dict (kindIs "map" .Values.auth.dpop) -}}
+{{- if or (not (kindIs "invalid" $dpop.origin)) (not (kindIs "invalid" $dpop.iatWindow)) (not (kindIs "invalid" $dpop.nonceBucket)) -}}
+{{- $out := dict -}}
+{{- with include "tankovault.dpopOrigin" . }}{{- $_ := set $out "origin" . -}}{{- end -}}
+{{- if not (kindIs "invalid" $dpop.iatWindow) }}{{- $_ := set $out "iat_window" $dpop.iatWindow -}}{{- end -}}
+{{- if not (kindIs "invalid" $dpop.nonceBucket) }}{{- $_ := set $out "nonce_bucket" $dpop.nonceBucket -}}{{- end -}}
+{{- toYaml $out -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "tankovault.dpopOrigin" -}}
+{{- $dpop := ternary .Values.auth.dpop dict (kindIs "map" .Values.auth.dpop) -}}
+{{- default (default ((.Values.email | default dict).baseUrl) (include "tankovault.externalUrl" .)) $dpop.origin -}}
 {{- end -}}

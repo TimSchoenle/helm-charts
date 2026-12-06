@@ -48,6 +48,8 @@ api:
     - auth__token_signing_key
     - auth__dpop_nonce_key
     - auth__dpop_nonce_previous_key
+    - auth__refresh_token_key
+    - auth__refresh_token_previous_key
     - database__url
     - redis__url
     - email__username

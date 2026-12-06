@@ -7,6 +7,8 @@ Some of them require a manual step that nothing will remind you about:
 
 | Version | Applies to | Step |
 |---|---|---|
+| [10.0.0](#1000) | releases that set `auth.accessTtlMinutes`, `auth.refreshTtlDays`, `auth.dpopOrigin` or `auth.dpopNonceSecs` | move them to `auth.session.accessTtl`, `auth.session.idle`, `auth.dpop.origin` and `auth.dpop.nonceBucket`, as durations; the chart refuses the old names |
+| [10.0.0](#1000) | releases that set those keys under `config.auth` or `services.api.config.auth` | move them to the `[auth.session]` / `[auth.dpop]` tables yourself, naming all seven `session` keys; the image no longer reads the old ones |
 | [9.0.0](#900) | **every release** | stay on 8.x until it has run for 30 days; v14 refuses the bearer tokens and proofless sessions an earlier upgrade leaves behind |
 | [9.0.0](#900) | releases that set `auth.jwtSecret` or `auth.dpop` | remove them; the chart refuses both |
 | [8.0.0](#800) | releases that set `auth.cookieSecure` | remove it; the refresh cookie is always `Secure`, so serve the app over HTTPS (plain HTTP works on `localhost` only) |
@@ -41,6 +43,45 @@ Some of them require a manual step that nothing will remind you about:
 
 The values contract is enforced by `values.schema.json`, so a key a new major removed or
 renamed fails the render with the offending path named, rather than being silently ignored.
+
+## 10.0.0
+
+**TankoVault v15.0.0: session and DPoP settings move into tables.** v15 adopts tessera's
+configuration blocks and stops reading the four flat `auth.*` lifetime keys, which is why this is a
+major. Nothing changes for a release that never set them: the image defaults are the same.
+
+**What you have to do**, if you set any of these:
+
+| 9.x value | 10.x value | Example |
+|---|---|---|
+| `auth.accessTtlMinutes: 30` | `auth.session.accessTtl` | `"30m"` |
+| `auth.refreshTtlDays: 30` | `auth.session.idle` | `"30d"` |
+| `auth.dpopOrigin` | `auth.dpop.origin` | `https://tanko.example.com` |
+| `auth.dpopNonceSecs: 120` | `auth.dpop.nonceBucket` | `"120s"` |
+
+The chart refuses the old names at render time rather than ignoring them, since `auth` accepts
+unknown keys.
+
+- **`auth.session`**: the image refuses an `[auth.session]` table that does not name all seven of
+  its keys. The chart writes all seven as soon as any `auth.session.*` value is set, filling the
+  rest with the image defaults. `auth.session.absolute` (default `90d`) is new: a session now ends
+  that long after it began, however active.
+- **`auth.dpop`**: the table needs an `origin` once it is present. Setting only `iatWindow` or
+  `nonceBucket` makes the chart fill the origin from the gateway or ingress URL, then
+  `email.baseUrl`, which is where the image would have taken it from; with neither, the render
+  fails.
+- **Raw configuration**: if you wrote `access_ttl_minutes`, `refresh_ttl_days`, `dpop_origin` or
+  `dpop_nonce_secs` into `config.auth` or `services.api.config.auth`, the chart passes that tree
+  through unchanged and the image ignores it. Rewrite it in the new shape, naming every
+  `[auth.session]` key.
+
+**New, optional:**
+
+- `auth.refreshTokenKey` (Secret key `auth__refresh_token_key`) stores refresh tokens as
+  HMAC-SHA-256 digests. Existing sessions survive setting it; keep it stable afterwards.
+  `auth.refreshTokenPreviousKey` carries the replaced key during a rotation. Neither is generated.
+- `auth.feed.*` tunes the revocation change feed; `auth.session.leeway`, `rotationGrace`,
+  `revocationLag` and `cacheCap` tune the session policy.
 
 ## 9.0.0
 

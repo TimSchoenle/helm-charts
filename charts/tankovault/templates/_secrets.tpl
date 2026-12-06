@@ -209,6 +209,8 @@ differently.
 {{- with include "tankovault.tokenSigningKey" $ctx }}{{- $_ := set $data "auth__token_signing_key" . }}{{- end -}}
 {{- with include "tankovault.dpopNonceKey" $ctx }}{{- $_ := set $data "auth__dpop_nonce_key" . }}{{- end -}}
 {{- with $ctx.Values.auth.dpopNoncePreviousKey }}{{- $_ := set $data "auth__dpop_nonce_previous_key" . }}{{- end -}}
+{{- with $ctx.Values.auth.refreshTokenKey }}{{- $_ := set $data "auth__refresh_token_key" . }}{{- end -}}
+{{- with $ctx.Values.auth.refreshTokenPreviousKey }}{{- $_ := set $data "auth__refresh_token_previous_key" . }}{{- end -}}
 {{- if eq $ctx.Values.internal.identity "token" -}}
 {{- range $caller, $service := (include "tankovault.internalCallers" $ctx | fromYaml) -}}
 {{- $_ := set $data (include "tankovault.internalTokenKey" $caller) (include "tankovault.internalToken" (dict "ctx" $ctx "caller" $caller)) -}}

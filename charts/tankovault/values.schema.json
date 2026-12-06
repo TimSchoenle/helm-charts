@@ -165,15 +165,45 @@
       "additionalProperties": true,
       "description": "The long-lived secrets the API signs and seals with, and its session settings. Each secret is\ngenerated on a first install and kept across upgrades; the pepper and the MFA key can never\nchange afterwards.",
       "properties": {
-        "accessTtlMinutes": {
-          "default": "null",
-          "description": "How long an access token stays valid. Short, because nothing revokes one before it\nexpires; the refresh token is the revocable half (`auth.access_ttl_minutes`).",
+        "dpop": {
+          "additionalProperties": true,
+          "description": "DPoP proof verification (`auth.dpop`). Written only when one of its keys is set; `origin`\nthen defaults to the external URL the chart derives `auth.webauthn_origin` from, and the\nrender fails if there is none. All unset, the image uses that origin and its own windows.",
+          "properties": {
+            "iatWindow": {
+              "default": "null",
+              "description": "How far a proof's `iat` may stray from the server's clock. Wide, because the nonce\nsupplies freshness (`auth.dpop.iat_window`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "iatWindow",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "nonceBucket": {
+              "default": "null",
+              "description": "The length of one nonce bucket. A nonce is accepted for between one and two buckets\n(`auth.dpop.nonce_bucket`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "nonceBucket",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "origin": {
+              "default": "null",
+              "description": "The public origin (and any path prefix) proofs name, such as `https://app.example.com`.\nConfigured, never read from the request's `Host`, which the client controls\n(`auth.dpop.origin`). Must be `https` in production.",
+              "required": [],
+              "title": "origin",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
           "required": [],
-          "title": "accessTtlMinutes",
-          "type": [
-            "integer",
-            "null"
-          ]
+          "title": "dpop"
         },
         "dpopNonceKey": {
           "default": "",
@@ -184,30 +214,51 @@
         },
         "dpopNoncePreviousKey": {
           "default": "",
-          "description": "During a rotation of `dpopNonceKey`: the key it replaced, whose nonces are still accepted\n(`auth.dpop_nonce_previous_key`). Remove it after two nonce buckets (`dpopNonceSecs` × 2).\nNever generated.",
+          "description": "During a rotation of `dpopNonceKey`: the key it replaced, whose nonces are still accepted\n(`auth.dpop_nonce_previous_key`). Remove it after two nonce buckets (`dpop.nonceBucket` × 2).\nNever generated.",
           "required": [],
           "title": "dpopNoncePreviousKey",
           "type": "string"
         },
-        "dpopNonceSecs": {
-          "default": "null",
-          "description": "Length of one DPoP nonce bucket in seconds. A nonce is accepted for its bucket and the next,\nwhich bounds how long a proof signed in advance stays usable (`auth.dpop_nonce_secs`).",
+        "feed": {
+          "additionalProperties": true,
+          "description": "The revocation change feed's intervals (`auth.feed`). `heartbeat` must be at most half of\n`session.revocationLag`.",
+          "properties": {
+            "heartbeat": {
+              "default": "null",
+              "description": "How often a heartbeat is requested, which must come back on the subscription. Keep it\nbelow half the policy's `revocation_lag` (`auth.feed.heartbeat`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "heartbeat",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "poll": {
+              "default": "null",
+              "description": "How often the whole marker window is also read directly, in case a hint was lost\n(`auth.feed.poll`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "poll",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reconnectDelay": {
+              "default": "null",
+              "description": "How long to wait before resubscribing after a failure (`auth.feed.reconnect_delay`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "reconnectDelay",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
           "required": [],
-          "title": "dpopNonceSecs",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "dpopOrigin": {
-          "default": "null",
-          "description": "The public origin DPoP proofs name, with any path prefix a proxy strips, e.g.\n`https://tanko.example.com`. Must be `https` in production. Unset, the image falls back to\n`auth.webauthn_origin`, which this chart derives from the external URL (`auth.dpop_origin`).",
-          "required": [],
-          "title": "dpopOrigin",
-          "type": [
-            "string",
-            "null"
-          ]
+          "title": "feed"
         },
         "mfaChallengeTtlMinutes": {
           "default": "null",
@@ -233,15 +284,104 @@
           "title": "passwordPepper",
           "type": "string"
         },
-        "refreshTtlDays": {
-          "default": "null",
-          "description": "How long a refresh token stays valid, and so how long a signed-out-of-sight session can\ncome back. Each use rotates the token and revokes its predecessor\n(`auth.refresh_ttl_days`).",
+        "refreshTokenKey": {
+          "default": "",
+          "description": "The key refresh tokens are stored under as HMAC-SHA-256 digests instead of plain SHA-256\n(`auth.refresh_token_key`): at least 32 bytes. Empty keeps plain SHA-256. Once set, tokens\nstored under SHA-256 are still found, so no session ends; keep it stable afterwards, or every\nsession signs out. Never generated.",
           "required": [],
-          "title": "refreshTtlDays",
-          "type": [
-            "integer",
-            "null"
-          ]
+          "title": "refreshTokenKey",
+          "type": "string"
+        },
+        "refreshTokenPreviousKey": {
+          "default": "",
+          "description": "During a rotation of `refreshTokenKey`: the key it replaced, whose tokens are still found\n(`auth.refresh_token_previous_key`). Set, it replaces the SHA-256 lookup, so set it only once\n`session.absolute` has passed since the first key was configured. Never generated.",
+          "required": [],
+          "title": "refreshTokenPreviousKey",
+          "type": "string"
+        },
+        "session": {
+          "additionalProperties": true,
+          "description": "Token and session lifetimes, as durations such as `30m` or `30d` (`auth.session`). The image\nrefuses an `[auth.session]` table that does not name all seven keys, so once any of them is set\nthe chart writes all seven, filling the unset ones with the image defaults shown here.\n`accessTtl` must be 5 to 60 minutes.",
+          "properties": {
+            "absolute": {
+              "default": "null",
+              "description": "A session ends this long after it began, however active (`auth.session.absolute`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "absolute",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "accessTtl": {
+              "default": "null",
+              "description": "An access token's lifetime (`auth.session.access_ttl`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "accessTtl",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "cacheCap": {
+              "default": "null",
+              "description": "Most markers the cache holds before it stops trusting itself\n(`auth.session.cache_cap`).",
+              "minimum": 1,
+              "required": [],
+              "title": "cacheCap",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "idle": {
+              "default": "null",
+              "description": "A session ends after this long without a refresh (`auth.session.idle`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "idle",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "leeway": {
+              "default": "null",
+              "description": "Clock skew tolerated on `exp` across replicas (`auth.session.leeway`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "leeway",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "revocationLag": {
+              "default": "null",
+              "description": "How long the change feed may be silent before the cache stops trusting itself\n(`auth.session.revocation_lag`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "revocationLag",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "rotationGrace": {
+              "default": "null",
+              "description": "How long after its own rotation a refresh token is still honoured, absorbing a raced or\ninterrupted rotation instead of treating an honest retry as theft\n(`auth.session.rotation_grace`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "rotationGrace",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [],
+          "title": "session"
         },
         "signingKeyPath": {
           "default": "null",
@@ -380,7 +520,7 @@
               "type": "string"
             },
             "tag": {
-              "default": "v14.0.0@sha256:9f69b29bf8fef9fcb4fa76137292840d31bc63c005b75f8d9680c7fcbda1a20e",
+              "default": "v15.0.0@sha256:ad917ed1b303357742613d1da09b1d7d8194780156e395cc836a5e43f0e1d09b",
               "description": "Image tag, pinned by digest.",
               "required": [],
               "title": "tag",
@@ -2672,7 +2812,7 @@
     },
     "existingSecret": {
       "default": "",
-      "description": "Name of an existing Secret holding the credentials, instead of having the chart render one\nfrom the values above. When set it takes precedence and no credential value is written into\nthe Helm release. Its keys are the configuration paths with `__` for nesting and no dots —\n`auth__password_pepper`, `auth__mfa_encryption_key`,\n`auth__token_signing_key` (unless `auth.signingKeyPath` is set), `auth__dpop_nonce_key`,\n`auth__dpop_nonce_previous_key` (during a nonce-key rotation only), `anilist__client_id`, `anilist__client_secret`, `anilist__token_encryption_key`,\n`email__username`, `email__password`, `channels__discord_webhook_url`,\n`channels__webhook_url`, `database__url`, `redis__url`, `nats__url`. Only the keys a given\nservice reads are projected into it. `nats__url` is the broker URL the chart would otherwise\nderive from `externalNats.url`, and is not needed under `externalNats.perServiceSecret`. With\nthe bundled NATS and `nats.auth.enabled` (the default) it is replaced by one user per service:\n`nats__password__\u003cuser\u003e` for the broker and `nats__url__\u003cuser\u003e`\n(`nats://\u003cuser\u003e:\u003cpassword\u003e@\u003cfullname\u003e-nats:4222`, the bundled NATS Service) for the service, for\neach of `api`, `control_plane`, `worker`, `notifier` and `privacy` (the user names themselves are\n`api`, `control-plane`, `worker`, `notifier`, `privacy`); each password must start with a letter\nand be alphanumeric (see `nats.auth.passwords`). TankoVault v12 adds `privacy__kek__keys__\u003cid\u003e`\nfor every id in `privacy.kek.keys` (read by `api` and `privacy`), `privacy__ledger_key`, and,\nwith `privacy.database.dedicatedRole` and no `privacy.database.url`/`existingSecret`,\n`privacy__database__url` (`postgres://tankovault_privacy:\u003cpassword\u003e@\u003chost\u003e:5432/\u003cdb\u003e`) and\n`privacy__database__password`; with `privacy.blob.backend: s3` also\n`privacy__blob__access_key_id` and `privacy__blob__secret_access_key`. Under `internal.identity=token` add `internal__tokens__api` and\n`internal__tokens__worker`: those two are keyed by caller rather than by configuration path,\nbecause one token is read as `internal.caller.token` by the caller and as\n`internal.peers.\u003ccaller\u003e.token` by each of its callees, and the projection maps the key onto\nwhichever path the reading pod needs. Under `mtls` no internal credential is needed at all.",
+      "description": "Name of an existing Secret holding the credentials, instead of having the chart render one\nfrom the values above. When set it takes precedence and no credential value is written into\nthe Helm release. Its keys are the configuration paths with `__` for nesting and no dots —\n`auth__password_pepper`, `auth__mfa_encryption_key`,\n`auth__token_signing_key` (unless `auth.signingKeyPath` is set), `auth__dpop_nonce_key`,\n`auth__dpop_nonce_previous_key` (during a nonce-key rotation only), `auth__refresh_token_key` and\n`auth__refresh_token_previous_key` (both optional), `anilist__client_id`, `anilist__client_secret`, `anilist__token_encryption_key`,\n`email__username`, `email__password`, `channels__discord_webhook_url`,\n`channels__webhook_url`, `database__url`, `redis__url`, `nats__url`. Only the keys a given\nservice reads are projected into it. `nats__url` is the broker URL the chart would otherwise\nderive from `externalNats.url`, and is not needed under `externalNats.perServiceSecret`. With\nthe bundled NATS and `nats.auth.enabled` (the default) it is replaced by one user per service:\n`nats__password__\u003cuser\u003e` for the broker and `nats__url__\u003cuser\u003e`\n(`nats://\u003cuser\u003e:\u003cpassword\u003e@\u003cfullname\u003e-nats:4222`, the bundled NATS Service) for the service, for\neach of `api`, `control_plane`, `worker`, `notifier` and `privacy` (the user names themselves are\n`api`, `control-plane`, `worker`, `notifier`, `privacy`); each password must start with a letter\nand be alphanumeric (see `nats.auth.passwords`). TankoVault v12 adds `privacy__kek__keys__\u003cid\u003e`\nfor every id in `privacy.kek.keys` (read by `api` and `privacy`), `privacy__ledger_key`, and,\nwith `privacy.database.dedicatedRole` and no `privacy.database.url`/`existingSecret`,\n`privacy__database__url` (`postgres://tankovault_privacy:\u003cpassword\u003e@\u003chost\u003e:5432/\u003cdb\u003e`) and\n`privacy__database__password`; with `privacy.blob.backend: s3` also\n`privacy__blob__access_key_id` and `privacy__blob__secret_access_key`. Under `internal.identity=token` add `internal__tokens__api` and\n`internal__tokens__worker`: those two are keyed by caller rather than by configuration path,\nbecause one token is read as `internal.caller.token` by the caller and as\n`internal.peers.\u003ccaller\u003e.token` by each of its callees, and the projection maps the key onto\nwhichever path the reading pod needs. Under `mtls` no internal credential is needed at all.",
       "required": [],
       "title": "existingSecret",
       "type": "string"
@@ -7389,7 +7529,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v14.0.0@sha256:e426f2b978188c649a07f6ff7109d90c99fb4349866fa7a78b8fdfda795423c3",
+                  "default": "v15.0.0@sha256:35575c6c3ed01086c5527b4d02e93b4f7e686221fa5d257a59c7f25abf96add9",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -7614,7 +7754,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v14.0.0@sha256:c816cdc7f9dc3573c6e5fba2e54a15f361ee8dcb10a62447ef1bd883dee71a01",
+                  "default": "v15.0.0@sha256:a0a4b407d8d9cba90d9f86a329bd272739b29c1040d71ce022f82345f83ca9b4",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -7788,7 +7928,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v14.0.0@sha256:19e4f808a74ff0c12cd4cba963236482666ea148d05127ba485133608a126e05",
+                  "default": "v15.0.0@sha256:b8315b12411dd1c77524403e5d14e43b1be5aa4ba8f8714c3c163c0290a8306c",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -8013,7 +8153,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v14.0.0@sha256:cceaed628aa1ecc54fc49865bf67be638e8676ae37bb599897f24d7cdb6740e9",
+                  "default": "v15.0.0@sha256:4fe0eb6f6e239898553492ad0e614e5b6a965f4586fe98a33834005ec69a4fc9",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -8187,7 +8327,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v14.0.0@sha256:d2d018960e1ea4e661522bc04aca48a0f9451347cf19bfaa62bb455dd3e3437d",
+                  "default": "v15.0.0@sha256:b636a68778d679abe1614e03d633cc341d1da8fec3ef6a964d4c393d3601a78e",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -8361,7 +8501,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v14.0.0@sha256:0cce3c7128844db2ec6106c07875c04af600646b4a746f341099afdbda4c2c43",
+                  "default": "v15.0.0@sha256:03461d154a2b1a2e700a87568bc79363eb9695baaa45ee648246b207ef27ac7c",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -8593,7 +8733,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v14.0.0@sha256:9ed5dd747fa0a218b502f0f456b6f9b846ef4b4985fa57154da2feac147f456a",
+                  "default": "v15.0.0@sha256:1b1d502a87fe57d00b5bb420f4254e832ee3abaa46a3917da65d3c51483cf18c",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -8774,7 +8914,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v14.0.0@sha256:54a4f8a4728414d964f85ba741b6484e85d14b3867b78f0e736fde1d9431b983",
+                  "default": "v15.0.0@sha256:1eb988e3c1213a9dc45195d09d105e0149fd8044da8d38b2bb9054c9f654ad8f",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -8999,7 +9139,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v14.0.0@sha256:dc18fc4d87642dedab29a8ed54ac6180f4c598ef56db5df5e30f72b224b9b89e",
+                  "default": "v15.0.0@sha256:537f0057d597ebd7de019e6428c398a03f24f6efa42d0f9bc82be53ce6a1638a",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",

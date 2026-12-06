@@ -29,12 +29,26 @@ sees nor generates any of them, and the values here are unused, so it says nothi
 {{- if and $ctx.Values.auth.dpopNoncePreviousKey (lt (len $ctx.Values.auth.dpopNoncePreviousKey) 32) -}}
 {{- $errors = append $errors (printf "auth.dpopNoncePreviousKey must be at least 32 bytes (got %d), like the key it was." (len $ctx.Values.auth.dpopNoncePreviousKey)) -}}
 {{- end -}}
+{{- if and $ctx.Values.auth.refreshTokenKey (lt (len $ctx.Values.auth.refreshTokenKey) 32) -}}
+{{- $errors = append $errors (printf "auth.refreshTokenKey must be at least 32 bytes (got %d). Shorter values are refused at boot; `openssl rand -hex 32`." (len $ctx.Values.auth.refreshTokenKey)) -}}
+{{- end -}}
+{{- if and $ctx.Values.auth.refreshTokenPreviousKey (lt (len $ctx.Values.auth.refreshTokenPreviousKey) 32) -}}
+{{- $errors = append $errors (printf "auth.refreshTokenPreviousKey must be at least 32 bytes (got %d), like the key it was." (len $ctx.Values.auth.refreshTokenPreviousKey)) -}}
+{{- end -}}
 {{- end -}}
 {{- if hasKey $ctx.Values.auth "jwtSecret" -}}
 {{- $errors = append $errors "auth.jwtSecret no longer exists: since TankoVault v14 every access token is an Ed25519 token signed with auth.tokenSigningKey, and the HS256 secret that verified tokens minted before v13 is gone. Remove the value. See UPGRADING.md#900." -}}
 {{- end -}}
-{{- if hasKey $ctx.Values.auth "dpop" -}}
-{{- $errors = append $errors "auth.dpop no longer exists: since TankoVault v14 every access token requires a DPoP proof and bearer tokens are refused, which is what `required` meant. Remove the value. See UPGRADING.md#900." -}}
+{{- if and (hasKey $ctx.Values.auth "dpop") (not (kindIs "map" $ctx.Values.auth.dpop)) (not (kindIs "invalid" $ctx.Values.auth.dpop)) -}}
+{{- $errors = append $errors "auth.dpop is no longer a mode: since TankoVault v14 every access token requires a DPoP proof, which is what `required` meant. Since chart 10.0.0 auth.dpop is the table of DPoP settings (origin, iatWindow, nonceBucket); remove the string. See UPGRADING.md#900." -}}
+{{- end -}}
+{{- range $old, $new := dict "accessTtlMinutes" "auth.session.accessTtl (a duration: 30 becomes \"30m\")" "refreshTtlDays" "auth.session.idle (a duration: 30 becomes \"30d\")" "dpopOrigin" "auth.dpop.origin" "dpopNonceSecs" "auth.dpop.nonceBucket (a duration: 120 becomes \"120s\")" -}}
+{{- if hasKey $ctx.Values.auth $old -}}
+{{- $errors = append $errors (printf "auth.%s no longer exists: TankoVault v15 stopped reading it. Use %s instead. See UPGRADING.md#1000." $old $new) -}}
+{{- end -}}
+{{- end -}}
+{{- if and (include "tankovault.authDpop" $ctx) (not (include "tankovault.dpopOrigin" $ctx)) -}}
+{{- $errors = append $errors "auth.dpop.iatWindow or auth.dpop.nonceBucket is set, but there is no origin to write beside them: the API refuses an [auth.dpop] table without one. Set auth.dpop.origin, or a gateway/ingress URL or email.baseUrl the chart can take it from." -}}
 {{- end -}}
 {{- if hasKey $ctx.Values.auth "cookieSecure" -}}
 {{- $errors = append $errors "auth.cookieSecure no longer exists: since TankoVault v13 the refresh cookie is always Secure, so a browser returns it over HTTPS (or plain HTTP on localhost) only. Remove the value and serve the app over HTTPS. See UPGRADING.md#800." -}}

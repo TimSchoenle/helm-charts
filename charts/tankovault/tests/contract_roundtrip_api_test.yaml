@@ -9,7 +9,7 @@
 # Chart:       tankovault
 # Declaration: charts/tankovault/config-contract.yaml (document `api`)
 # Contract:    charts/tankovault/contracts/api.json
-# Coverage:    112 of 134 contract keys carry a probe, 90 through the chart's own value
+# Coverage:    109 of 145 contract keys carry a probe, 87 through the chart's own value
 #
 # Regenerate with `just contract-tests`. `just check-contract-tests` fails a pull request whose
 # committed copy has drifted from the contract it was generated against.
@@ -284,84 +284,6 @@ tests:
           path: data["config.toml"]
           pattern: '(?m)^\[audit\]$\n(?:[^\[\n][^\n]*\n|\n)*^sweep_interval_hours = 4242$'
 
-  - it: delivers auth.access_ttl_minutes into config.toml from auth.accessTtlMinutes
-    documentSelector:
-      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
-    set:
-      anilist.clientId: probe-anilist-client-id
-      anilist.clientSecret: probe-anilist-client-secret
-      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      branding.wordmark.lead: Render
-      email.host: smtp.render-prerequisite.invalid
-      existingSecret: tankovault-contract-probe
-      internal.identity: token
-      internal.tokens.api: probe-internal-token-api-0123456789ab
-      internal.tokens.worker: probe-internal-token-worker-01234567
-      nats.enabled: true
-      postgresql.auth.password: probe-postgresql-password
-      postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
-      services.render.enabled: true
-      trawl.enabled: true
-      auth.accessTtlMinutes: 4242
-    asserts:
-      - matchRegex:
-          path: data["config.toml"]
-          pattern: '(?m)^\[auth\]$\n(?:[^\[\n][^\n]*\n|\n)*^access_ttl_minutes = 4242$'
-
-  - it: delivers auth.dpop_nonce_secs into config.toml from auth.dpopNonceSecs
-    documentSelector:
-      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
-    set:
-      anilist.clientId: probe-anilist-client-id
-      anilist.clientSecret: probe-anilist-client-secret
-      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      branding.wordmark.lead: Render
-      email.host: smtp.render-prerequisite.invalid
-      existingSecret: tankovault-contract-probe
-      internal.identity: token
-      internal.tokens.api: probe-internal-token-api-0123456789ab
-      internal.tokens.worker: probe-internal-token-worker-01234567
-      nats.enabled: true
-      postgresql.auth.password: probe-postgresql-password
-      postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
-      services.render.enabled: true
-      trawl.enabled: true
-      auth.dpopNonceSecs: 4242
-    asserts:
-      - matchRegex:
-          path: data["config.toml"]
-          pattern: '(?m)^\[auth\]$\n(?:[^\[\n][^\n]*\n|\n)*^dpop_nonce_secs = 4242$'
-
-  - it: delivers auth.dpop_origin into config.toml from auth.dpopOrigin
-    documentSelector:
-      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
-    set:
-      anilist.clientId: probe-anilist-client-id
-      anilist.clientSecret: probe-anilist-client-secret
-      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
-      branding.wordmark.lead: Render
-      email.host: smtp.render-prerequisite.invalid
-      existingSecret: tankovault-contract-probe
-      internal.identity: token
-      internal.tokens.api: probe-internal-token-api-0123456789ab
-      internal.tokens.worker: probe-internal-token-worker-01234567
-      nats.enabled: true
-      postgresql.auth.password: probe-postgresql-password
-      postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
-      services.render.enabled: true
-      trawl.enabled: true
-      auth.dpopOrigin: contract-probe-auth-dpop-origin
-    asserts:
-      - matchRegex:
-          path: data["config.toml"]
-          pattern: '(?m)^\[auth\]$\n(?:[^\[\n][^\n]*\n|\n)*^dpop_origin = "contract-probe-auth-dpop-origin"$'
-
   - it: delivers auth.mfa_challenge_ttl_minutes into config.toml from auth.mfaChallengeTtlMinutes
     documentSelector:
       path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
@@ -388,7 +310,7 @@ tests:
           path: data["config.toml"]
           pattern: '(?m)^\[auth\]$\n(?:[^\[\n][^\n]*\n|\n)*^mfa_challenge_ttl_minutes = 4242$'
 
-  - it: delivers auth.refresh_ttl_days into config.toml from auth.refreshTtlDays
+  - it: delivers auth.session.cache_cap into config.toml from auth.session.cacheCap
     documentSelector:
       path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
     set:
@@ -408,11 +330,11 @@ tests:
       privacy.kek.keys.contract-probe-privacy-kek-current: ''
       services.render.enabled: true
       trawl.enabled: true
-      auth.refreshTtlDays: 4242
+      auth.session.cacheCap: 4242
     asserts:
       - matchRegex:
           path: data["config.toml"]
-          pattern: '(?m)^\[auth\]$\n(?:[^\[\n][^\n]*\n|\n)*^refresh_ttl_days = 4242$'
+          pattern: '(?m)^\[auth\.session\]$\n(?:[^\[\n][^\n]*\n|\n)*^cache_cap = 4242$'
 
   - it: delivers auth.signing_key_path into config.toml from auth.signingKeyPath
     documentSelector:
@@ -3081,15 +3003,44 @@ tests:
   # Contract keys carrying no case, and why. An unexplained absence is indistinguishable from an
   # oversight, so every one of them is named here rather than simply left out.
   #
+  # auth.dpop.iat_window: `unknown`: the producer publishes no constraint for this key, so no
+  #                       probe can be known-valid
+  # auth.dpop.nonce_bucket: `unknown`: the producer publishes no constraint for this key, so no
+  #                         probe can be known-valid
+  # auth.dpop.origin: `unknown`: the producer publishes no constraint for this key, so no probe
+  #                   can be known-valid
   # auth.dpop_nonce_key: `secret: true`: the probe would be committed to this repository, and a
   #                      credential-shaped value in a test file is a credential
   # auth.dpop_nonce_previous_key: `secret: true`: the probe would be committed to this
   #                               repository, and a credential-shaped value in a test file is a
   #                               credential
+  # auth.feed.heartbeat: `unknown`: the producer publishes no constraint for this key, so no
+  #                      probe can be known-valid
+  # auth.feed.poll: `unknown`: the producer publishes no constraint for this key, so no probe
+  #                 can be known-valid
+  # auth.feed.reconnect_delay: `unknown`: the producer publishes no constraint for this key, so
+  #                            no probe can be known-valid
   # auth.mfa_encryption_key: `secret: true`: the probe would be committed to this repository,
   #                          and a credential-shaped value in a test file is a credential
   # auth.password_pepper: `secret: true`: the probe would be committed to this repository, and a
   #                       credential-shaped value in a test file is a credential
+  # auth.refresh_token_key: `secret: true`: the probe would be committed to this repository, and
+  #                         a credential-shaped value in a test file is a credential
+  # auth.refresh_token_previous_key: `secret: true`: the probe would be committed to this
+  #                                  repository, and a credential-shaped value in a test file is
+  #                                  a credential
+  # auth.session.absolute: `unknown`: the producer publishes no constraint for this key, so no
+  #                        probe can be known-valid
+  # auth.session.access_ttl: `unknown`: the producer publishes no constraint for this key, so no
+  #                          probe can be known-valid
+  # auth.session.idle: `unknown`: the producer publishes no constraint for this key, so no probe
+  #                    can be known-valid
+  # auth.session.leeway: `unknown`: the producer publishes no constraint for this key, so no
+  #                      probe can be known-valid
+  # auth.session.revocation_lag: `unknown`: the producer publishes no constraint for this key,
+  #                              so no probe can be known-valid
+  # auth.session.rotation_grace: `unknown`: the producer publishes no constraint for this key,
+  #                              so no probe can be known-valid
   # auth.token_signing_key: `secret: true`: the probe would be committed to this repository, and
   #                         a credential-shaped value in a test file is a credential
   # database.url: `secret: true`: the probe would be committed to this repository, and a

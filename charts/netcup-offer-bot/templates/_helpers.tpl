@@ -133,6 +133,16 @@ nothing — and a DSN is a credential to leave lying around.
 {{- if and (not $sentry.enabled) $sentry.dsn -}}
 {{- $messages = append $messages "  - telemetry.sentry.dsn is set while telemetry.sentry.enabled is false. No client is installed, so the DSN is neither projected into the pod nor written into the Secret and would sit in the release meaning nothing. Set `telemetry.sentry.enabled=true`, or clear the DSN." -}}
 {{- end -}}
+{{- /*
+  The schema caps nothing here, because a release without the volume, or on ReadWriteMany, could
+  run more pods. On a ReadWriteOnce claim it cannot: the second pod waits in ContainerCreating on
+  a Multi-Attach error for as long as the first one runs. An existing claim is held to the same
+  rule, since its access mode is read from `accessMode` all the same.
+*/ -}}
+{{- $data := .Values.persistence.data -}}
+{{- if and $data.enabled (eq $data.accessMode "ReadWriteOnce") (gt (int .Values.replicaCount) 1) -}}
+{{- $messages = append $messages (printf "  - replicaCount is %d while persistence.data is a ReadWriteOnce volume, which a second pod cannot attach on another node. Leave the release at one replica, or use `persistence.data.accessMode: ReadWriteMany`." (int .Values.replicaCount)) -}}
+{{- end -}}
 {{- if $messages -}}
 {{- fail (printf "\n\nVALUES VALIDATION FAILED for chart %q:\n%s\n" .Chart.Name (join "\n" $messages)) -}}
 {{- end -}}

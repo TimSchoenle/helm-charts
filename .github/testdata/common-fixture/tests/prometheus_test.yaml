@@ -168,6 +168,24 @@ tests:
           path: spec.groups[0].rules[0].annotations.description
           value: 'value {{ $value }}, scoped by fixture_scope=~".*"'
 
+  - it: applies replacements to expressions only, never to annotations
+    # The `from` text sits in both the expression and the description; only the expression moves.
+    capabilities:
+      apiVersions:
+        - monitoring.coreos.com/v1
+    set:
+      prometheusRule.enabled: true
+      prometheusRule.replacements:
+        - from: 'fixture_scope=~".*"'
+          to: 'job="renamed"'
+    asserts:
+      - equal:
+          path: spec.groups[0].rules[0].expr
+          value: up{job="renamed"} == 0
+      - equal:
+          path: spec.groups[0].rules[0].annotations.description
+          value: 'value {{ $value }}, scoped by fixture_scope=~".*"'
+
   - it: needs both halves before it substitutes anything
     # A placeholder with no matcher has nothing to swap in; the files must survive untouched
     # rather than being half-rewritten.

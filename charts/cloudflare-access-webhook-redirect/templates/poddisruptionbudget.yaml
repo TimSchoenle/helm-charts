@@ -13,13 +13,21 @@ metadata:
 spec:
   {{- /*
     Tested for null rather than for truth, so an explicit `0` is emitted as written. The validator
-    refuses both fields at once, which the API server would reject.
+    refuses both fields at once, which the API server would reject, so the
+    else-branches only run when minAvailable is null.
   */}}
-  {{- if not (kindIs "invalid" .Values.podDisruptionBudget.minAvailable) }}
-  minAvailable: {{ .Values.podDisruptionBudget.minAvailable }}
-  {{- end }}
-  {{- if not (kindIs "invalid" .Values.podDisruptionBudget.maxUnavailable) }}
-  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  {{- $min := .Values.podDisruptionBudget.minAvailable }}
+  {{- $max := .Values.podDisruptionBudget.maxUnavailable }}
+  {{- if not (kindIs "invalid" $min) }}
+  minAvailable: {{ $min }}
+  {{- else if not (kindIs "invalid" $max) }}
+  maxUnavailable: {{ $max }}
+  {{- else }}
+  {{- /*
+    Neither set: fall back to `maxUnavailable: 1`, the default before 2026-12, so a values file
+    that nulled `minAvailable` to get that default keeps rendering the same budget.
+  */}}
+  maxUnavailable: 1
   {{- end }}
   selector:
     matchLabels:

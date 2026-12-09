@@ -7,8 +7,8 @@ Some of them require a manual step that nothing will remind you about:
 
 | Version | Applies to | Step |
 |---|---|---|
-| [11.0.0](#1100) | releases that let the chart render its Secret | after the upgrade has rolled out, delete the old `<release>-tankovault` Secret (`kubectl delete secret`); the credentials now live in `<release>-tankovault-credentials` |
-| [11.0.0](#1100) | anything outside the chart that reads the chart's Secret by name | point it at `<release>-tankovault-credentials` |
+| [11.0.0](#1100) | releases that let the chart render its Secret | keep the old `<fullname>` Secret while a rollback to 10.x may be needed, then delete it; the credentials now live in `<fullname>-credentials` |
+| [11.0.0](#1100) | anything outside the chart that reads the chart's Secret by name | point it at `<fullname>-credentials` |
 | [11.0.0](#1100) | releases that set `services.*.podDisruptionBudget.enabled` on one replica | set `maxUnavailable: 1` (and `minAvailable: null`), or run two replicas; the chart refuses a budget no eviction can satisfy |
 | [10.0.0](#1000) | releases that set `auth.accessTtlMinutes`, `auth.refreshTtlDays`, `auth.dpopOrigin` or `auth.dpopNonceSecs` | move them to `auth.session.accessTtl`, `auth.session.idle`, `auth.dpop.origin` and `auth.dpop.nonceBucket`, as durations; the chart refuses the old names |
 | [10.0.0](#1000) | releases that set those keys under `config.auth` or `services.api.config.auth` | move them to the `[auth.session]` / `[auth.dpop]` tables yourself, naming all seven `session` keys; the image no longer reads the old ones |
@@ -58,7 +58,12 @@ to remember. Every generated credential was then generated afresh: the PostgreSQ
 password pepper, the MFA and AniList sealing keys, the privacy KEK and ledger key, the NATS
 passwords. Data sealed under the old keys and every stored password hash became unrecoverable.
 
-The Secret is now an ordinary release resource called `<release>-tankovault-credentials`. It is
+The Secret is now an ordinary release resource called `<fullname>-credentials`, where
+`<fullname>` is the name the chart gives every object of the release: `fullnameOverride` if set,
+else the release name if it already contains `tankovault` (or `nameOverride`), else
+`<release>-tankovault`. A release installed as `tankovault`, as in the quick start, moves from
+`tankovault` to `tankovault-credentials`; `helm get manifest <release> | grep -A3 'kind: Secret'`
+shows the names of yours. It is
 never deleted and recreated, and it carries `helm.sh/resource-policy: keep`, so `helm uninstall`
 leaves it behind together with the bundled PostgreSQL's volume and a reinstall under the same name
 reads the same values back. The name had to change: Helm refuses to adopt an existing object that
@@ -66,17 +71,21 @@ lacks its release-ownership annotations, and a hook never has them, so keeping t
 have failed every upgrade with "exists and cannot be imported into the current release".
 
 **What `helm upgrade` does:** the first render reads every generated credential out of the old
-`<release>-tankovault` Secret (it is still there; nothing deletes it) and writes it into the new
+`<fullname>` Secret (it is still there; nothing deletes it) and writes it into the new
 one, so nothing rotates. Pods move to the new Secret as they roll; the bundled PostgreSQL restarts
 once for the changed reference.
 
 **What you have to do:**
 
-- Once the upgrade has rolled out, delete the old Secret:
-  `kubectl -n <namespace> delete secret <release>-tankovault`. Keep it until then: it is what the
-  values are read from, and what a `helm rollback` to 10.x runs on.
+- Keep the old `<fullname>` Secret for as long as a `helm rollback` to 10.x is an option. The
+  10.x workloads a rollback restores reference it by name, and a rollback does not run 10.x's
+  hook that created it, so without it the restored pods (the bundled PostgreSQL among them) fail
+  on a missing Secret. Once you no longer need the rollback, delete it:
+  `kubectl -n <namespace> delete secret <fullname>`. If it is already gone and you have to roll
+  back, recreate it from the kept credentials first:
+  `kubectl -n <namespace> get secret <fullname>-credentials -o json | jq '{apiVersion, kind, type, data, metadata: {name: "<fullname>", namespace: .metadata.namespace}}' | kubectl apply -f -`.
 - If anything outside the chart reads the Secret by name — a backup job copying the keys, an
-  ExternalSecret push, a script — point it at `<release>-tankovault-credentials`.
+  ExternalSecret push, a script — point it at `<fullname>-credentials`.
 - **Argo CD and other renderers without `lookup`** are unaffected in the way they already were:
   nothing is remembered, so set every generated credential explicitly or use `existingSecret`.
   Under `bootstrap.migrate.ordering: argoSyncWave` the Secret takes `argoSyncWaveBase - 1`, the
@@ -85,7 +94,7 @@ once for the changed reference.
 
 The `pre-install` migration Job (`bootstrap.migrate.mode: job` with `ordering: helmHook`) still has
 to run before the release's resources exist, so it reads its database URL from a second, hook-only
-Secret, `<release>-tankovault-migrate-credentials`, which carries `database__url` and nothing else
+Secret, `<fullname>-migrate-credentials`, which carries `database__url` and nothing else
 and is deleted once the hook succeeds.
 
 **Disruption budgets on the services are validated.** A service budget is now refused when its

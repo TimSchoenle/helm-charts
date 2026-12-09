@@ -227,14 +227,15 @@ naming a variable the chart sets would silently win by position.
 The same single-replica refusal for the services' own budgets. `minAvailable` (the default, at
 1) at or above a fixed replica count can never be satisfied by an eviction, so a node drain
 blocks on that pod. Only integer budgets are checked, and not under autoscaling, where the
-replica count is not the chart's to know.
+replica count is not the chart's to know. A service scaled to zero, or a `minAvailable: 0`,
+has nothing to block.
 */ -}}
 {{- range $service, $spec := (include "tankovault.serviceSpecs" $ctx | fromYaml) -}}
 {{- $svc := include "tankovault.serviceValues" (dict "ctx" $ctx "service" $service) | fromYaml -}}
 {{- $pdb := $svc.podDisruptionBudget | default dict -}}
 {{- if and $svc.enabled $pdb.enabled (not (and $svc.autoscaling $svc.autoscaling.enabled)) (kindIs "invalid" $pdb.maxUnavailable) -}}
 {{- $min := ternary 1 $pdb.minAvailable (kindIs "invalid" $pdb.minAvailable) -}}
-{{- if and (or (kindIs "int" $min) (kindIs "int64" $min) (kindIs "float64" $min)) (ge (int $min) (int $svc.replicaCount)) -}}
+{{- if and (or (kindIs "int" $min) (kindIs "int64" $min) (kindIs "float64" $min)) (gt (int $min) 0) (gt (int $svc.replicaCount) 0) (ge (int $min) (int $svc.replicaCount)) -}}
 {{- $errors = append $errors (printf "services.%s.podDisruptionBudget allows no disruption: minAvailable=%d with replicaCount=%d, so no eviction can ever satisfy it and every node drain that reaches the pod blocks until someone deletes it by hand. Run more replicas, set maxUnavailable instead, or leave the budget off." $service (int $min) (int $svc.replicaCount)) -}}
 {{- end -}}
 {{- end -}}

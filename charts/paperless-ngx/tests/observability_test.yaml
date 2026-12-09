@@ -122,6 +122,35 @@ tests:
           path: spec.groups[0].rules[0].expr
           pattern: 'label_app_kubernetes_io_name="paperless-ngx"'
 
+  # An existingClaim keeps the operator's name, so the PVC matcher names it outright instead of
+  # losing it to the fullname rewrite.
+  - it: keeps an existing claim in the PVC matcher under fullnameOverride
+    set:
+      metrics.prometheusRule.enabled: true
+      fullnameOverride: docs
+      persistence.media.existingClaim: paperless-ngx-media
+    capabilities:
+      apiVersions:
+        - monitoring.coreos.com/v1
+    template: prometheusrule.yaml
+    asserts:
+      - matchRegex:
+          path: spec.groups[0].rules[2].expr
+          pattern: 'persistentvolumeclaim=~"\.\*docs\.\*\|paperless-ngx-media"'
+
+  - it: adds an existing claim to the PVC matcher without an override, escaped
+    set:
+      metrics.prometheusRule.enabled: true
+      persistence.media.existingClaim: my.media
+    capabilities:
+      apiVersions:
+        - monitoring.coreos.com/v1
+    template: prometheusrule.yaml
+    asserts:
+      - matchRegex:
+          path: spec.groups[0].rules[2].expr
+          pattern: 'persistentvolumeclaim=~"\.\*paperless-ngx\.\*\|my\\\\\.media"'
+
   - it: leaves the name matchers as committed without an override
     set:
       metrics.prometheusRule.enabled: true

@@ -30,15 +30,17 @@ tests:
       - failedTemplate:
           errorPattern: 'minAvailable is 1 with replicaCount=1'
 
-  - it: refuses a budget with neither field
-    template: configmap.yaml
+  - it: falls back to maxUnavailable 1 when neither field is set
+    template: poddisruptionbudget.yaml
     set:
       podDisruptionBudget.enabled: true
       podDisruptionBudget.minAvailable: null
     asserts:
-      - failedTemplate:
-          errorPattern: 'neither minAvailable nor maxUnavailable'
-
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+      - notExists:
+          path: spec.minAvailable
   - it: accepts maxUnavailable on a single replica
     template: poddisruptionbudget.yaml
     set:
@@ -65,3 +67,15 @@ tests:
       - notExists:
           path: spec.maxUnavailable
 
+
+  # minAvailable=0 never blocks a drain, whatever the replica count (the schema forbids zero).
+  - it: accepts minAvailable 0 on a single replica
+    template: poddisruptionbudget.yaml
+    set:
+      podDisruptionBudget.enabled: true
+      podDisruptionBudget.minAvailable: 0
+      replicaCount: 1
+    asserts:
+      - equal:
+          path: spec.minAvailable
+          value: 0

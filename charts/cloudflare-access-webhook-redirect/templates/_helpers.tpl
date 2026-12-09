@@ -124,9 +124,7 @@ and a DSN is a credential to leave lying around.
 {{- $max := $pdb.maxUnavailable -}}
 {{- if and (not (kindIs "invalid" $min)) (not (kindIs "invalid" $max)) -}}
 {{- $messages = append $messages "  - podDisruptionBudget sets both minAvailable and maxUnavailable, and the API server refuses a budget carrying both. Set the one you do not want to `null`." -}}
-{{- else if and (kindIs "invalid" $min) (kindIs "invalid" $max) -}}
-{{- $messages = append $messages "  - podDisruptionBudget.enabled is set but neither minAvailable nor maxUnavailable is. Set one of them." -}}
-{{- else if and (not (kindIs "invalid" $min)) (not (kindIs "string" $min)) (not .Values.autoscaling.enabled) (ge (int $min) (int .Values.replicaCount)) -}}
+{{- else if and (not (kindIs "invalid" $min)) (not (kindIs "string" $min)) (not .Values.autoscaling.enabled) (gt (int $min) 0) (gt (int .Values.replicaCount) 0) (ge (int $min) (int .Values.replicaCount)) -}}
 {{- $messages = append $messages (printf "  - podDisruptionBudget.minAvailable is %d with replicaCount=%d, so no eviction can ever satisfy it and every node drain that reaches the pod blocks until someone deletes it by hand. Set `maxUnavailable: 1` and `minAvailable: null` instead, run more replicas, or leave the budget off." (int $min) (int .Values.replicaCount)) -}}
 {{- end -}}
 {{- end -}}

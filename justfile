@@ -62,18 +62,21 @@ api_versions := configs / "render-api-versions.txt"
 
 # `just plugins` installs these and the CI composite action calls that recipe, so a plugin bump is
 # a single edit here rather than one per workflow.
-# renovate: datasource=github-tags depName=helm-unittest/helm-unittest extractVersion=^v(?<version>.*)$
-helm_unittest_version := "1.3.0"
-# renovate: datasource=github-tags depName=dadav/helm-schema
+#
+# Each version is followed by the SHA-256 of that release's linux/amd64 tarball: the CI platform.
+# Neither plugin publishes provenance, so Helm 4's signature check has to be turned off (see
+# `plugins`), and their install hooks check the binary only against a checksum file from the same
+# release. These pins are what ties the binary to a reviewed value: `plugins` checks the tarball
+# against them and the installed binary against the one inside it. They are tarball digests rather
+# than binary digests because a release publishes those, which is what lets Renovate update a pin
+# together with its version (the `with-digest` manager in renovate.json). The helm-unittest version
+# keeps its tag's `v` for the same reason: Renovate looks the pinned digest up by release tag.
+# renovate: datasource=github-release-attachments depName=helm-unittest/helm-unittest with-digest
+helm_unittest_version := "v1.3.0"
+helm_unittest_sha256 := "086174ce86e866266a70d1144764a8eac7dc04b9825141df09df0900773b040a"
+# renovate: datasource=github-release-attachments depName=dadav/helm-schema with-digest
 helm_schema_version := "0.18.1"
-
-# SHA-256 of each plugin's linux/amd64 binary as `just plugins` leaves it installed: the CI
-# platform. Neither plugin publishes provenance, so Helm 4's signature check has to be turned off
-# (see `plugins`), and their install hooks check the binary only against a checksum file from the
-# same release. These pins are what ties the binary to a reviewed value. A version bump has to
-# update the matching digest, or `just plugins` fails on linux/amd64.
-helm_unittest_sha256 := "0b1046a3350c39871314acb74ae66dfc036d36a0145d090119376ef3874ffe01"
-helm_schema_sha256 := "d51a9914169b1d7bdcab3379f4d439b2e6e0c4fa83b0a0f3ea5f196cc50b0bf6"
+helm_schema_sha256 := "243795d00558d1b8867b0acef126bfdaea1c8b03da807dcb2aca73fbe1c79916"
 
 # Helm itself, for `resolve_helm`'s container fallback below. Mirrors the `helm-version` input
 # `.github/actions/setup-toolchain/action.yaml` pins for the runner — kept in step by hand, the
@@ -109,8 +112,11 @@ helm_docker_cache := ".cache/helm-docker"
 # Pinned rather than floating because a linter is a gate: a new release that adds a rule would
 # turn a pull request red for something its author did not write, and the fix would be a version
 # bump made under time pressure rather than a considered one.
-# renovate: datasource=github-tags depName=astral-sh/ruff extractVersion=^v?(?<version>.*)$
+# `ruff_sha256` is the SHA-256 of the linux/amd64 release tarball CI installs (see ci.yaml). It
+# sits here rather than in the workflow so Renovate updates it together with the version.
+# renovate: datasource=github-release-attachments depName=astral-sh/ruff with-digest
 ruff_version := "0.17.6"
+ruff_sha256 := "94b33791f48cd54ab35ad673a443a5c001d3e6d87effeaba9899070b700d45f3"
 
 # --------------------------------------------------------------------------------------------
 # Defaults for the parameters CI overrides from a matrix
@@ -339,10 +345,23 @@ plugins:
       exit 0
     fi
     plugins="$(helm env HELM_PLUGINS)"
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "${tmp}"' EXIT
+    unittest_version='{{ helm_unittest_version }}'
+    schema_version='{{ helm_schema_version }}'
+    curl -fsSLo "${tmp}/helm-unittest.tgz" \
+      "https://github.com/helm-unittest/helm-unittest/releases/download/${unittest_version}/helm-unittest-linux-amd64-${unittest_version#v}.tgz"
+    curl -fsSLo "${tmp}/helm-schema.tar.gz" \
+      "https://github.com/dadav/helm-schema/releases/download/${schema_version}/helm-schema_${schema_version}_Linux_x86_64.tar.gz"
     {
-      echo '{{ helm_unittest_sha256 }}  '"${plugins}/helm-unittest/untt-linux-amd64"
-      echo '{{ helm_schema_sha256 }}  '"${plugins}/helm-schema/bin/helm-schema"
+      echo '{{ helm_unittest_sha256 }}  '"${tmp}/helm-unittest.tgz"
+      echo '{{ helm_schema_sha256 }}  '"${tmp}/helm-schema.tar.gz"
     } | sha256sum --check --strict
+    tar -xzf "${tmp}/helm-unittest.tgz" -C "${tmp}" untt-linux-amd64
+    tar -xzf "${tmp}/helm-schema.tar.gz" -C "${tmp}" helm-schema
+    cmp "${tmp}/untt-linux-amd64" "${plugins}/helm-unittest/untt-linux-amd64"
+    cmp "${tmp}/helm-schema" "${plugins}/helm-schema/bin/helm-schema"
+    echo "plugin binaries match their pinned release tarballs"
 
 # Report the installed toolchain.
 [group('meta')]

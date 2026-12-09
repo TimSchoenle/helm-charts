@@ -65,6 +65,25 @@ tests:
           path: spec.groups[0].rules[0].expr
           pattern: 'discord_alertmanager_scope=~"\.\*"'
 
+  # `job` is set from app.kubernetes.io/name, which follows nameOverride; the matcher has to as
+  # well, or the Down alert matches nothing and the absent() alert fires permanently.
+  - it: follows nameOverride into the job matcher
+    templates:
+      - prometheusrule.yaml
+    set:
+      metrics.prometheusRule.enabled: true
+      nameOverride: dam
+    asserts:
+      - matchRegex:
+          path: spec.groups[0].rules[0].expr
+          pattern: 'job=~"\.\*dam\.\*"'
+      - matchRegex:
+          path: spec.groups[0].rules[1].expr
+          pattern: 'job=~"\.\*dam\.\*"'
+      - notMatchRegex:
+          path: spec.groups[0].rules[0].expr
+          pattern: 'discord-alertmanager'
+
   # The URL is derived from the Service and `ingest.webhookPath`, which is what stops the
   # receiver pointing at a path the listener does not serve.
   - it: derives the webhook URL from the Service and the ingest path

@@ -50,6 +50,39 @@ Args: ctx (root), service.
 {{- end -}}
 
 {{/*
+The `privacy` pod's affinity toward `api` on a single-node blob volume, or empty.
+
+The other half of `tankovault.apiPrivacyAffinity`. That one is required and pins `api` to the
+privacy pod's node; without this, a privacy pod rescheduled on its own (an eviction, a node drain
+that reaches it first) is placed with no regard for where the `api` pods already hold the volume
+attached, and on another node it waits in `ContainerCreating` on a Multi-Attach error for as long
+as they run. Preferred rather than required: two required terms pointing at each other leave the
+first of the two pods unschedulable when neither is running, which is every fresh install.
+
+Same rule as for `api`: added to what `common.affinity` renders, and only while the operator's
+own affinity has no `podAffinity`.
+
+Args: ctx (root), values (the privacy service's scoped values tree, names already forced).
+*/}}
+{{- define "tankovault.privacyApiAffinity" -}}
+{{- $ctx := .ctx -}}
+{{- if and $ctx.Values.services.api.enabled (include "tankovault.privacyBlobSingleNode" $ctx) -}}
+{{- $scoped := dict "Values" .values "Chart" $ctx.Chart "Release" $ctx.Release "Capabilities" $ctx.Capabilities "Template" $ctx.Template "Files" $ctx.Files -}}
+{{- $affinity := include "common.affinity" $scoped | fromYaml | default dict -}}
+{{- if not (hasKey $affinity "podAffinity") -}}
+{{- $_ := set $affinity "podAffinity" (dict "preferredDuringSchedulingIgnoredDuringExecution" (list (dict
+      "weight" 100
+      "podAffinityTerm" (dict
+        "labelSelector" (dict "matchLabels" (dict
+          "app.kubernetes.io/name" (include "tankovault.name" (dict "ctx" $ctx "service" "api"))
+          "app.kubernetes.io/instance" $ctx.Release.Name))
+        "topologyKey" "kubernetes.io/hostname")))) -}}
+{{- toYaml $affinity -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
 The `api` pod's affinity when it has to follow `privacy` onto its node, or empty.
 
 Added to whatever `common.affinity` would render from the service's values — the anti-affinity

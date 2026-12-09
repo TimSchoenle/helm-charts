@@ -423,11 +423,16 @@ collapse two services onto one name.
 {{- end -}}
 {{- end -}}
 {{- /*
-  With the export blobs on a single-node volume `api` has to run where `privacy` does; see
-  `tankovault.apiPrivacyAffinity`.
+  With the export blobs on a single-node volume `api` has to run where `privacy` does, and
+  `privacy` prefers to run where `api` does; see `tankovault.apiPrivacyAffinity` and
+  `tankovault.privacyApiAffinity`.
 */ -}}
 {{- if eq $service "api" -}}
 {{- with include "tankovault.apiPrivacyAffinity" (dict "ctx" $ctx "values" $values) | fromYaml -}}
+{{- $_ := set $values "affinity" . -}}
+{{- end -}}
+{{- else if eq $service "privacy" -}}
+{{- with include "tankovault.privacyApiAffinity" (dict "ctx" $ctx "values" $values) | fromYaml -}}
 {{- $_ := set $values "affinity" . -}}
 {{- end -}}
 {{- end -}}

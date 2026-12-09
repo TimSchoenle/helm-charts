@@ -254,12 +254,18 @@ jobs:
       # gate is the difference between one that reproduces on a contributor's shell and one that
       # does not. The version comes from `ruff_version` in justfile so a bump stays the single
       # edit every other pinned tool already is.
+      #
+      # The digest is that of the release tarball (ruff publishes it as `<asset>.sha256`); a bump of
+      # `ruff_version` has to update it, or this step fails.
       - name: Install ruff
+        env:
+          RUFF_SHA256: 94b33791f48cd54ab35ad673a443a5c001d3e6d87effeaba9899070b700d45f3
         run: |
           set -euo pipefail
           version="$(just --evaluate ruff_version)"
-          curl -fsSL "https://github.com/astral-sh/ruff/releases/download/${version}/ruff-x86_64-unknown-linux-gnu.tar.gz" \
-            | tar -xz --strip-components=1 -C /tmp ruff-x86_64-unknown-linux-gnu/ruff
+          curl -fsSLo /tmp/ruff.tar.gz "https://github.com/astral-sh/ruff/releases/download/${version}/ruff-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${RUFF_SHA256}  /tmp/ruff.tar.gz" | sha256sum --check --strict
+          tar -xzf /tmp/ruff.tar.gz --strip-components=1 -C /tmp ruff-x86_64-unknown-linux-gnu/ruff
           sudo install -m 0755 /tmp/ruff /usr/local/bin/ruff
           ruff --version
 
@@ -367,13 +373,18 @@ jobs:
       - name: Build Helm dependencies
         run: just deps
 
+      # The digest is that of the release tarball, as kubeconform's `CHECKSUMS` lists it; a version
+      # bump has to update it, or this step fails.
       - name: Install kubeconform
         env:
           # renovate: datasource=github-tags depName=yannh/kubeconform
           KUBECONFORM_VERSION: v0.8.0
+          KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
         run: |
           set -euo pipefail
-          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | sudo tar -xz -C /usr/local/bin kubeconform
+          curl -fsSLo /tmp/kubeconform.tar.gz "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          echo "${KUBECONFORM_SHA256}  /tmp/kubeconform.tar.gz" | sha256sum --check --strict
+          sudo tar -xzf /tmp/kubeconform.tar.gz -C /usr/local/bin kubeconform
           kubeconform -v
 
       - name: Render and validate every chart against every ci/ values file
@@ -753,16 +764,27 @@ jobs:
       # applied: the operator itself is not needed, because nothing has to reconcile these
       # objects for the install to be verified — the API server just has to accept them.
       # Server-side apply because the CRD schemas exceed the annotation size limit that
-      # client-side `kubectl apply` would hit.
+      # client-side `kubectl apply` would hit. Each file is checked against a pinned digest before
+      # it is applied, since a tag is mutable; a version bump has to update both digests.
       - name: Install Prometheus Operator CRDs
         env:
           # renovate: datasource=github-releases depName=prometheus-operator/prometheus-operator
           PROMETHEUS_OPERATOR_VERSION: v0.95.2
+          PODMONITORS_SHA256: 29d555a01b8559d560376ecefc1bf84a15eca3066bf97020f81d87c552709cf6
+          PROMETHEUSRULES_SHA256: 76c6ed5e3e4fb1fd500506e21d33c6753e912e4380aef8f29960702d59ec81eb
         run: |
           set -euo pipefail
           base="https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/${PROMETHEUS_OPERATOR_VERSION}/example/prometheus-operator-crd"
+          dir="$(mktemp -d)"
           for crd in podmonitors prometheusrules; do
-            kubectl apply --server-side -f "${base}/monitoring.coreos.com_${crd}.yaml"
+            curl -fsSLo "${dir}/${crd}.yaml" "${base}/monitoring.coreos.com_${crd}.yaml"
+          done
+          sha256sum --check --strict <<EOF
+          ${PODMONITORS_SHA256}  ${dir}/podmonitors.yaml
+          ${PROMETHEUSRULES_SHA256}  ${dir}/prometheusrules.yaml
+          EOF
+          for crd in podmonitors prometheusrules; do
+            kubectl apply --server-side -f "${dir}/${crd}.yaml"
           done
           kubectl wait --for=condition=Established --timeout=60s \
             crd/podmonitors.monitoring.coreos.com \

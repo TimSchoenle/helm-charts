@@ -34,6 +34,20 @@ A rule is a peer plus `ports`, a list of `{port, protocol}`. The peer is exactly
 */}}
 
 {{/*
+Whether outbound HTTPS is allowed: `networkPolicy.egress.https.enabled`, or the plain boolean
+`networkPolicy.egress.https` that chart versions before 2.4.0 took. Tested here rather than for
+truth at each call site, because the table form is truthy whatever `enabled` says.
+*/}}
+{{- define "paperless-ngx.netpol.httpsEnabled" -}}
+{{- $https := .Values.networkPolicy.egress.https -}}
+{{- if kindIs "map" $https -}}
+{{- if $https.enabled -}}true{{- end -}}
+{{- else if $https -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
 A peer selecting one of this release's own workloads.
 
 Arguments:
@@ -153,7 +167,7 @@ Usage:
 {{- end -}}
 
 {{- $internetPorts := list -}}
-{{- if $policy.egress.https -}}
+{{- if include "paperless-ngx.netpol.httpsEnabled" $ctx -}}
 {{- $internetPorts = append $internetPorts (dict "port" 443 "protocol" "TCP") -}}
 {{- end -}}
 {{- if $policy.egress.smtp -}}
@@ -181,7 +195,7 @@ Usage:
   nothing, and the empty rule list is what makes that explicit rather than accidental.
 
   The internet rules are reused deliberately. `backup.upload` runs in this same pod, and an
-  uploader shipping the export to object storage is exactly what `networkPolicy.egress.https` is
+  uploader shipping the export to object storage is exactly what `networkPolicy.egress.https.enabled` is
   for; without it an otherwise correct upload container times out.
 */ -}}
 {{- if $ctx.Values.backup.enabled -}}
@@ -205,7 +219,14 @@ Usage:
       "egress" $backupEgress) -}}
 {{- end -}}
 
-{{- /* One policy per bundled component: reachable by the application, and outbound to DNS. */ -}}
+{{- /*
+  One policy per bundled component: reachable by the application, and outbound to DNS.
+
+  The two datastores also admit the backup pod while backups are on. Its egress above already
+  names them, and without the matching ingress here `document_exporter` would hang on its first
+  connection until `activeDeadlineSeconds` and no backup would ever be written.
+*/ -}}
+{{- $backupPeer := include "paperless-ngx.netpol.componentPeer" (dict "ctx" $ctx "component" "backup") | fromYaml -}}
 {{- range $component := list "postgresql" "valkey" "gotenberg" "tika" -}}
 {{- if include "paperless-ngx.componentEnabled" (dict "ctx" $ctx "component" $component) -}}
 {{- $port := 5432 -}}
@@ -213,11 +234,16 @@ Usage:
 {{- if eq $component "gotenberg" }}{{- $port = 3000 -}}{{- end -}}
 {{- if eq $component "tika" }}{{- $port = 9998 -}}{{- end -}}
 {{- $peer := include "paperless-ngx.netpol.componentPeer" (dict "ctx" $ctx "component" $component) | fromYaml -}}
+{{- $ports := list (dict "port" $port "protocol" "TCP") -}}
+{{- $componentIngress := list (merge (dict "ports" $ports) (deepCopy $serverPeer)) -}}
+{{- if and $ctx.Values.backup.enabled (has $component (list "postgresql" "valkey")) -}}
+{{- $componentIngress = append $componentIngress (merge (dict "ports" (deepCopy $ports)) (deepCopy $backupPeer)) -}}
+{{- end -}}
 {{- $policies = append $policies (dict
       "name" (include "paperless-ngx.componentName" (dict "ctx" $ctx "component" $component))
       "component" $component
       "selector" $peer.selector
-      "ingress" (list (merge (dict "ports" (list (dict "port" $port "protocol" "TCP"))) (deepCopy $serverPeer)))
+      "ingress" $componentIngress
       "egress" (list (dict "dns" true))) -}}
 {{- end -}}
 {{- end -}}

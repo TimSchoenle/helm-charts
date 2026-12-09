@@ -1110,8 +1110,10 @@ affinity: {}
 # @schema
 # additionalProperties: true
 # @schema
-# -- PodDisruptionBudget for the pods. `minAvailable` and `maxUnavailable` both default to 1 and
-# the API server refuses a budget carrying both, so set one of them to `null`.
+# -- PodDisruptionBudget for the pods. Set exactly one of `minAvailable` and `maxUnavailable`;
+# the API server refuses a budget carrying both. With both `null` the chart renders
+# `maxUnavailable: 1`. A `minAvailable` at or above `replicaCount` (without autoscaling) is refused too, since no
+# eviction could ever satisfy it and every node drain would block on the pod.
 podDisruptionBudget:
   # @schema
   # type: boolean
@@ -1129,7 +1131,7 @@ podDisruptionBudget:
   # type: [integer, "null"]
   # @schema
   # -- Maximum unavailable pods
-  maxUnavailable: 1
+  maxUnavailable: null
 
 # @schema
 # additionalProperties: true

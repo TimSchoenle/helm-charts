@@ -1,0 +1,41 @@
+suite: test service PodDisruptionBudgets
+templates:
+  - poddisruptionbudget.yaml
+values:
+  - ../ci/default.yaml
+tests:
+  # A truthiness test used to drop an explicit 0 and fall through to `minAvailable: 1`.
+  - it: emits an explicit maxUnavailable of zero as written
+    set:
+      services.sync.podDisruptionBudget.enabled: true
+      services.sync.replicaCount: 2
+      services.sync.podDisruptionBudget.maxUnavailable: 0
+    asserts:
+      - equal:
+          path: spec.maxUnavailable
+          value: 0
+      - notExists:
+          path: spec.minAvailable
+
+  - it: emits an explicit minAvailable of zero as written
+    set:
+      services.sync.podDisruptionBudget.enabled: true
+      services.sync.podDisruptionBudget.minAvailable: 0
+    asserts:
+      - equal:
+          path: spec.minAvailable
+          value: 0
+      - notExists:
+          path: spec.maxUnavailable
+
+  - it: carries only one of the two fields when both are set
+    set:
+      services.sync.podDisruptionBudget.enabled: true
+      services.sync.replicaCount: 3
+      services.sync.podDisruptionBudget.maxUnavailable: 1
+    asserts:
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+      - notExists:
+          path: spec.minAvailable

@@ -28,11 +28,16 @@ groups:
     rules:
       # Slot occupancy per virtual server. Recorded rather than written into the alert so the
       # number the alert fires on and the number an operator reads are the same one.
-      - record: namespace_virtualserver:ts3_slots_used:ratio
+      #
+      # `pod` is kept, although there is one pod per release, because the default scope is
+      # `release` and matches on `pod`: a series aggregated without it could never be selected
+      # by the alert below once the placeholder is swapped, and that alert would never fire. It
+      # also keeps two releases in one namespace from recording the same series twice.
+      - record: namespace_pod_virtualserver:ts3_slots_used:ratio
         expr: >-
-          sum by (namespace, virtualserver) (
+          sum by (namespace, pod, virtualserver) (
             ts3_serverinfo_clients_online{teamspeak_scope=~".*"})
-            / sum by (namespace, virtualserver) (
+            / sum by (namespace, pod, virtualserver) (
                 ts3_serverinfo_max_clients{teamspeak_scope=~".*"})
 
       # Failed ServerQuery commands, aggregated to the pod so the alert below carries a label its
@@ -122,7 +127,7 @@ groups:
       # Slots are licensed, so running out is a purchase rather than a scale-up, and the lead
       # time on that is the reason this warns well before the limit rather than at it.
       - alert: TeamSpeakSlotsNearlyFull
-        expr: namespace_virtualserver:ts3_slots_used:ratio{teamspeak_scope=~".*"} > 0.9
+        expr: namespace_pod_virtualserver:ts3_slots_used:ratio{teamspeak_scope=~".*"} > 0.9
         for: 15m
         labels:
           severity: warning

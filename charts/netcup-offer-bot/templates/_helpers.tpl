@@ -133,6 +133,32 @@ nothing — and a DSN is a credential to leave lying around.
 {{- if and (not $sentry.enabled) $sentry.dsn -}}
 {{- $messages = append $messages "  - telemetry.sentry.dsn is set while telemetry.sentry.enabled is false. No client is installed, so the DSN is neither projected into the pod nor written into the Secret and would sit in the release meaning nothing. Set `telemetry.sentry.enabled=true`, or clear the DSN." -}}
 {{- end -}}
+{{- /*
+  The schema caps nothing here, because a release without the volume, or on ReadWriteMany, could
+  run more pods. On a ReadWriteOnce claim it cannot: the second pod waits in ContainerCreating on
+  a Multi-Attach error for as long as the first one runs. `accessMode` only shapes a claim the
+  chart creates, so an `existingClaim` is judged by its own `spec.accessModes`, read from the
+  cluster; where that read finds nothing (offline render, `--dry-run=client`, claim not created
+  yet) the render is let through rather than refused on a mode the chart cannot know.
+*/ -}}
+{{- $data := .Values.persistence.data -}}
+{{- if and $data.enabled (gt (int .Values.replicaCount) 1) -}}
+{{- $rwo := false -}}
+{{- $what := "a ReadWriteOnce volume" -}}
+{{- if $data.existingClaim -}}
+{{- $claim := lookup "v1" "PersistentVolumeClaim" (include "common.namespace" .) $data.existingClaim -}}
+{{- $modes := dig "spec" "accessModes" list ($claim | default dict) -}}
+{{- if and $modes (not (has "ReadWriteMany" $modes)) -}}
+{{- $rwo = true -}}
+{{- $what = printf "the existing claim %q, which offers only %s" $data.existingClaim (join ", " $modes) -}}
+{{- end -}}
+{{- else if eq $data.accessMode "ReadWriteOnce" -}}
+{{- $rwo = true -}}
+{{- end -}}
+{{- if $rwo -}}
+{{- $messages = append $messages (printf "  - replicaCount is %d while persistence.data is %s, which a second pod cannot attach on another node. Leave the release at one replica, or use a ReadWriteMany volume (`persistence.data.accessMode: ReadWriteMany`, or an `existingClaim` that offers it)." (int .Values.replicaCount) $what) -}}
+{{- end -}}
+{{- end -}}
 {{- if $messages -}}
 {{- fail (printf "\n\nVALUES VALIDATION FAILED for chart %q:\n%s\n" .Chart.Name (join "\n" $messages)) -}}
 {{- end -}}

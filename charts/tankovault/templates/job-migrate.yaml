@@ -12,11 +12,18 @@ Not used when `bootstrap.migrate.mode` resolves to `initContainer`; see
 `tankovault.migrateMode` for why the bundled PostgreSQL forces that.
 */ -}}
 {{- if eq (include "tankovault.migrateMode" .) "job" }}
+{{- /*
+  As a hook the Job runs before the credentials Secret exists on a first install, so it reads the
+  hook-only copy `secret.yaml` renders for it, and only the keys the migration needs.
+*/}}
+{{- $hookSecret := include "tankovault.migrateHookSecret" . }}
 {{ include "tankovault.bootstrapJob" (dict
      "ctx" .
      "command" "migrate"
      "name" "migrate"
      "hook" "pre-install,pre-upgrade"
      "weight" "-5"
-     "ordering" .Values.bootstrap.migrate.ordering) }}
+     "ordering" .Values.bootstrap.migrate.ordering
+     "secretName" (ternary (include "tankovault.migrateHookSecretName" .) "" (not (empty $hookSecret)))
+     "secretKeys" (ternary (include "tankovault.migrateSecretKeys" . | fromYamlArray) list (not (empty $hookSecret)))) }}
 {{- end }}

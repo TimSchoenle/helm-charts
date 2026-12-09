@@ -236,3 +236,81 @@ tests:
             - containerPort: 9184
               name: metrics
               protocol: TCP
+
+  - it: renders an emptyDir data volume for more than one replica without persistence
+    template: deployment.yaml
+    set:
+      replicaCount: 2
+      persistence.data.enabled: false
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 2
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: data
+            emptyDir: {}
+      - notExists:
+          path: spec.template.spec.volumes[?(@.name == "data")].persistentVolumeClaim
+
+  # `accessMode` only shapes a claim the chart creates; an existing claim's mode is unknown
+  # offline, so the render goes through rather than being refused on a guess.
+  - it: does not judge an existing claim by the creation accessMode
+    template: deployment.yaml
+    set:
+      replicaCount: 2
+      persistence.data.existingClaim: shared-state
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 2
+
+  - it: refuses more than one replica on an existing claim that offers only ReadWriteOnce
+    template: deployment.yaml
+    set:
+      replicaCount: 2
+      persistence.data.existingClaim: shared-state
+    kubernetesProvider:
+      scheme:
+        "v1/PersistentVolumeClaim":
+          gvr:
+            version: "v1"
+            resource: "persistentvolumeclaims"
+          namespaced: true
+      objects:
+        - apiVersion: v1
+          kind: PersistentVolumeClaim
+          metadata:
+            name: shared-state
+            namespace: NAMESPACE
+          spec:
+            accessModes: [ReadWriteOnce]
+    asserts:
+      - failedTemplate:
+          errorPattern: 'the existing claim "shared-state", which offers only ReadWriteOnce'
+
+  - it: allows more than one replica on an existing claim that offers ReadWriteMany
+    template: deployment.yaml
+    set:
+      replicaCount: 2
+      persistence.data.existingClaim: shared-state
+    kubernetesProvider:
+      scheme:
+        "v1/PersistentVolumeClaim":
+          gvr:
+            version: "v1"
+            resource: "persistentvolumeclaims"
+          namespaced: true
+      objects:
+        - apiVersion: v1
+          kind: PersistentVolumeClaim
+          metadata:
+            name: shared-state
+            namespace: NAMESPACE
+          spec:
+            accessModes: [ReadWriteMany]
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 2

@@ -446,6 +446,28 @@ namespace={{ include "common.namespace" . | quote }}
 {{- end -}}
 
 {{/*
+The `job` matcher in `rules/*.yml`, rewritten for a release under `nameOverride`.
+
+The ServiceMonitor sets `job` from `app.kubernetes.io/name`, which is the chart name or
+`nameOverride`, and the committed rules match `job=~".*discord-alertmanager.*"`. Under a
+`nameOverride` that shares nothing with the chart name the Down alert would match nothing and the
+`absent()` alert would fire for as long as the release runs, so the matcher follows the name.
+It matches that name exactly (PromQL regexes are anchored), so a sibling release named `dam-2`
+in the same namespace cannot satisfy or trip `dam`'s alerts. A release without an override
+renders the committed expressions unchanged.
+
+As a list of `from`/`to` pairs for `common.prometheus.rules.prometheusRule`'s `replacements`.
+*/}}
+{{- define "discord-alertmanager.rules.replacements" -}}
+{{- $chart := .Chart.Name -}}
+{{- $name := include "common.name" . -}}
+{{- if ne $name $chart }}
+- from: {{ printf "job=~\".*%s.*\"" $chart | quote }}
+  to: {{ printf "job=~\"%s\"" (regexQuoteMeta $name | replace "\\" "\\\\") | quote }}
+{{- end }}
+{{- end -}}
+
+{{/*
 Refuse a render that could only produce a pod which crash-loops, a receiver that never delivers,
 or an object nothing will load.
 
@@ -578,6 +600,22 @@ cannot see inside one.
   `httproute.yaml`, and reporting them twice would put the same sentence in front of an operator
   under two different headings.
 */ -}}
+
+{{- /*
+  The PodDisruptionBudget, against the two ways it fails: an object the API server refuses, and
+  one it accepts that blocks every node drain. Only integer budgets are compared with the replica
+  count, and not under autoscaling, where the count is not the chart's to know.
+*/ -}}
+{{- $pdb := .Values.podDisruptionBudget | default dict -}}
+{{- if $pdb.enabled -}}
+{{- $min := $pdb.minAvailable -}}
+{{- $max := $pdb.maxUnavailable -}}
+{{- if and (not (kindIs "invalid" $min)) (not (kindIs "invalid" $max)) -}}
+{{- $messages = append $messages "  - podDisruptionBudget sets both minAvailable and maxUnavailable, and the API server refuses a budget carrying both. Set the one you do not want to `null`." -}}
+{{- else if and (not (kindIs "invalid" $min)) (not (kindIs "string" $min)) (not .Values.autoscaling.enabled) (gt (int $min) 0) (gt (int .Values.replicaCount) 0) (ge (int $min) (int .Values.replicaCount)) -}}
+{{- $messages = append $messages (printf "  - podDisruptionBudget.minAvailable is %d with replicaCount=%d, so no eviction can ever satisfy it and every node drain that reaches the pod blocks until someone deletes it by hand. Set `maxUnavailable: 1` and `minAvailable: null` instead, run more replicas, or leave the budget off." (int $min) (int .Values.replicaCount)) -}}
+{{- end -}}
+{{- end -}}
 
 {{- if $messages -}}
 {{- fail (printf "\n\nVALUES VALIDATION FAILED for chart %q:\n%s\n" .Chart.Name (join "\n" $messages)) -}}

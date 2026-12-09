@@ -5,6 +5,7 @@ Migration notes, newest first. Only the versions listed here need anything beyon
 
 | Version | Applies to | Step |
 |---|---|---|
+| [3.2.0](#320) | dashboards or rules of your own that read `namespace_virtualserver:ts3_slots_used:ratio` | read `namespace_pod_virtualserver:ts3_slots_used:ratio` instead |
 | [3.0.0](#300) | releases that set `metrics.dashboards.*` | rename the key to `metrics.dashboard` |
 | [3.0.0](#300) | releases that set `metrics.dashboards.annotations.grafana_folder` | set `metrics.dashboard.folder` instead |
 | [3.0.0](#300) | releases that set `metrics.prometheusRule.rules.*` | replace with the `disabledAlerts`, `severityOverrides`, `forOverrides` and `thresholds` presets |
@@ -12,6 +13,14 @@ Migration notes, newest first. Only the versions listed here need anything beyon
 
 The values contract is enforced by `values.schema.json`, so a key this major removed or renamed
 fails the render with the offending path named, rather than being silently ignored.
+
+## 3.2.0
+
+**`TeamSpeakSlotsNearlyFull` can fire again.** Its recording rule aggregated `pod` away, while the
+default `metrics.prometheusRule.scope: release` matches on `pod`, so the alert's selector never
+matched the recorded series and the alert could not fire. The recording now keeps `pod` and is
+renamed to `namespace_pod_virtualserver:ts3_slots_used:ratio` to say so. The chart's own alert
+follows; anything of your own that read the old name has to move to the new one.
 
 ## 3.0.0
 

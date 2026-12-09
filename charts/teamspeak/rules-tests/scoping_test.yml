@@ -72,12 +72,29 @@ tests:
       - series: 'ts3_serverinfo_max_clients{namespace="rules-test", pod="private-teamspeak-0", virtualserver="1"}'
         values: '100x30'
     promql_expr_test:
-      - expr: namespace_virtualserver:ts3_slots_used:ratio
+      - expr: namespace_pod_virtualserver:ts3_slots_used:ratio
         eval_time: 20m
         exp_samples:
           # Half full, not 74.5% — the neighbour contributes to neither side of the division.
-          - labels: 'namespace_virtualserver:ts3_slots_used:ratio{namespace="rules-test", virtualserver="1"}'
+          - labels: 'namespace_pod_virtualserver:ts3_slots_used:ratio{namespace="rules-test", pod="teamspeak-0", virtualserver="1"}'
             value: 0.5
       - expr: ALERTS{alertname="TeamSpeakSlotsNearlyFull"}
         eval_time: 20m
         exp_samples: []
+
+  # The positive half of the case above, and the one that matters: the alert reads a *recorded*
+  # series, and the release matcher swapped into it names `pod`. A recording that aggregated `pod`
+  # away matched nothing here, so the alert could never fire under the default scope — which an
+  # `exp_samples: []` assertion alone passes without noticing.
+  - interval: 1m
+    input_series:
+      - series: 'ts3_serverinfo_clients_online{namespace="rules-test", pod="teamspeak-0", virtualserver="1"}'
+        values: '95x30'
+      - series: 'ts3_serverinfo_max_clients{namespace="rules-test", pod="teamspeak-0", virtualserver="1"}'
+        values: '100x30'
+    promql_expr_test:
+      - expr: ALERTS{alertname="TeamSpeakSlotsNearlyFull", alertstate="firing"}
+        eval_time: 20m
+        exp_samples:
+          - labels: 'ALERTS{alertname="TeamSpeakSlotsNearlyFull", alertstate="firing", namespace="rules-test", pod="teamspeak-0", virtualserver="1", severity="warning"}'
+            value: 1

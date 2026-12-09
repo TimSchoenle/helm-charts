@@ -1,6 +1,6 @@
 # s3-bucket-perma-link
 
-![Version: 5.2.21](https://img.shields.io/badge/Version-5.2.21-informational?style=flat-square) ![AppVersion: 2.2.11](https://img.shields.io/badge/AppVersion-2.2.11-informational?style=flat-square)
+![Version: 5.3.0](https://img.shields.io/badge/Version-5.3.0-informational?style=flat-square) ![AppVersion: 2.2.11](https://img.shields.io/badge/AppVersion-2.2.11-informational?style=flat-square)
 
 This chart deploys a simple web server that provides permanent links to specific S3 bucket resources. It allows you to define static URL paths that always point to specific files in your S3 buckets.
 
@@ -649,7 +649,8 @@ policy pointing at the wrong Gateway looks correct and blocks everything.
 | server | object | `{"host":"0.0.0.0","port":8080}` | The listener the server binds, rendered under `server` in the mounted `config.toml`. |
 | server.host | string | `"0.0.0.0"` | Bind address (`server.host`). `0.0.0.0` is what makes the Service reach the listener. |
 | server.port | int | `8080` | Bind port (`server.port`). Also the container port, the Service target and what every probe and NetworkPolicy rule is written against. |
-| service | object | `{"port":80,"type":"ClusterIP"}` | The Service in front of the pods. `port` is what the Ingress and the HTTPRoute route to; the container listens on `server.port`. |
+| service | object | `{"annotations":{},"port":80,"type":"ClusterIP"}` | The Service in front of the pods. `port` is what the Ingress and the HTTPRoute route to; the container listens on `server.port`. |
+| service.annotations | object | `{}` | Annotations for the Service, merged with `commonAnnotations`. Values are rendered with `tpl`, as `commonAnnotations` are. |
 | service.port | int | `80` | Port that the Kubernetes Service will expose. Typically maps to `application.server.port`. |
 | service.type | string | `"ClusterIP"` | Kubernetes Service type that exposes the application. |
 | serviceAccount | object | `{"annotations":{},"automountToken":false,"create":true,"name":""}` | ServiceAccount the pods run under. `create: false` with no `name` means the `default` one. |

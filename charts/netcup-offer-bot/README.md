@@ -1,8 +1,13 @@
 # netcup-offer-bot
 
-![Version: 6.2.20](https://img.shields.io/badge/Version-6.2.20-informational?style=flat-square) ![AppVersion: 3.3.11](https://img.shields.io/badge/AppVersion-3.3.11-informational?style=flat-square)
+![Version: 7.0.0](https://img.shields.io/badge/Version-7.0.0-informational?style=flat-square) ![AppVersion: 3.3.11](https://img.shields.io/badge/AppVersion-3.3.11-informational?style=flat-square)
 
 This chart deploys the Netcup Offer Bot, which monitors https://www.netcup-sonderangebote.de/ RSS feed and sends notifications to Discord webhooks when new offers are available.
+
+> [!IMPORTANT]
+> **Upgrading an existing release?** Read
+> [UPGRADING.md](https://github.com/TimSchoenle/helm-charts/blob/main/charts/netcup-offer-bot/UPGRADING.md)
+> first.
 
 One replica, one webhook, one small volume. The bot polls the feed on a timer and posts new
 offers; everything else is defaults.
@@ -409,7 +414,7 @@ policy pointing at the wrong Gateway looks correct and blocks everything.
 | podSecurityContext.runAsUser | int | `1000` | User ID to run as |
 | podSecurityContextPreset | string | `"restricted"` | Pod security context baseline. `restricted` applies the Pod Security Standards restricted profile (`runAsNonRoot`, `seccompProfile: RuntimeDefault`, `fsGroupChangePolicy: OnRootMismatch`) on top of the identity fields below. |
 | priorityClassName | string | `""` | Optional Kubernetes PriorityClass name |
-| replicaCount | int | `1` | Number of replicas. The bot holds a ReadWriteOnce volume, so more than one replica will not schedule. |
+| replicaCount | int | `1` | Number of replicas. The bot holds a ReadWriteOnce volume by default, so the chart refuses more than one replica while `persistence.data` is enabled with that access mode. |
 | resources | object | `{"limits":{"memory":"20Mi"},"requests":{"cpu":"10m","memory":"15Mi"}}` | Requests and limits for the container, passed through to the pod spec unchanged. |
 | resources.limits | object | `{"memory":"20Mi"}` | Resource limits for the container. |
 | resources.limits.memory | string | `"20Mi"` | Maximum allowed memory usage. |
@@ -425,7 +430,7 @@ policy pointing at the wrong Gateway looks correct and blocks everything.
 | serviceAccount.create | bool | `true` | Whether to create a dedicated service account |
 | serviceAccount.name | string | `""` | Custom service account name (auto-generated if empty) |
 | strategy | object | `{}` | Deployment update strategy. Empty uses the Kubernetes default rolling update. |
-| telemetry | object | `{"logLevel":"info","sentry":{"attachStacktraces":true,"breadcrumbLevel":"info","captureLevel":"error","debug":false,"dsn":"","enabled":false,"environment":"","maxBreadcrumbs":100,"release":"","sampleRate":1,"serverName":"","shutdownTimeoutSecs":2,"tracesSampleRate":0}}` | Logging and error reporting. `log_level` is rendered under `telemetry` in `config.toml`; the Sentry DSN is a credential and goes to the Secret instead. Both are read once as the process boots rather than re-read from the mount, so a change here needs a restart — `configMount.rolloutOnChange` is what turns one into a rollout. |
+| telemetry | object | `{"logLevel":"info","sentry":{"attachStacktraces":true,"breadcrumbLevel":"info","captureLevel":"error","debug":false,"dsn":"","enabled":false,"environment":"","maxBreadcrumbs":100,"release":"","sampleRate":1,"serverName":"","shutdownTimeoutSecs":2,"tracesSampleRate":0}}` | Logging and error reporting. `log_level` is rendered under `telemetry` in `config.toml`; the Sentry DSN is a credential and goes to the Secret instead. Both are read once as the process boots rather than re-read from the mount, so a change here needs a restart; the Deployment's `checksum/*` pod annotations make every configuration change a rollout, which is what delivers it. |
 | telemetry.logLevel | string | `"info"` | Log level (`telemetry.log_level`). |
 | telemetry.sentry | object | `{"attachStacktraces":true,"breadcrumbLevel":"info","captureLevel":"error","debug":false,"dsn":"","enabled":false,"environment":"","maxBreadcrumbs":100,"release":"","sampleRate":1,"serverName":"","shutdownTimeoutSecs":2,"tracesSampleRate":0}` | Sentry error reporting and tracing. **Off**, and wholly inert while it is: no client, no panic hook and no layer is installed, and nothing leaves the process.  Two things the chart deliberately does not do for you. It never reads the DSN, so it cannot name the ingest host in the NetworkPolicies. The defaults do happen to cover it — `networkPolicy.egress.https` permits TCP/443 to `0.0.0.0/0` minus private space — but a deployment that narrowed `networkPolicy.egress.cidr`, turned `egress.https` off, or replaced the CIDR rule with `networkPolicy.cilium.egress.toFQDNs` has to name the endpoint itself, and getting that wrong is silent: an SDK that cannot reach its endpoint queues events and then discards them, so the project stays empty, which reads as "no errors". And it configures nothing inside Sentry — the project, its quota and its server-side data-scrubbing rules are yours. |
 | telemetry.sentry.attachStacktraces | bool | `true` | Attach a stack trace to events that carry none of their own (`telemetry.sentry.attach_stacktraces`). |

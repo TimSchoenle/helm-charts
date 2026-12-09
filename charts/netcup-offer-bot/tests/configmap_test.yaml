@@ -85,3 +85,19 @@ tests:
     asserts:
       - isKind:
           of: ConfigMap
+
+  # A second pod cannot attach a ReadWriteOnce claim on another node; it waits on Multi-Attach.
+  - it: refuses more than one replica on a ReadWriteOnce volume
+    set:
+      replicaCount: 2
+    asserts:
+      - failedTemplate:
+          errorPattern: 'replicaCount is 2 while persistence\.data is a ReadWriteOnce volume'
+
+  - it: allows more than one replica without the volume
+    set:
+      replicaCount: 2
+      persistence.data.enabled: false
+    asserts:
+      - isKind:
+          of: ConfigMap

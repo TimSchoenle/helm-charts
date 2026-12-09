@@ -34,6 +34,7 @@ tests:
 
   - it: stores the export key, the ledger key and the role's URL derived from externalDatabase.url
     template: secret.yaml
+    documentIndex: 0
     asserts:
       - equal:
           path: stringData.privacy__kek__keys__v1
@@ -203,6 +204,38 @@ tests:
                 app.kubernetes.io/name: tankovault-privacy
                 app.kubernetes.io/instance: RELEASE-NAME
             topologyKey: kubernetes.io/hostname
+
+  # The other half: without it a privacy pod rescheduled on its own lands wherever the scheduler
+  # likes and waits on a Multi-Attach error while api holds the volume on the old node. Preferred,
+  # because two required terms pointing at each other leave a fresh install unschedulable.
+  - it: lets privacy prefer the api's node while the volume is ReadWriteOnce
+    template: deployment.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-tankovault-privacy
+    asserts:
+      - equal:
+          path: spec.template.spec.affinity.podAffinity
+          value:
+            preferredDuringSchedulingIgnoredDuringExecution:
+              - weight: 100
+                podAffinityTerm:
+                  labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: tankovault-api
+                      app.kubernetes.io/instance: RELEASE-NAME
+                  topologyKey: kubernetes.io/hostname
+
+  - it: leaves privacy unconstrained on a ReadWriteMany volume
+    template: deployment.yaml
+    set:
+      privacy.blob.persistence.accessModes: [ReadWriteMany]
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-tankovault-privacy
+    asserts:
+      - notExists:
+          path: spec.template.spec.affinity.podAffinity
 
   - it: lets api schedule anywhere on a ReadWriteMany volume
     template: deployment.yaml

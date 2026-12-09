@@ -31,13 +31,27 @@ jobs:
     # RSA key). The runner image's gnupg only dearmors it.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # Read only: nothing in this job writes with `github.token`. The checkout is anonymous in
+    # effect, and every write — the releases, their assets and the `gh-pages` push — goes through
+    # the App token below as `CR_TOKEN`.
     permissions:
-      contents: write # to publish chart releases
+      contents: read
     steps:
+      # Blocking, because this is the job that holds the App key and the chart-signing key. The
+      # list is what the steps below reach: Helm from get.helm.sh, `just` and chart-releaser from
+      # GitHub release assets, the GitHub API and uploads host for the releases, and github.com
+      # for the tag fetch and the `gh-pages` push.
       - name: Harden Runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443
+            github.com:443
+            get.helm.sh:443
+            objects.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            uploads.github.com:443
 
       # No token and no persisted credentials: chart-releaser does not use the checkout's. It reads
       # tags and `gh-pages` anonymously from this public repository, and its push to `gh-pages`
@@ -63,6 +77,26 @@ jobs:
       # bundle a `common` missing `terrace-helm`.
       - name: Build the library charts' dependencies
         run: just deps-libraries
+
+      # The action downloads `cr` without verifying it and offers no input for a checksum, but it
+      # skips the download when `install_dir` already exists. So the tarball is fetched and checked
+      # against a pinned digest here, before the action runs, and the action finds it in place.
+      # The digest is the one chart-releaser publishes in the release's `checksums.txt`; bump it
+      # together with `CR_VERSION`.
+      - name: Install chart-releaser
+        env:
+          CR_VERSION: v1.10.1
+          CR_SHA256: ce46baf9975d10193b7070b2b7406750c3f664181e36df3f3bbb4a00be40dc1b
+          CR_DIR: ${{ runner.temp }}/cr
+        run: |
+          set -euo pipefail
+          tarball="${RUNNER_TEMP}/cr.tar.gz"
+          curl -sSfLo "${tarball}" \
+            "https://github.com/helm/chart-releaser/releases/download/${CR_VERSION}/chart-releaser_${CR_VERSION#v}_linux_amd64.tar.gz"
+          echo "${CR_SHA256}  ${tarball}" | sha256sum --check --strict
+          mkdir -p "${CR_DIR}"
+          tar -xzf "${tarball}" -C "${CR_DIR}" cr
+          rm -f "${tarball}"
 
       # Scoped to what the token does here: chart-releaser creates a release per chart, uploads the
       # packaged chart to it and pushes `index.yaml` to gh-pages. The bot identity lookup reads a
@@ -134,12 +168,13 @@ jobs:
           printf '%s\n' "${key}" | gpg --batch --dearmor > ~/.gnupg/pubring.gpg
 
       # `version` is stated rather than left to the action's default, so moving the action's pin
-      # cannot move the `cr` binary with it unnoticed. The action downloads that release over HTTPS
-      # without verifying a checksum; it offers no input for one.
+      # cannot move the `cr` binary with it unnoticed. It names the same release the step above
+      # verified; `install_dir` is what makes the action use that binary instead of its own download.
       - name: Run chart-releaser
         uses: helm/chart-releaser-action@92c6b97fa9f664492a2592e0d1d80bc6bf378957 # v1.9.0
         with:
           version: v1.10.1
+          install_dir: ${{ runner.temp }}/cr
           config: ./.github/configs/cr.yaml
         env:
           CR_TOKEN: ${{ steps.generate_token.outputs.token }}

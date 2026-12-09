@@ -4,6 +4,11 @@
 
 This chart deploys the Netcup Offer Bot, which monitors https://www.netcup-sonderangebote.de/ RSS feed and sends notifications to Discord webhooks when new offers are available.
 
+> [!IMPORTANT]
+> **Upgrading an existing release?** Read
+> [UPGRADING.md](https://github.com/TimSchoenle/helm-charts/blob/main/charts/netcup-offer-bot/UPGRADING.md)
+> first.
+
 One replica, one webhook, one small volume. The bot polls the feed on a timer and posts new
 offers; everything else is defaults.
 

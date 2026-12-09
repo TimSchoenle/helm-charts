@@ -4,6 +4,11 @@
 
 A Helm chart for deploying the Cloudflare Access Webhook Redirect service. This service acts as an authentication proxy that validates requests using Cloudflare Access Service Auth tokens before forwarding them to target backend services.
 
+> [!IMPORTANT]
+> **Upgrading an existing release?** Read
+> [UPGRADING.md](https://github.com/TimSchoenle/helm-charts/blob/main/charts/cloudflare-access-webhook-redirect/UPGRADING.md)
+> first.
+
 Use it in front of a webhook receiver or an internal API that has no authentication of its
 own: only the paths and methods you declare are forwarded, and each one is validated against
 Cloudflare Access before it reaches the backend.
@@ -617,7 +622,7 @@ policy pointing at the wrong Gateway looks correct and blocks everything.
 | nodeSelector | object | `{}` | Node selector labels for scheduling |
 | podAnnotations | object | `{}` | Additional annotations for the Pod metadata |
 | podAntiAffinity | string | `""` | Shorthand for spreading replicas across nodes. `soft` prefers, `hard` requires. Ignored when `affinity` is set. |
-| podDisruptionBudget | object | `{"enabled":false,"maxUnavailable":null,"minAvailable":1}` | PodDisruptionBudget for the pods. Set exactly one of `minAvailable` and `maxUnavailable`; the API server refuses a budget carrying both, and the chart refuses one with neither. A `minAvailable` at or above `replicaCount` (without autoscaling) is refused too, since no eviction could ever satisfy it and every node drain would block on the pod. |
+| podDisruptionBudget | object | `{"enabled":false,"maxUnavailable":null,"minAvailable":1}` | PodDisruptionBudget for the pods. Set exactly one of `minAvailable` and `maxUnavailable`; the API server refuses a budget carrying both. With both `null` the chart renders `maxUnavailable: 1`. A `minAvailable` at or above `replicaCount` (without autoscaling) is refused too, since no eviction could ever satisfy it and every node drain would block on the pod. |
 | podDisruptionBudget.enabled | bool | `false` | Enable PodDisruptionBudget |
 | podDisruptionBudget.maxUnavailable | string | `nil` | Maximum unavailable pods |
 | podDisruptionBudget.minAvailable | int | `1` | Minimum available pods |

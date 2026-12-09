@@ -686,3 +686,30 @@ paperless_ngx_scope=~".*"
 {{- printf "namespace=%q" (include "common.namespace" .) -}}
 {{- end -}}
 {{- end -}}
+
+{{/*
+The name matchers in `rules/*.yml`, rewritten for a release whose objects are not named after the
+chart.
+
+The committed rules find this release's objects by name — `deployment=~".*paperless-ngx.*"`,
+`label_app_kubernetes_io_name="paperless-ngx"` — which holds for every release until
+`nameOverride` or `fullnameOverride` renames them. Left as written, the availability alerts would
+then match nothing and the `absent()` alerts would fire for as long as the release runs. Each
+pair is emitted only when the override actually moves the name away from the chart's, so a
+default release renders the committed expressions unchanged.
+
+As a list of `from`/`to` pairs for `common.prometheus.rules.prometheusRule`'s `replacements`.
+*/}}
+{{- define "paperless-ngx.rules.replacements" -}}
+{{- $chart := .Chart.Name -}}
+{{- $fullname := include "common.fullname" . -}}
+{{- $name := include "common.name" . -}}
+{{- if not (contains $chart $fullname) }}
+- from: {{ printf "=~\".*%s" $chart | quote }}
+  to: {{ printf "=~\".*%s" (regexQuoteMeta $fullname | replace "\\" "\\\\") | quote }}
+{{- end }}
+{{- if ne $name $chart }}
+- from: {{ printf "label_app_kubernetes_io_name=%q" $chart | quote }}
+  to: {{ printf "label_app_kubernetes_io_name=%q" $name | quote }}
+{{- end }}
+{{- end -}}

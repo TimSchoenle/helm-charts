@@ -5,6 +5,7 @@ Migration notes, newest first. Only the versions listed here need anything beyon
 
 | Version | Applies to | Step |
 |---|---|---|
+| [2.4.0](#240) | releases that set `networkPolicy.egress.https` | optionally move it to `networkPolicy.egress.https.enabled`; the plain boolean still works but prints a coalesce warning |
 | [2.3.33](#2333) | releases that set `tika.gotenberg.allowList` | anchor every entry with `^` |
 | [2.0.0](#200) | releases that set any `resourcesPreset` | replace it with the `resources` block it stood for |
 | [2.0.0](#200) | releases that set `networkPolicy.{ingress,egress}.extraRules` | rename to `networkPolicy.{extraIngress,extraEgress}` |
@@ -12,6 +13,20 @@ Migration notes, newest first. Only the versions listed here need anything beyon
 
 The values contract is enforced by `values.schema.json`, so a key a new major removed or renamed
 fails the render with the offending path named, rather than being silently ignored.
+
+## 2.4.0
+
+**`networkPolicy.egress.https` is a table.** The common library declares the key as a table, and
+Helm printed `cannot overwrite table with non table for common.networkPolicy.egress.https` on
+every render because this chart's default was a plain boolean. The default is now
+`https: {enabled: false}`. A release that sets `networkPolicy.egress.https: true` keeps working
+unchanged; set `networkPolicy.egress.https.enabled: true` instead to silence the warning.
+
+Also in this version, needing nothing from you: with network policies on, the bundled PostgreSQL
+and Valkey now admit the backup pod, which previously hung on its first connection until
+`activeDeadlineSeconds`; and the alerting rules follow `nameOverride` and `fullnameOverride`,
+under which the availability alerts used to match nothing and the `absent()` alerts fired
+permanently.
 
 ## 2.3.33
 

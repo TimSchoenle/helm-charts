@@ -82,6 +82,58 @@ tests:
           path: spec.groups[0].rules[0].expr
           pattern: 'paperless_ngx_scope=~".\*"'
 
+  # The rules find the release's objects by name. A name override that moves the objects away from
+  # the chart name has to move the matchers with them, or the availability alerts match nothing and
+  # the absent() alerts fire permanently.
+  - it: follows nameOverride into the rules' name matchers
+    set:
+      metrics.prometheusRule.enabled: true
+      nameOverride: docs
+    capabilities:
+      apiVersions:
+        - monitoring.coreos.com/v1
+    release:
+      name: rel
+    template: prometheusrule.yaml
+    asserts:
+      - matchRegex:
+          path: spec.groups[0].rules[0].expr
+          pattern: 'deployment=~"\.\*rel-docs\.\*"'
+      - matchRegex:
+          path: spec.groups[0].rules[0].expr
+          pattern: 'label_app_kubernetes_io_name="docs"'
+      - notMatchRegex:
+          path: spec.groups[0].rules[0].expr
+          pattern: 'paperless-ngx'
+
+  - it: follows fullnameOverride into the rules' name matchers
+    set:
+      metrics.prometheusRule.enabled: true
+      fullnameOverride: docs
+    capabilities:
+      apiVersions:
+        - monitoring.coreos.com/v1
+    template: prometheusrule.yaml
+    asserts:
+      - matchRegex:
+          path: spec.groups[0].rules[0].expr
+          pattern: 'deployment=~"\.\*docs\.\*"'
+      - matchRegex:
+          path: spec.groups[0].rules[0].expr
+          pattern: 'label_app_kubernetes_io_name="paperless-ngx"'
+
+  - it: leaves the name matchers as committed without an override
+    set:
+      metrics.prometheusRule.enabled: true
+    capabilities:
+      apiVersions:
+        - monitoring.coreos.com/v1
+    template: prometheusrule.yaml
+    asserts:
+      - matchRegex:
+          path: spec.groups[0].rules[0].expr
+          pattern: 'deployment=~"\.\*paperless-ngx\.\*"'
+
   - it: ships the dashboard for the Grafana sidecar to find
     set:
       metrics.dashboard.enabled: true

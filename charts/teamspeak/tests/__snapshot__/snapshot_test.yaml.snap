@@ -751,11 +751,11 @@ matches the committed snapshot with observability and network policies on:
           name: teamspeak-recording
           rules:
             - expr: |-
-                sum by (namespace, virtualserver) (
+                sum by (namespace, pod, virtualserver) (
                   ts3_serverinfo_clients_online{namespace="NAMESPACE", pod=~"RELEASE-NAME-teamspeak-.*"})
-                  / sum by (namespace, virtualserver) (
+                  / sum by (namespace, pod, virtualserver) (
                       ts3_serverinfo_max_clients{namespace="NAMESPACE", pod=~"RELEASE-NAME-teamspeak-.*"})
-              record: namespace_virtualserver:ts3_slots_used:ratio
+              record: namespace_pod_virtualserver:ts3_slots_used:ratio
             - expr: |-
                 sum by (namespace, pod) (
                   increase(ts3_client_commands_failed_total{namespace="NAMESPACE", pod=~"RELEASE-NAME-teamspeak-.*"}[15m]))
@@ -800,7 +800,7 @@ matches the committed snapshot with observability and network policies on:
               annotations:
                 description: 'Most of the slot limit is in use, and clients are turned away outright once it is reached rather than queued. Raise `virtualServer.maxClients` if the licence has room, or raise the licence. The dashboard''s "Clients" panel separates voice clients from query clients, which matters here: a query client from a monitoring integration occupies no slot but does show up in the client count.'
                 summary: TeamSpeak virtual server {{ $labels.virtualserver }} is nearly full
-              expr: namespace_virtualserver:ts3_slots_used:ratio{namespace="NAMESPACE", pod=~"RELEASE-NAME-teamspeak-.*"} > 0.9
+              expr: namespace_pod_virtualserver:ts3_slots_used:ratio{namespace="NAMESPACE", pod=~"RELEASE-NAME-teamspeak-.*"} > 0.9
               for: 15m
               labels:
                 severity: warning

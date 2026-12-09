@@ -163,8 +163,12 @@ configVolume (optional, the pod volume holding its `config.toml`; defaults to `c
   readOnly: true
 {{- end -}}
 
+{{/*
+Args: ctx (root), secretName (optional, the Secret to project from instead of the chart's own),
+keys (optional, the keys to project; defaults to `tankovault.bootstrapSecretKeys`).
+*/}}
 {{- define "tankovault.bootstrapVolumes" -}}
-{{- $ctx := . -}}
+{{- $ctx := .ctx -}}
 - name: config
   configMap:
     name: {{ include "common.fullname" $ctx }}-bootstrap-config
@@ -174,7 +178,8 @@ configVolume (optional, the pod volume holding its `config.toml`; defaults to `c
     sources:
       {{- include "tankovault.secretSources" (dict
             "ctx" $ctx
-            "keys" (include "tankovault.bootstrapSecretKeys" $ctx | fromYamlArray)
+            "keys" (.keys | default (include "tankovault.bootstrapSecretKeys" $ctx | fromYamlArray))
+            "secretName" .secretName
           ) | nindent 6 }}
 {{- end -}}
 
@@ -259,7 +264,8 @@ fallback are never reached and two renders of the same values agree byte for byt
 
 Emitted at column zero and re-indented by the caller, so the nesting lives in one place.
 
-Args: ctx (root), command, name (container name).
+Args: ctx (root), command, name (container name), secretName and secretKeys (optional, see
+`tankovault.bootstrapVolumes`).
 */}}
 {{- define "tankovault.bootstrapPodTemplate" -}}
 {{- $root := .ctx -}}
@@ -295,7 +301,11 @@ spec:
   volumes:
     {{- include "common.volumes" (dict
           "ctx" $ctx
-          "volumes" (include "tankovault.bootstrapVolumes" $root | fromYamlArray)
+          "volumes" (include "tankovault.bootstrapVolumes" (dict
+                "ctx" $root
+                "secretName" .secretName
+                "keys" .secretKeys
+              ) | fromYamlArray)
         ) | nindent 4 }}
 {{- end -}}
 
@@ -318,12 +328,13 @@ the deadlock this mode exists to avoid. Deliberately no `ttlSecondsAfterFinished
 completed Job whose name is stable is precisely what makes the next sync run it again.
 
 Args: ctx (root), command, name (resource name suffix), hook, weight,
-      ordering (optional, `helmHook` or `argoSyncWave`).
+      ordering (optional, `helmHook` or `argoSyncWave`),
+      secretName and secretKeys (optional, see `tankovault.bootstrapVolumes`).
 */}}
 {{- define "tankovault.bootstrapJob" -}}
 {{- $root := .ctx -}}
 {{- $ordering := .ordering | default "helmHook" -}}
-{{- $podTemplate := include "tankovault.bootstrapPodTemplate" (dict "ctx" $root "command" .command "name" .name) -}}
+{{- $podTemplate := include "tankovault.bootstrapPodTemplate" (dict "ctx" $root "command" .command "name" .name "secretName" .secretName "secretKeys" .secretKeys) -}}
 {{- $name := include "common.fullname.suffixed" (dict "ctx" $root "suffix" .name) -}}
 {{- if eq $ordering "argoSyncWave" -}}
 {{- $name = include "common.fullname.hashed" (dict "ctx" $root "suffix" .name "content" $podTemplate) -}}

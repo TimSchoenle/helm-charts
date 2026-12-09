@@ -10,6 +10,9 @@ MUST be called at most once per rendered document — the fallbacks are random, 
 in the same document would yield a different value. Everything that needs one therefore goes
 through `tankovault.secretData`, which resolves each into a variable exactly once.
 
+The Secret it reads is `tankovault.chartSecretName`, and, while that does not exist yet, the hook
+Secret chart versions before 11.0.0 rendered under `tankovault.legacySecretName`.
+
 Note `helm template` has no cluster to look up, so a generated credential renders differently on
 every invocation. Every `ci/` and test values file sets them explicitly for that reason.
 
@@ -24,8 +27,16 @@ firstInstallOnly (optional).
 */}}
 {{- define "tankovault.rememberedSecret" -}}
 {{- $ctx := .ctx -}}
-{{- $name := include "common.fullname" $ctx -}}
-{{- $existing := lookup "v1" "Secret" (include "common.namespace" $ctx) $name -}}
+{{- $namespace := include "common.namespace" $ctx -}}
+{{- $existing := lookup "v1" "Secret" $namespace (include "tankovault.chartSecretName" $ctx) -}}
+{{- if not $existing -}}
+{{- /*
+  Chart versions before 11.0.0 kept the credentials in a hook Secret named after the release.
+  Nothing deletes it on upgrade, so it is read as a fallback: that is what carries every
+  generated credential across into the release-managed Secret on the first upgrade.
+*/ -}}
+{{- $existing = lookup "v1" "Secret" $namespace (include "tankovault.legacySecretName" $ctx) -}}
+{{- end -}}
 {{- if and $existing $existing.data (hasKey $existing.data .key) -}}
 {{- index $existing.data .key | b64dec -}}
 {{- else if and .firstInstallOnly $existing -}}
@@ -441,7 +452,54 @@ deployment can keep every credential out of `helm get values` entirely.
 The name of the Secret holding the chart-managed credentials.
 */}}
 {{- define "tankovault.secretName" -}}
-{{- default (include "common.fullname" .) .Values.existingSecret -}}
+{{- default (include "tankovault.chartSecretName" .) .Values.existingSecret -}}
+{{- end -}}
+
+{{/*
+The name of the Secret this chart renders, when it renders one.
+
+Not the release's fullname, which is what the credentials Secret was called while it was a Helm
+hook (before 11.0.0). Helm refuses to adopt an existing object that lacks its release-ownership
+annotations, and a hook object never has them, so turning that Secret into a release resource
+under the same name would fail every upgrade with "exists and cannot be imported into the current
+release". A new name sidesteps that without a manual step; `tankovault.rememberedSecret` reads the
+old one as a fallback.
+*/}}
+{{- define "tankovault.chartSecretName" -}}
+{{- include "common.fullname.suffixed" (dict "ctx" . "suffix" "credentials") -}}
+{{- end -}}
+
+{{/*
+The name the credentials Secret had before 11.0.0, when it was a `pre-install,pre-upgrade` hook.
+Read only, by `tankovault.rememberedSecret`; nothing renders it any more.
+*/}}
+{{- define "tankovault.legacySecretName" -}}
+{{- include "common.fullname" . -}}
+{{- end -}}
+
+{{/*
+The Secret the `pre-install,pre-upgrade` migration Job reads its database URL from, when the chart
+renders one.
+
+The migration hook runs before Helm applies any of the release's own resources, so on a first
+install the credentials Secret does not exist yet when the Job starts. A second, hook-only Secret
+carrying just the keys the migration reads covers that moment. It is deleted once the hook
+succeeds; the credentials Secret itself is never deleted and recreated, so an interrupted upgrade
+cannot lose a generated credential.
+
+Empty when there is nothing to render it for: another ordering or mode, an `existingSecret`, or
+a database URL that comes from `externalDatabase.existingSecret`.
+*/}}
+{{- define "tankovault.migrateHookSecret" -}}
+{{- if and (eq (include "tankovault.migrateMode" .) "job") (eq .Values.bootstrap.migrate.ordering "helmHook") (include "tankovault.createSecret" .) -}}
+{{- if not .Values.externalDatabase.existingSecret -}}
+true
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "tankovault.migrateHookSecretName" -}}
+{{- include "common.fullname.suffixed" (dict "ctx" . "suffix" "migrate-credentials") -}}
 {{- end -}}
 
 {{/*
@@ -497,6 +555,8 @@ switch on with no DSN and no existing Secret to have carried one.
 Args: ctx, service (a service key), or `keys` for a caller with its own key list. The internal
 and per-service NATS projections are derived from the service and so appear only in the first
 form; the bootstrap steps that pass `keys` are not internal peers and speak to NATS not at all.
+`secretName` (optional) replaces the chart's Secret as the source of those keys; the migration
+hook uses it for `tankovault.migrateHookSecretName`.
 */}}
 {{- define "tankovault.secretSources" -}}
 {{- $ctx := .ctx -}}
@@ -566,7 +626,7 @@ mapped onto the same `nats__url` path, so no pod ever holds another service's br
 {{- end -}}
 {{- if and $items (or $ctx.Values.existingSecret (include "tankovault.createSecret" $ctx)) }}
 - secret:
-    name: {{ include "tankovault.secretName" $ctx }}
+    name: {{ .secretName | default (include "tankovault.secretName" $ctx) }}
     optional: true
     items:
       {{- range $item := $items }}

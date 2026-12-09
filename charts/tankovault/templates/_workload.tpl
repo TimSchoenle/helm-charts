@@ -385,10 +385,17 @@ metadata:
     {{- . | nindent 4 }}
   {{- end }}
 spec:
-  {{- if $pdb.maxUnavailable }}
+  {{- /*
+    Tested for null rather than for truth, so an explicit `0` is emitted as written instead of
+    falling through to the other field. `maxUnavailable` wins when both are set, which keeps the
+    one-field-only object the API server requires.
+  */}}
+  {{- if not (kindIs "invalid" $pdb.maxUnavailable) }}
   maxUnavailable: {{ $pdb.maxUnavailable }}
+  {{- else if not (kindIs "invalid" $pdb.minAvailable) }}
+  minAvailable: {{ $pdb.minAvailable }}
   {{- else }}
-  minAvailable: {{ $pdb.minAvailable | default 1 }}
+  minAvailable: 1
   {{- end }}
   selector:
     matchLabels:

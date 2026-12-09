@@ -4,10 +4,11 @@
 # capacity during an upgrade rather than anything about multi-node behaviour.
 #
 # `ct install --upgrade` installs the previous chart revision and then upgrades the release in
-# place. Every chart-version bump rewrites `helm.sh/chart` and `app.kubernetes.io/version` in the
-# pod labels, so the upgrade rolls *every* workload at once — for the tankovault chart's
-# `bundled-datastores-values.yaml` fixture that is twelve of them, including the PostgreSQL and
-# NATS StatefulSets. The fixture's steady state is ~2700m of CPU requests and a default 25%
+# place. An `appVersion` bump rewrites `app.kubernetes.io/version` in the pod labels of every
+# workload that carries it (`helm.sh/chart` stays off pod labels), and a version-bumping PR also
+# moves image digests and configuration checksums, so the upgrade rolls *every* workload at once —
+# for the tankovault chart's `bundled-datastores-values.yaml` fixture that is twelve of them,
+# including the PostgreSQL and NATS StatefulSets. The fixture's steady state is ~2700m of CPU requests and a default 25%
 # rolling-update surge asks for roughly 1700m on top, against the ~3250m a single kind node on a
 # 4-core runner has to give.
 #

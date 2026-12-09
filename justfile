@@ -67,6 +67,14 @@ helm_unittest_version := "1.3.0"
 # renovate: datasource=github-tags depName=dadav/helm-schema
 helm_schema_version := "0.18.1"
 
+# SHA-256 of each plugin's linux/amd64 binary as `just plugins` leaves it installed: the CI
+# platform. Neither plugin publishes provenance, so Helm 4's signature check has to be turned off
+# (see `plugins`), and their install hooks check the binary only against a checksum file from the
+# same release. These pins are what ties the binary to a reviewed value. A version bump has to
+# update the matching digest, or `just plugins` fails on linux/amd64.
+helm_unittest_sha256 := "0b1046a3350c39871314acb74ae66dfc036d36a0145d090119376ef3874ffe01"
+helm_schema_sha256 := "d51a9914169b1d7bdcab3379f4d439b2e6e0c4fa83b0a0f3ea5f196cc50b0bf6"
+
 # Helm itself, for `resolve_helm`'s container fallback below. Mirrors the `helm-version` input
 # `.github/actions/setup-toolchain/action.yaml` pins for the runner — kept in step by hand, the
 # same way `target_branch` further down is kept in step with `ct.yaml`, because the two are read by
@@ -321,6 +329,20 @@ plugins:
 
     helm plugin install https://github.com/dadav/helm-schema \
       --version '{{ helm_schema_version }}' ${verify_args[@]+"${verify_args[@]}"}
+
+    # The install hooks have already run by now, so this detects a tampered binary rather than
+    # preventing its hook from running. That is the property that matters for these jobs: they
+    # hold no secrets, and what must not happen is a substituted test runner turning a gate green.
+    # Only linux/amd64 is pinned; elsewhere the check is skipped with a note.
+    if [ "$(uname -s)" != Linux ] || [ "$(uname -m)" != x86_64 ]; then
+      echo "note: plugin binary digests are pinned for linux/amd64 only; not verified on $(uname -s)/$(uname -m)" >&2
+      exit 0
+    fi
+    plugins="$(helm env HELM_PLUGINS)"
+    {
+      echo '{{ helm_unittest_sha256 }}  '"${plugins}/helm-unittest/untt-linux-amd64"
+      echo '{{ helm_schema_sha256 }}  '"${plugins}/helm-schema/bin/helm-schema"
+    } | sha256sum --check --strict
 
 # Report the installed toolchain.
 [group('meta')]

@@ -18,17 +18,17 @@ tests:
       - series: 'ts3_serverinfo_max_clients{namespace="rules-test", pod="teamspeak-0", virtualserver="1"}'
         values: '100x30'
     promql_expr_test:
-      # `pod` is aggregated away on purpose: the question is how full the virtual server is, and
-      # the level prefix says exactly which labels survive.
-      - expr: namespace_virtualserver:ts3_slots_used:ratio
+      # `pod` survives the aggregation so the release scope can still select the series; the
+      # level prefix says exactly which labels do.
+      - expr: namespace_pod_virtualserver:ts3_slots_used:ratio
         eval_time: 20m
         exp_samples:
-          - labels: 'namespace_virtualserver:ts3_slots_used:ratio{namespace="rules-test", virtualserver="1"}'
+          - labels: 'namespace_pod_virtualserver:ts3_slots_used:ratio{namespace="rules-test", pod="teamspeak-0", virtualserver="1"}'
             value: 0.95
       - expr: ALERTS{alertname="TeamSpeakSlotsNearlyFull", alertstate="firing"}
         eval_time: 20m
         exp_samples:
-          - labels: 'ALERTS{alertname="TeamSpeakSlotsNearlyFull", alertstate="firing", namespace="rules-test", virtualserver="1", severity="warning"}'
+          - labels: 'ALERTS{alertname="TeamSpeakSlotsNearlyFull", alertstate="firing", namespace="rules-test", pod="teamspeak-0", virtualserver="1", severity="warning"}'
             value: 1
 
   # A busy virtual server beside a quiet one. Summing across the two would read as 55% full and
@@ -48,7 +48,7 @@ tests:
       - expr: ALERTS{alertname="TeamSpeakSlotsNearlyFull", alertstate="firing"}
         eval_time: 20m
         exp_samples:
-          - labels: 'ALERTS{alertname="TeamSpeakSlotsNearlyFull", alertstate="firing", namespace="rules-test", virtualserver="1", severity="warning"}'
+          - labels: 'ALERTS{alertname="TeamSpeakSlotsNearlyFull", alertstate="firing", namespace="rules-test", pod="teamspeak-0", virtualserver="1", severity="warning"}'
             value: 1
 
   # Exactly at the threshold. `> 0.9` and not `>=`, so ninety of a hundred is not yet an alert —

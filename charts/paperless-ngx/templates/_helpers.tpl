@@ -686,3 +686,49 @@ paperless_ngx_scope=~".*"
 {{- printf "namespace=%q" (include "common.namespace" .) -}}
 {{- end -}}
 {{- end -}}
+
+{{/*
+The name matchers in `rules/*.yml`, rewritten for a release whose objects are not named after the
+chart.
+
+The committed rules find this release's objects by name — `deployment=~".*paperless-ngx.*"`,
+`label_app_kubernetes_io_name="paperless-ngx"` — which holds for every release until
+`nameOverride` or `fullnameOverride` renames them. Left as written, the availability alerts would
+then match nothing and the `absent()` alerts would fire for as long as the release runs. Each
+pair is emitted only when the override actually moves the name away from the chart's, or when an
+`existingClaim` has to join the PVC matcher, so a default release renders the committed
+expressions unchanged.
+
+As a list of `from`/`to` pairs for `common.prometheus.rules.prometheusRule`'s `replacements`.
+*/}}
+{{- define "paperless-ngx.rules.replacements" -}}
+{{- $chart := .Chart.Name -}}
+{{- $fullname := include "common.fullname" . -}}
+{{- $name := include "common.name" . -}}
+{{- /*
+  An `existingClaim` keeps the operator's name, which neither the chart name nor the fullname
+  need appear in, and an operator's claim rarely carries `app.kubernetes.io/name` for the label
+  branch of the volume rule to find. Those claims are added to the PVC matcher by exact name.
+  This pair comes first: the general fullname pair below would otherwise rewrite the same matcher.
+*/ -}}
+{{- $claims := list -}}
+{{- range $volume := list "media" "data" "consume" "export" -}}
+{{- $p := index $.Values.persistence $volume -}}
+{{- if and $p.enabled $p.existingClaim -}}
+{{- $claims = append $claims (regexQuoteMeta $p.existingClaim) -}}
+{{- end -}}
+{{- end -}}
+{{- if $claims }}
+{{- $base := ternary (printf ".*%s.*" $chart) (printf ".*%s.*" (regexQuoteMeta $fullname)) (contains $chart $fullname) }}
+- from: {{ printf "persistentvolumeclaim=~\".*%s.*\"" $chart | quote }}
+  to: {{ printf "persistentvolumeclaim=~\"%s|%s\"" $base (join "|" ($claims | uniq)) | replace "\\" "\\\\" | quote }}
+{{- end }}
+{{- if not (contains $chart $fullname) }}
+- from: {{ printf "=~\".*%s" $chart | quote }}
+  to: {{ printf "=~\".*%s" (regexQuoteMeta $fullname | replace "\\" "\\\\") | quote }}
+{{- end }}
+{{- if ne $name $chart }}
+- from: {{ printf "label_app_kubernetes_io_name=%q" $chart | quote }}
+  to: {{ printf "label_app_kubernetes_io_name=%q" $name | quote }}
+{{- end }}
+{{- end -}}

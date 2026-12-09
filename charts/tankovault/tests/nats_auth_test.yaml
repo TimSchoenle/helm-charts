@@ -75,7 +75,7 @@ tests:
             name: TANKOVAULT_NATS_PASSWORD_NOTIFIER
             valueFrom:
               secretKeyRef:
-                name: RELEASE-NAME-tankovault
+                name: RELEASE-NAME-tankovault-credentials
                 key: nats__password__notifier
       - lengthEqual:
           path: spec.template.spec.containers[0].env
@@ -85,6 +85,7 @@ tests:
 
   - it: stores each user's password and the URL built from it, and no shared URL
     template: secret.yaml
+    documentIndex: 0
     asserts:
       - exists:
           path: stringData.nats__password__control_plane
@@ -103,6 +104,7 @@ tests:
     # The server checks the password key, the service presents the URL: the two must carry the
     # same value. Fixed through the override so the assertion can name it.
     template: secret.yaml
+    documentIndex: 0
     set:
       nats.auth.passwords.worker: Wpassword0123
     asserts:
@@ -113,8 +115,9 @@ tests:
           path: stringData.nats__url__worker
           value: nats://worker:Wpassword0123@RELEASE-NAME-tankovault-nats:4222
 
-  - it: remembers a generated password across upgrades
+  - it: remembers a generated password across upgrades, from the pre-11.0.0 hook Secret too
     template: secret.yaml
+    documentIndex: 0
     kubernetesProvider:
       scheme:
         "v1/Secret":
@@ -198,9 +201,11 @@ tests:
           path: stringData.nats__url
           value: nats://RELEASE-NAME-tankovault-nats:4222
         template: secret.yaml
+        documentIndex: 0
       - notExists:
           path: stringData.nats__password__api
         template: secret.yaml
+        documentIndex: 0
 
   - it: refuses a per-service Secret next to the generated users
     # `tankovault.validateValues` runs from serviceaccount.yaml, like every other refusal.

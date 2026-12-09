@@ -127,7 +127,7 @@ tests:
   # destination", including the cloud metadata endpoint.
   - it: carves the metadata endpoint out of internet egress
     set:
-      networkPolicy.egress.https: true
+      networkPolicy.egress.https.enabled: true
       networkPolicy.egress.smtp: true
     template: networkpolicy.yaml
     documentIndex: 0
@@ -272,7 +272,7 @@ tests:
   - it: observes the lookups an FQDN rule is matched against without further configuration
     set:
       networkPolicy.engine: cilium
-      networkPolicy.egress.https: true
+      networkPolicy.egress.https.enabled: true
       networkPolicy.cilium.egress.toFQDNs:
         - matchName: smtp.example.com
     capabilities:
@@ -442,7 +442,7 @@ tests:
     set:
       persistence.export.enabled: true
       backup.enabled: true
-      networkPolicy.egress.https: true
+      networkPolicy.egress.https.enabled: true
     documentSelector:
       path: metadata.name
       value: RELEASE-NAME-paperless-ngx-backup
@@ -462,3 +462,98 @@ tests:
             ports:
               - port: 443
                 protocol: TCP
+
+  # Chart versions before 2.4.0 took a plain boolean. It must keep working, and the table form must
+  # not open the internet just by being a non-empty map.
+  - it: still accepts networkPolicy.egress.https as a plain boolean
+    set:
+      networkPolicy.egress.https: true
+    template: networkpolicy.yaml
+    documentIndex: 0
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 0.0.0.0/0
+                  except:
+                    - 10.0.0.0/8
+                    - 172.16.0.0/12
+                    - 192.168.0.0/16
+                    - 169.254.0.0/16
+            ports:
+              - port: 443
+                protocol: TCP
+
+  - it: keeps the internet closed while networkPolicy.egress.https.enabled is false
+    set:
+      networkPolicy.egress.https.enabled: false
+    template: networkpolicy.yaml
+    documentIndex: 0
+    asserts:
+      - notExists:
+          path: spec.egress[2]
+
+  # The datastores' own policies have to admit the backup pod, or its egress above leads nowhere
+  # and document_exporter hangs on the database until activeDeadlineSeconds.
+  - it: lets the backup pod into the bundled PostgreSQL and Valkey
+    set:
+      persistence.export.enabled: true
+      backup.enabled: true
+      database.engine: postgresql
+      database.password: db-pw
+      postgresql.enabled: true
+    template: networkpolicy.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-paperless-ngx-postgresql
+    asserts:
+      - contains:
+          path: spec.ingress
+          content:
+            from:
+              - podSelector:
+                  matchLabels:
+                    app.kubernetes.io/component: backup
+                    app.kubernetes.io/instance: RELEASE-NAME
+                    app.kubernetes.io/name: paperless-ngx
+            ports:
+              - port: 5432
+                protocol: TCP
+
+  - it: lets the backup pod into the bundled Valkey
+    set:
+      persistence.export.enabled: true
+      backup.enabled: true
+    template: networkpolicy.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-paperless-ngx-valkey
+    asserts:
+      - contains:
+          path: spec.ingress
+          content:
+            from:
+              - podSelector:
+                  matchLabels:
+                    app.kubernetes.io/component: backup
+                    app.kubernetes.io/instance: RELEASE-NAME
+                    app.kubernetes.io/name: paperless-ngx
+            ports:
+              - port: 6379
+                protocol: TCP
+
+  - it: admits nothing but the application into the datastores while backups are off
+    set:
+      database.engine: postgresql
+      database.password: db-pw
+      postgresql.enabled: true
+    template: networkpolicy.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-paperless-ngx-postgresql
+    asserts:
+      - lengthEqual:
+          path: spec.ingress
+          count: 1

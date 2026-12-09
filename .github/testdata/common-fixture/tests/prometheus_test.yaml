@@ -147,6 +147,45 @@ tests:
           path: spec.groups[0].rules[0].annotations.description
           value: 'value {{ $value }}, scoped by fixture_scope=~".*"'
 
+  - it: applies replacements to expressions after the scope swap
+    # For the name matchers a nameOverride moves: the pair is applied to the substituted text, so
+    # it can rely on the matcher already being in place.
+    capabilities:
+      apiVersions:
+        - monitoring.coreos.com/v1
+    set:
+      prometheusRule.enabled: true
+      prometheusRule.scope.placeholder: 'fixture_scope=~".*"'
+      prometheusRule.scope.matcher: 'namespace="prod"'
+      prometheusRule.replacements:
+        - from: 'namespace="prod"'
+          to: 'namespace="prod", job="renamed"'
+    asserts:
+      - equal:
+          path: spec.groups[0].rules[0].expr
+          value: up{namespace="prod", job="renamed"} == 0
+      - equal:
+          path: spec.groups[0].rules[0].annotations.description
+          value: 'value {{ $value }}, scoped by fixture_scope=~".*"'
+
+  - it: applies replacements to expressions only, never to annotations
+    # The `from` text sits in both the expression and the description; only the expression moves.
+    capabilities:
+      apiVersions:
+        - monitoring.coreos.com/v1
+    set:
+      prometheusRule.enabled: true
+      prometheusRule.replacements:
+        - from: 'fixture_scope=~".*"'
+          to: 'job="renamed"'
+    asserts:
+      - equal:
+          path: spec.groups[0].rules[0].expr
+          value: up{job="renamed"} == 0
+      - equal:
+          path: spec.groups[0].rules[0].annotations.description
+          value: 'value {{ $value }}, scoped by fixture_scope=~".*"'
+
   - it: needs both halves before it substitutes anything
     # A placeholder with no matcher has nothing to swap in; the files must survive untouched
     # rather than being half-rewritten.

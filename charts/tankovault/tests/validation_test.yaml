@@ -394,3 +394,36 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "the cluster registers no `gateway.networking.k8s.io/v1` API"
+
+  # A budget of minAvailable=1 on one replica can never be satisfied by an eviction, so every node
+  # drain blocks on the pod. The trawl budget has refused this for a while; the services now do too.
+  - it: refuses a service budget that allows no disruption
+    set:
+      services.sync.podDisruptionBudget.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "services.sync.podDisruptionBudget allows no disruption: minAvailable=1 with replicaCount=1"
+
+  - it: accepts a service budget on enough replicas
+    set:
+      services.sync.podDisruptionBudget.enabled: true
+      services.sync.replicaCount: 2
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: accepts maxUnavailable on a single replica
+    set:
+      services.sync.podDisruptionBudget.enabled: true
+      services.sync.podDisruptionBudget.maxUnavailable: 1
+    asserts:
+      - notFailedTemplate: {}
+
+  # Scaled to zero there is no pod for a drain to block on, and minAvailable=0 never blocks.
+  - it: accepts a service budget of minAvailable 0 on zero replicas
+    set:
+      services.sync.podDisruptionBudget.enabled: true
+      services.sync.podDisruptionBudget.minAvailable: 0
+      services.sync.replicaCount: 0
+    asserts:
+      - notFailedTemplate: {}
+

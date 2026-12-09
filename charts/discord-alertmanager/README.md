@@ -1,8 +1,13 @@
 # discord-alertmanager
 
-![Version: 0.4.25](https://img.shields.io/badge/Version-0.4.25-informational?style=flat-square) ![AppVersion: 0.9.7](https://img.shields.io/badge/AppVersion-0.9.7-informational?style=flat-square)
+![Version: 0.5.0](https://img.shields.io/badge/Version-0.5.0-informational?style=flat-square) ![AppVersion: 0.9.7](https://img.shields.io/badge/AppVersion-0.9.7-informational?style=flat-square)
 
-This chart deploys discord-alertmanager, a Discord operator surface for Prometheus Alertmanager. It receives the version-4 webhook envelope, renders each alert as a live status card in a Discord channel, and lets an operator acknowledge, ignore, silence or investigate it without leaving the client — with file-backed configuration that reloads in place instead of restarting pods, SQLite or PostgreSQL storage, optional Prometheus metrics and alerting rules, and an optional AlertmanagerConfig that registers the receiver with the Prometheus Operator instead of leaving it to be wired by hand.
+This chart deploys discord-alertmanager, a Discord operator surface for Prometheus Alertmanager. It receives the version-4 webhook envelope, renders each alert as a live status card in a Discord channel, and lets an operator acknowledge, ignore, silence or investigate it without leaving the client — with file-backed configuration rolled out through checksum annotations, SQLite or PostgreSQL storage, optional Prometheus metrics and alerting rules, and an optional AlertmanagerConfig that registers the receiver with the Prometheus Operator instead of leaving it to be wired by hand.
+
+> [!IMPORTANT]
+> **Upgrading an existing release?** Read
+> [UPGRADING.md](https://github.com/TimSchoenle/helm-charts/blob/main/charts/discord-alertmanager/UPGRADING.md)
+> first.
 
 Alertmanager posts an alert to a webhook. This service turns it into a live status card in a
 Discord channel and lets an operator acknowledge it, mute it, silence it or open its graph without
@@ -645,9 +650,9 @@ also why a pod that cannot reach Alertmanager never becomes ready — check the 
 | persistence.data.storageClassName | string | `""` | StorageClass for the claim. Empty uses the cluster default; `"-"` disables dynamic provisioning. |
 | podAnnotations | object | `{}` | Additional annotations to add to the pod. |
 | podAntiAffinity | string | `""` | Shorthand for spreading replicas across nodes. `soft` prefers, `hard` requires. Ignored when `affinity` is set. |
-| podDisruptionBudget | object | `{"enabled":false,"maxUnavailable":1,"minAvailable":1}` | PodDisruptionBudget for the pods. `minAvailable` and `maxUnavailable` both default to 1 and the API server refuses a budget carrying both, so set one of them to `null`. |
+| podDisruptionBudget | object | `{"enabled":false,"maxUnavailable":null,"minAvailable":1}` | PodDisruptionBudget for the pods. Set exactly one of `minAvailable` and `maxUnavailable`; the API server refuses a budget carrying both. With both `null` the chart renders `maxUnavailable: 1`. A `minAvailable` at or above `replicaCount` (without autoscaling) is refused too, since no eviction could ever satisfy it and every node drain would block on the pod. |
 | podDisruptionBudget.enabled | bool | `false` | Enable PodDisruptionBudget |
-| podDisruptionBudget.maxUnavailable | int | `1` | Maximum unavailable pods |
+| podDisruptionBudget.maxUnavailable | string | `nil` | Maximum unavailable pods |
 | podDisruptionBudget.minAvailable | int | `1` | Minimum available pods |
 | podLabels | object | `{}` | Additional labels to add to the pod. |
 | podSecurityContext | object | `{"fsGroup":1000,"runAsGroup":1000,"runAsUser":1000}` | Pod security context, merged over the preset. |

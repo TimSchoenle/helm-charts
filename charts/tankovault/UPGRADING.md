@@ -7,6 +7,9 @@ Some of them require a manual step that nothing will remind you about:
 
 | Version | Applies to | Step |
 |---|---|---|
+| [11.0.0](#1100) | releases that let the chart render its Secret | after the upgrade has rolled out, delete the old `<release>-tankovault` Secret (`kubectl delete secret`); the credentials now live in `<release>-tankovault-credentials` |
+| [11.0.0](#1100) | anything outside the chart that reads the chart's Secret by name | point it at `<release>-tankovault-credentials` |
+| [11.0.0](#1100) | releases that set `services.*.podDisruptionBudget.enabled` on one replica | set `maxUnavailable: 1` (and `minAvailable: null`), or run two replicas; the chart refuses a budget no eviction can satisfy |
 | [10.0.0](#1000) | releases that set `auth.accessTtlMinutes`, `auth.refreshTtlDays`, `auth.dpopOrigin` or `auth.dpopNonceSecs` | move them to `auth.session.accessTtl`, `auth.session.idle`, `auth.dpop.origin` and `auth.dpop.nonceBucket`, as durations; the chart refuses the old names |
 | [10.0.0](#1000) | releases that set those keys under `config.auth` or `services.api.config.auth` | move them to the `[auth.session]` / `[auth.dpop]` tables yourself, naming all seven `session` keys; the image no longer reads the old ones |
 | [9.0.0](#900) | **every release** | stay on 8.x until it has run for 30 days; v14 refuses the bearer tokens and proofless sessions an earlier upgrade leaves behind |
@@ -43,6 +46,57 @@ Some of them require a manual step that nothing will remind you about:
 
 The values contract is enforced by `values.schema.json`, so a key a new major removed or
 renamed fails the render with the offending path named, rather than being silently ignored.
+
+## 11.0.0
+
+**The credentials Secret is a release resource now, under a new name.** Until 10.x the chart's
+Secret was a `pre-install,pre-upgrade` hook with `before-hook-creation`, so every `helm upgrade`
+deleted it and created it again. An upgrade interrupted between the two — a cancelled CI job, an
+admission webhook that was down, an API server blip — left no Secret at all, `helm rollback` did
+not bring it back (hooks are not part of a release), and the next upgrade's `lookup` found nothing
+to remember. Every generated credential was then generated afresh: the PostgreSQL password, the
+password pepper, the MFA and AniList sealing keys, the privacy KEK and ledger key, the NATS
+passwords. Data sealed under the old keys and every stored password hash became unrecoverable.
+
+The Secret is now an ordinary release resource called `<release>-tankovault-credentials`. It is
+never deleted and recreated, and it carries `helm.sh/resource-policy: keep`, so `helm uninstall`
+leaves it behind together with the bundled PostgreSQL's volume and a reinstall under the same name
+reads the same values back. The name had to change: Helm refuses to adopt an existing object that
+lacks its release-ownership annotations, and a hook never has them, so keeping the old name would
+have failed every upgrade with "exists and cannot be imported into the current release".
+
+**What `helm upgrade` does:** the first render reads every generated credential out of the old
+`<release>-tankovault` Secret (it is still there; nothing deletes it) and writes it into the new
+one, so nothing rotates. Pods move to the new Secret as they roll; the bundled PostgreSQL restarts
+once for the changed reference.
+
+**What you have to do:**
+
+- Once the upgrade has rolled out, delete the old Secret:
+  `kubectl -n <namespace> delete secret <release>-tankovault`. Keep it until then: it is what the
+  values are read from, and what a `helm rollback` to 10.x runs on.
+- If anything outside the chart reads the Secret by name — a backup job copying the keys, an
+  ExternalSecret push, a script — point it at `<release>-tankovault-credentials`.
+- **Argo CD and other renderers without `lookup`** are unaffected in the way they already were:
+  nothing is remembered, so set every generated credential explicitly or use `existingSecret`.
+  Under `bootstrap.migrate.ordering: argoSyncWave` the Secret takes `argoSyncWaveBase - 1`, the
+  wave the bootstrap NetworkPolicy already takes.
+- `existingSecret` releases render no Secret and need nothing.
+
+The `pre-install` migration Job (`bootstrap.migrate.mode: job` with `ordering: helmHook`) still has
+to run before the release's resources exist, so it reads its database URL from a second, hook-only
+Secret, `<release>-tankovault-migrate-credentials`, which carries `database__url` and nothing else
+and is deleted once the hook succeeds.
+
+**Disruption budgets on the services are validated.** A service budget is now refused when its
+`minAvailable` (default `1`) is at or above a fixed `replicaCount`, since no eviction could ever
+satisfy it and every node drain would block on the pod. An explicit `0` for either field is now
+rendered as written instead of falling back to `minAvailable: 1`.
+
+**`privacy` prefers `api`'s node on a ReadWriteOnce blob volume.** `api` was already required to
+follow `privacy`; a privacy pod rescheduled on its own could land on another node and wait on a
+Multi-Attach error. It now carries a preferred podAffinity toward `api`, added only when its own
+`affinity` has no `podAffinity`.
 
 ## 10.0.0
 

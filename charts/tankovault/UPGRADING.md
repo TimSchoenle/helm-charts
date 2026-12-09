@@ -58,12 +58,16 @@ to remember. Every generated credential was then generated afresh: the PostgreSQ
 password pepper, the MFA and AniList sealing keys, the privacy KEK and ledger key, the NATS
 passwords. Data sealed under the old keys and every stored password hash became unrecoverable.
 
-The Secret is now an ordinary release resource called `<fullname>-credentials`, where
-`<fullname>` is the name the chart gives every object of the release: `fullnameOverride` if set,
-else the release name if it already contains `tankovault` (or `nameOverride`), else
-`<release>-tankovault`. A release installed as `tankovault`, as in the quick start, moves from
-`tankovault` to `tankovault-credentials`; `helm get manifest <release> | grep -A3 'kind: Secret'`
-shows the names of yours. It is
+The Secret is now an ordinary release resource called `<fullname>-credentials`. `<fullname>` is
+the name the chart gives every object of the release, and the name the old Secret carried:
+`fullnameOverride` if set; otherwise, with `<name>` being `nameOverride` or else `tankovault`, the
+release name if it already contains `<name>`, else `<release>-<name>`. A `<fullname>` longer than
+51 characters is cut to 51 (and a trailing `-` dropped) before `-credentials` is appended, so the
+new name stays within 63. A release installed as `tankovault`, as in the quick start, moves from
+`tankovault` to `tankovault-credentials`. Rather than working the names out, read them from the
+release: `helm get manifest <release> | grep -A3 'kind: Secret'`. The steps below write
+`<fullname>` for the old Secret and `<fullname>-credentials` for the new one; substitute what that
+command shows. The new Secret is
 never deleted and recreated, and it carries `helm.sh/resource-policy: keep`, so `helm uninstall`
 leaves it behind together with the bundled PostgreSQL's volume and a reinstall under the same name
 reads the same values back. The name had to change: Helm refuses to adopt an existing object that

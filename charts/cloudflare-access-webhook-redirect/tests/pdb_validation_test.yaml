@@ -1,0 +1,67 @@
+suite: PodDisruptionBudget validation
+# Validation runs from configmap.yaml; the budget itself is rendered by poddisruptionbudget.yaml.
+templates:
+  - configmap.yaml
+  - poddisruptionbudget.yaml
+set:
+  webhook.targetBase: https://example.invalid
+  webhook.paths:
+    "/api/webhook/.*":
+      - ALL
+tests:
+  # The API server refuses a budget carrying both fields, and kubeconform does not catch it.
+  - it: refuses a budget that sets both minAvailable and maxUnavailable
+    template: configmap.yaml
+    set:
+      podDisruptionBudget.enabled: true
+      replicaCount: 2
+      podDisruptionBudget.minAvailable: 1
+      podDisruptionBudget.maxUnavailable: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: 'sets both minAvailable and maxUnavailable'
+
+  # minAvailable at the replica count can never be satisfied by an eviction, so every drain blocks.
+  - it: refuses minAvailable at or above a fixed replica count
+    template: configmap.yaml
+    set:
+      podDisruptionBudget.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'minAvailable is 1 with replicaCount=1'
+
+  - it: refuses a budget with neither field
+    template: configmap.yaml
+    set:
+      podDisruptionBudget.enabled: true
+      podDisruptionBudget.minAvailable: null
+    asserts:
+      - failedTemplate:
+          errorPattern: 'neither minAvailable nor maxUnavailable'
+
+  - it: accepts maxUnavailable on a single replica
+    template: poddisruptionbudget.yaml
+    set:
+      podDisruptionBudget.enabled: true
+      podDisruptionBudget.minAvailable: null
+      podDisruptionBudget.maxUnavailable: 1
+    asserts:
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+      - notExists:
+          path: spec.minAvailable
+
+  # A truthiness test used to drop an explicit 0.
+  - it: emits an explicit zero as written
+    template: poddisruptionbudget.yaml
+    set:
+      podDisruptionBudget.enabled: true
+      podDisruptionBudget.minAvailable: 0
+    asserts:
+      - equal:
+          path: spec.minAvailable
+          value: 0
+      - notExists:
+          path: spec.maxUnavailable
+

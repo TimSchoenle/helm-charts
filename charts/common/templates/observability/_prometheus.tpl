@@ -495,12 +495,19 @@ nothing. Every preset below is therefore applied to the *parsed* document, never
 
 Called without `values` this is the shipped rule set unchanged, which is what the emptiness check
 in `common.prometheus.rules.errors` relies on.
+
+`replacements` (optional) is a list of `from`/`to` pairs replaced literally in every shipped
+rule's `expr`, after the scope swap. It is for the parts of a selector that name the release's
+own objects, such as `deployment=~".*my-chart.*"`, which a `nameOverride` or `fullnameOverride`
+renames out from under the rule. Expressions only: annotations are prose, and the appended
+groups are the operator's own writing.
 */}}
 {{- define "common.prometheus.rules.groups" -}}
 {{- $ctx := .ctx -}}
 {{- $values := .values | default dict -}}
 {{- $placeholder := .scopePlaceholder | default "" -}}
 {{- $matcher := .scopeMatcher | default "" -}}
+{{- $replacements := .replacements | default list -}}
 {{- $disabledGroups := $values.disabledGroups | default list -}}
 {{- $disabledAlerts := $values.disabledAlerts | default list -}}
 {{- $extraLabels := $values.additionalRuleLabels | default dict -}}
@@ -553,6 +560,11 @@ rules the caller asked for.
 */ -}}
 {{- if and $placeholder $matcher (hasKey $rule "expr") -}}
 {{- $_ := set $rule "expr" (replace $placeholder $matcher (toString $rule.expr)) -}}
+{{- end -}}
+{{- if hasKey $rule "expr" -}}
+{{- range $r := $replacements -}}
+{{- $_ := set $rule "expr" (replace (toString $r.from) (toString $r.to) (toString $rule.expr)) -}}
+{{- end -}}
 {{- end -}}
 {{- /*
 3. Routing. Alerts only: a label on a recording rule changes the identity of the series it
@@ -637,6 +649,8 @@ so a chart that rendered this without also calling a validator would install the
 alert believed to be off. A chart that does aggregate the errors into its own report still
 reports them there first; this is the floor nobody can forget to call. It runs with `enabled`
 forced on, since being asked to render the object is what enabling it means.
+
+`replacements` is passed through to `common.prometheus.rules.groups`.
 */}}
 {{- define "common.prometheus.rules.prometheusRule" -}}
 {{- $ctx := .ctx -}}
@@ -655,7 +669,8 @@ forced on, since being asked to render the object is what enabling it means.
       "glob" (.glob | default "rules/*.yml")
       "tunables" .tunables
       "scopePlaceholder" .scopePlaceholder
-      "scopeMatcher" .scopeMatcher) -}}
+      "scopeMatcher" .scopeMatcher
+      "replacements" .replacements) -}}
 {{- if not $groups -}}
 {{- fail (printf "chart %q would render a PrometheusRule with no groups. Either it ships no rule files, or the presets disabled every group in them; the API server rejects an empty `spec.groups` either way." $ctx.Chart.Name) -}}
 {{- end -}}

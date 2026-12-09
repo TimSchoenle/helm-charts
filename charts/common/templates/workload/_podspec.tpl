@@ -28,8 +28,12 @@ securityContext:
 {{- with .Values.priorityClassName }}
 priorityClassName: {{ . }}
 {{- end }}
-{{- with .Values.terminationGracePeriodSeconds }}
-terminationGracePeriodSeconds: {{ . }}
+{{- /*
+  Tested for null rather than for truth: `0` is a legitimate grace period (kill immediately), and
+  `with` would drop it silently and leave the pod on the API server's default of 30 seconds.
+*/}}
+{{- if not (kindIs "invalid" .Values.terminationGracePeriodSeconds) }}
+terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
 {{- end }}
 {{- with .Values.hostAliases }}
 hostAliases:

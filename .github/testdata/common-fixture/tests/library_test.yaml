@@ -304,3 +304,26 @@ tests:
       - matchRegex:
           path: metadata.name
           pattern: ^.{1,63}$
+
+  # `0` is a legitimate grace period; a truthiness test would drop it and leave the API server's
+  # default of 30 seconds in place.
+  - it: keeps a termination grace period of zero
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      terminationGracePeriodSeconds: 0
+    asserts:
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 0
+
+  - it: omits the termination grace period when it is null
+    documentSelector:
+      path: kind
+      value: Deployment
+    set:
+      terminationGracePeriodSeconds: null
+    asserts:
+      - notExists:
+          path: spec.template.spec.terminationGracePeriodSeconds

@@ -83,6 +83,20 @@
       "extractVersionTemplate": "{{#if extractVersion}}{{{extractVersion}}}{{/if}}"
     },
     {
+      "description": "Pinned tools whose download is checked against a pinned digest, declared via a `# renovate: datasource=... depName=... with-digest` comment above the version, with the digest on the very next line. The trailing `with-digest` keeps the version-pin matchers above from also extracting the version alone. For datasource=github-release-attachments the digest is the SHA-256 of a release asset: Renovate finds the asset the current digest belongs to (via the release's checksum file, or by hashing the assets) and writes the same asset's digest for the new release. That lookup is by release tag, so the version must be the tag exactly, without extractVersion. For datasource=github-releases the digest is the commit the release tag points to.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^justfile$/",
+        "/^\\.github/workflows/(ci\\.yaml|release\\.yml)$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+) with-digest\\s+\\S+\\s*:=\\s*\"(?<currentValue>[^\"]+)\"\\s+\\S+\\s*:=\\s*\"(?<currentDigest>[a-f0-9]{40,64})\"",
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+) with-digest\\s+\\S+:\\s*['\"]?(?<currentValue>[^\\s'\"]+)['\"]?\\s+\\S+:\\s*['\"]?(?<currentDigest>[a-f0-9]{40,64})['\"]?"
+      ],
+      "datasourceTemplate": "{{{datasource}}}",
+      "depNameTemplate": "{{{depName}}}"
+    },
+    {
       "description": "The community CRD catalog commit justfile pins as crd_catalog_ref — a raw digest, not a released version, so it needs its own git-refs matcher rather than the version-pin one above.",
       "customType": "regex",
       "managerFilePatterns": ["/^justfile$/"],

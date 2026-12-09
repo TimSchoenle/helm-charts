@@ -255,14 +255,13 @@ jobs:
       # does not. The version comes from `ruff_version` in justfile so a bump stays the single
       # edit every other pinned tool already is.
       #
-      # The digest is that of the release tarball (ruff publishes it as `<asset>.sha256`); a bump of
-      # `ruff_version` has to update it, or this step fails.
+      # The digest is that of the release tarball, pinned as `ruff_sha256` beside `ruff_version` so
+      # Renovate moves both in one commit (see the `with-digest` manager in renovate.json).
       - name: Install ruff
-        env:
-          RUFF_SHA256: 94b33791f48cd54ab35ad673a443a5c001d3e6d87effeaba9899070b700d45f3
         run: |
           set -euo pipefail
           version="$(just --evaluate ruff_version)"
+          RUFF_SHA256="$(just --evaluate ruff_sha256)"
           curl -fsSLo /tmp/ruff.tar.gz "https://github.com/astral-sh/ruff/releases/download/${version}/ruff-x86_64-unknown-linux-gnu.tar.gz"
           echo "${RUFF_SHA256}  /tmp/ruff.tar.gz" | sha256sum --check --strict
           tar -xzf /tmp/ruff.tar.gz --strip-components=1 -C /tmp ruff-x86_64-unknown-linux-gnu/ruff
@@ -373,11 +372,11 @@ jobs:
       - name: Build Helm dependencies
         run: just deps
 
-      # The digest is that of the release tarball, as kubeconform's `CHECKSUMS` lists it; a version
-      # bump has to update it, or this step fails.
+      # The digest is that of the release tarball, as kubeconform's `CHECKSUMS` lists it. Renovate
+      # updates it together with the version (see the `with-digest` manager in renovate.json).
       - name: Install kubeconform
         env:
-          # renovate: datasource=github-tags depName=yannh/kubeconform
+          # renovate: datasource=github-release-attachments depName=yannh/kubeconform with-digest
           KUBECONFORM_VERSION: v0.8.0
           KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
         run: |
@@ -764,25 +763,23 @@ jobs:
       # applied: the operator itself is not needed, because nothing has to reconcile these
       # objects for the install to be verified — the API server just has to accept them.
       # Server-side apply because the CRD schemas exceed the annotation size limit that
-      # client-side `kubectl apply` would hit. Each file is checked against a pinned digest before
-      # it is applied, since a tag is mutable; a version bump has to update both digests.
+      # client-side `kubectl apply` would hit. The files are fetched by the commit the release tag
+      # points to rather than by the tag, since a tag is mutable and a commit is not. The files are
+      # not release assets, so there is no published checksum Renovate could carry forward; the
+      # commit is the pin it can update, together with the version (see the `with-digest` manager
+      # in renovate.json).
       - name: Install Prometheus Operator CRDs
         env:
-          # renovate: datasource=github-releases depName=prometheus-operator/prometheus-operator
+          # renovate: datasource=github-releases depName=prometheus-operator/prometheus-operator with-digest
           PROMETHEUS_OPERATOR_VERSION: v0.95.2
-          PODMONITORS_SHA256: 29d555a01b8559d560376ecefc1bf84a15eca3066bf97020f81d87c552709cf6
-          PROMETHEUSRULES_SHA256: 76c6ed5e3e4fb1fd500506e21d33c6753e912e4380aef8f29960702d59ec81eb
+          PROMETHEUS_OPERATOR_COMMIT: a77fdf1862a4b99af15373607435d93af40d1646
         run: |
           set -euo pipefail
-          base="https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/${PROMETHEUS_OPERATOR_VERSION}/example/prometheus-operator-crd"
+          base="https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/${PROMETHEUS_OPERATOR_COMMIT}/example/prometheus-operator-crd"
           dir="$(mktemp -d)"
           for crd in podmonitors prometheusrules; do
             curl -fsSLo "${dir}/${crd}.yaml" "${base}/monitoring.coreos.com_${crd}.yaml"
           done
-          sha256sum --check --strict <<EOF
-          ${PODMONITORS_SHA256}  ${dir}/podmonitors.yaml
-          ${PROMETHEUSRULES_SHA256}  ${dir}/prometheusrules.yaml
-          EOF
           for crd in podmonitors prometheusrules; do
             kubectl apply --server-side -f "${dir}/${crd}.yaml"
           done

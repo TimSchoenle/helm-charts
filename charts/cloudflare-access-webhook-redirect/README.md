@@ -1,6 +1,6 @@
 # cloudflare-access-webhook-redirect
 
-![Version: 6.2.20](https://img.shields.io/badge/Version-6.2.20-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.3.10](https://img.shields.io/badge/AppVersion-2.3.10-informational?style=flat-square)
+![Version: 6.3.0](https://img.shields.io/badge/Version-6.3.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.3.10](https://img.shields.io/badge/AppVersion-2.3.10-informational?style=flat-square)
 
 A Helm chart for deploying the Cloudflare Access Webhook Redirect service. This service acts as an authentication proxy that validates requests using Cloudflare Access Service Auth tokens before forwarding them to target backend services.
 
@@ -617,9 +617,9 @@ policy pointing at the wrong Gateway looks correct and blocks everything.
 | nodeSelector | object | `{}` | Node selector labels for scheduling |
 | podAnnotations | object | `{}` | Additional annotations for the Pod metadata |
 | podAntiAffinity | string | `""` | Shorthand for spreading replicas across nodes. `soft` prefers, `hard` requires. Ignored when `affinity` is set. |
-| podDisruptionBudget | object | `{"enabled":false,"maxUnavailable":1,"minAvailable":1}` | PodDisruptionBudget for the pods. `minAvailable` and `maxUnavailable` both default to 1 and the API server refuses a budget carrying both, so set one of them to `null`. |
+| podDisruptionBudget | object | `{"enabled":false,"maxUnavailable":null,"minAvailable":1}` | PodDisruptionBudget for the pods. Set exactly one of `minAvailable` and `maxUnavailable`; the API server refuses a budget carrying both, and the chart refuses one with neither. A `minAvailable` at or above `replicaCount` (without autoscaling) is refused too, since no eviction could ever satisfy it and every node drain would block on the pod. |
 | podDisruptionBudget.enabled | bool | `false` | Enable PodDisruptionBudget |
-| podDisruptionBudget.maxUnavailable | int | `1` | Maximum unavailable pods |
+| podDisruptionBudget.maxUnavailable | string | `nil` | Maximum unavailable pods |
 | podDisruptionBudget.minAvailable | int | `1` | Minimum available pods |
 | podLabels | object | `{}` | Additional labels for the Pod metadata |
 | podSecurityContext | object | `{"fsGroup":10001,"runAsGroup":10001,"runAsUser":10001}` | Pod security context, merged over the preset. |

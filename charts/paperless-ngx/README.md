@@ -1,6 +1,6 @@
 # paperless-ngx
 
-![Version: 2.3.43](https://img.shields.io/badge/Version-2.3.43-informational?style=flat-square) ![AppVersion: 3.5.1](https://img.shields.io/badge/AppVersion-3.5.1-informational?style=flat-square)
+![Version: 2.4.0](https://img.shields.io/badge/Version-2.4.0-informational?style=flat-square) ![AppVersion: 3.5.1](https://img.shields.io/badge/AppVersion-3.5.1-informational?style=flat-square)
 
 This chart deploys paperless-ngx — a document management system that scans, indexes and archives your paper documents — hardened to the restricted Pod Security Standard, with per-directory persistence, scheduled document_exporter backups and document_importer restores, optional bundled Valkey, PostgreSQL, Gotenberg and Tika, Ingress and Gateway API publishing, Grafana dashboards and Prometheus alerting rules.
 
@@ -342,7 +342,7 @@ What crosses the cluster boundary is opt-in and off by default:
 
 | Value | Opens |
 | --- | --- |
-| `networkPolicy.egress.https` | TCP 443, for webhooks, mail fetching and remote OCR |
+| `networkPolicy.egress.https.enabled` | TCP 443, for webhooks, mail fetching and remote OCR |
 | `networkPolicy.egress.smtp` | TCP 587 and 465, for an external mail relay |
 | `networkPolicy.egress.external` | the datastores, when they are not bundled |
 
@@ -747,7 +747,7 @@ succeeded — with `--fail`, so an HTTP error is an error rather than a 403 body
 a retry after an interrupted transfer starts over instead of importing a truncated file.
 
 Note that the import container's egress is the application's. With a NetworkPolicy in force, an
-internet-hosted archive needs `networkPolicy.egress.https`; the install notes say so when the
+internet-hosted archive needs `networkPolicy.egress.https.enabled`; the install notes say so when the
 combination is missing.
 
 #### Constraints, in the order they bite
@@ -960,7 +960,7 @@ earlier `image.tag` after a major upgrade is not supported by the application. E
 | metrics.prometheusRule.thresholds | object | `{}` | Threshold overrides, keyed by alert name and then by tunable name. Only the thresholds this chart declares in [`rules/tunables.yaml`](rules/tunables.yaml) can be moved, and that file says what each one means and what it is bounded by; setting anything else is refused with the list of names that would have worked.  Not every number in a rule is a threshold somebody chose. A `histogram_quantile` compared against a bucket boundary reports an observed value and against anything else an interpolated one, and a comparison against the top finite bucket has to be `>=` because the function cannot return more than that. Both would look perfectly reasonable as a value and both would quietly disarm paging, so neither is offered. Disable the alert and re-add your own through `additionalRuleGroups` if you need different arithmetic.  Example: `{PaperlessNgxVolumeFillingUp: {ratio: 0.75}}` |
 | nameOverride | string | `""` | Override the chart name used in resource names and labels. |
 | namespaceOverride | string | `""` | Deploy into a namespace other than the release namespace. |
-| networkPolicy | object | `{"cilium":{"description":"","egress":{"dnsMatchPatterns":[],"entityPorts":[],"fqdnPorts":[],"httpRules":[],"toEntities":[],"toFQDNs":[]},"enableDefaultDeny":true,"extraEgress":[],"extraIngress":[],"ingress":{"fromEntities":[]}},"egress":{"cidr":"0.0.0.0/0","except":["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","169.254.0.0/16"],"external":{"enabled":true,"namespaceSelector":{},"podSelector":{}},"https":false,"smtp":false},"enabled":false,"engine":"kubernetes","extraEgress":[],"extraIngress":[],"ingress":{"controller":{"enabled":true,"namespace":"ingress-nginx","podSelector":{"app.kubernetes.io/name":"ingress-nginx"}},"gateway":{"enabled":true,"namespaceSelector":{},"podSelector":{}}}}` | Network policies. Every workload in the release gets a default-deny pair, with exactly the rules the enabled components need — the application reaches the broker, the database and the document converters, and nothing reaches back. |
+| networkPolicy | object | `{"cilium":{"description":"","egress":{"dnsMatchPatterns":[],"entityPorts":[],"fqdnPorts":[],"httpRules":[],"toEntities":[],"toFQDNs":[]},"enableDefaultDeny":true,"extraEgress":[],"extraIngress":[],"ingress":{"fromEntities":[]}},"egress":{"cidr":"0.0.0.0/0","except":["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","169.254.0.0/16"],"external":{"enabled":true,"namespaceSelector":{},"podSelector":{}},"https":{"enabled":false},"smtp":false},"enabled":false,"engine":"kubernetes","extraEgress":[],"extraIngress":[],"ingress":{"controller":{"enabled":true,"namespace":"ingress-nginx","podSelector":{"app.kubernetes.io/name":"ingress-nginx"}},"gateway":{"enabled":true,"namespaceSelector":{},"podSelector":{}}}}` | Network policies. Every workload in the release gets a default-deny pair, with exactly the rules the enabled components need — the application reaches the broker, the database and the document converters, and nothing reaches back. |
 | networkPolicy.cilium | object | `{"description":"","egress":{"dnsMatchPatterns":[],"entityPorts":[],"fqdnPorts":[],"httpRules":[],"toEntities":[],"toFQDNs":[]},"enableDefaultDeny":true,"extraEgress":[],"extraIngress":[],"ingress":{"fromEntities":[]}}` | Cilium-only additions, used when `engine` is `cilium` or `both`. Every rule above is translated automatically; these are the ones the portable API cannot express.  `extraIngress` and `extraEgress` above are *not* carried over: those are verbatim `networking.k8s.io/v1` rule objects and are not valid CNP. The fields below are their counterparts, and the whole tree mirrors the `common` library's so a chart and the library are configured the same way. |
 | networkPolicy.cilium.description | string | `""` | `spec.description`, which Cilium surfaces in `cilium policy get` and in Hubble flow verdicts — the one place a rule's reason is visible to whoever is debugging a dropped packet. |
 | networkPolicy.cilium.egress | object | `{"dnsMatchPatterns":[],"entityPorts":[],"fqdnPorts":[],"httpRules":[],"toEntities":[],"toFQDNs":[]}` | Cilium-only egress rules, added to the application's policy. |
@@ -975,14 +975,15 @@ earlier `image.tag` after a major upgrade is not supported by the application. E
 | networkPolicy.cilium.extraIngress | list | `[]` | Extra ingress rules in CiliumNetworkPolicy form, appended to the application's policy. |
 | networkPolicy.cilium.ingress | object | `{"fromEntities":[]}` | Cilium-only ingress rules, added to the application's policy. |
 | networkPolicy.cilium.ingress.fromEntities | list | `[]` | Named source sets, e.g. `cluster`, `host`, `remote-node`, `kube-apiserver`. Stay correct when the cluster is renumbered, unlike a hand-maintained CIDR list. |
-| networkPolicy.egress | object | `{"cidr":"0.0.0.0/0","except":["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","169.254.0.0/16"],"external":{"enabled":true,"namespaceSelector":{},"podSelector":{}},"https":false,"smtp":false}` | Where the application may connect. Cluster DNS and the enabled in-release components are always permitted; these are the destinations outside the release. |
+| networkPolicy.egress | object | `{"cidr":"0.0.0.0/0","except":["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","169.254.0.0/16"],"external":{"enabled":true,"namespaceSelector":{},"podSelector":{}},"https":{"enabled":false},"smtp":false}` | Where the application may connect. Cluster DNS and the enabled in-release components are always permitted; these are the destinations outside the release. |
 | networkPolicy.egress.cidr | string | `"0.0.0.0/0"` | Destination CIDR for the internet-facing egress rules. |
 | networkPolicy.egress.except | list | `["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","169.254.0.0/16"]` | CIDRs carved out of `cidr`. The defaults exclude private space and link-local 169.254.0.0/16, which is where the cloud instance metadata endpoint lives. |
 | networkPolicy.egress.external | object | `{"enabled":true,"namespaceSelector":{},"podSelector":{}}` | A database or broker outside this release, when `postgresql.enabled` or `valkey.enabled` is false. |
 | networkPolicy.egress.external.enabled | bool | `true` | Allow egress to the external database and broker addresses. |
 | networkPolicy.egress.external.namespaceSelector | object | `{}` | Namespace selector for them. Empty means this release's namespace. |
 | networkPolicy.egress.external.podSelector | object | `{}` | Pod selector for them. Empty selects every pod in the selected namespaces, which is as narrow as the portable API can be about a datastore it cannot name. |
-| networkPolicy.egress.https | bool | `false` | Allow outbound HTTPS to the public internet, minus RFC1918 space and the cloud metadata endpoint. Needed only for features that leave the cluster: outgoing mail over an external relay, webhooks, mail fetching, or a remote OCR endpoint. |
+| networkPolicy.egress.https | object | `{"enabled":false}` | Outbound HTTPS to the public internet. A table rather than a plain boolean because the common library declares `networkPolicy.egress.https` as one, and Helm warns on every render when a chart's value and the library's disagree in shape. A plain `true` or `false` here is still accepted and means the same as `enabled`. |
+| networkPolicy.egress.https.enabled | bool | `false` | Allow outbound HTTPS to the public internet, minus RFC1918 space and the cloud metadata endpoint. Needed only for features that leave the cluster: outgoing mail over an external relay, webhooks, mail fetching, or a remote OCR endpoint. |
 | networkPolicy.egress.smtp | bool | `false` | Allow outbound SMTP submission (TCP 587 and 465) to the same destinations. |
 | networkPolicy.enabled | bool | `false` | Create the policies. |
 | networkPolicy.engine | string | `"kubernetes"` | Which policy dialect to render. `kubernetes` emits the portable `networking.k8s.io/v1` objects; `cilium` emits `CiliumNetworkPolicy`, which states default-deny explicitly and can name egress destinations by DNS name; `both` emits both, for the window in which a cluster is migrating between CNIs. |

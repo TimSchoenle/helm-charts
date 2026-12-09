@@ -1,6 +1,6 @@
 # mp-stats-legacy-viewer
 
-![Version: 3.5.24](https://img.shields.io/badge/Version-3.5.24-informational?style=flat-square) ![AppVersion: 0.21.12](https://img.shields.io/badge/AppVersion-0.21.12-informational?style=flat-square)
+![Version: 3.6.0](https://img.shields.io/badge/Version-3.6.0-informational?style=flat-square) ![AppVersion: 0.21.12](https://img.shields.io/badge/AppVersion-0.21.12-informational?style=flat-square)
 
 This chart deploys mp-stats-legacy-viewer, which serves historical Minecraft server statistics as sharded binary chunks that a Dioxus client queries in the browser.
 
@@ -583,7 +583,8 @@ policy pointing at the wrong Gateway looks correct and blocks everything.
 | server.distDir | string | `"/dist"` | Built frontend served as the SPA (`server.dist_dir`). The server refuses to start unless it holds an `index.html`, which is both the entry point and the fallback for unknown routes. The default is where the image puts it — change it only for an image that differs. |
 | server.host | string | `"0.0.0.0"` | Host half of the bind address (`server.bind_addr`). `0.0.0.0` is what makes the Service reach the listener. |
 | server.port | int | `8080` | Port half of the bind address (`server.bind_addr`). Also the container port, the Service target and what every probe and NetworkPolicy rule is written against. |
-| service | object | `{"port":80,"type":"ClusterIP"}` | The Service in front of the pods, publishing `port` and forwarding to `server.port`. |
+| service | object | `{"annotations":{},"port":80,"type":"ClusterIP"}` | The Service in front of the pods, publishing `port` and forwarding to `server.port`. |
+| service.annotations | object | `{}` | Annotations for the Service, merged with `commonAnnotations`. Values are rendered with `tpl`, as `commonAnnotations` are. |
 | service.port | int | `80` | Port that the Kubernetes Service will expose. Typically maps to `application.server.port`. |
 | service.type | string | `"ClusterIP"` | Kubernetes Service type that exposes the application. |
 | serviceAccount | object | `{"annotations":{},"automountToken":false,"create":true,"name":""}` | ServiceAccount the pods run under. `create: false` with no `name` means the `default` one. |

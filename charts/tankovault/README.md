@@ -1,6 +1,6 @@
 # tankovault
 
-![Version: 10.0.0](https://img.shields.io/badge/Version-10.0.0-informational?style=flat-square) ![AppVersion: 15.0.0](https://img.shields.io/badge/AppVersion-15.0.0-informational?style=flat-square)
+![Version: 11.0.0](https://img.shields.io/badge/Version-11.0.0-informational?style=flat-square) ![AppVersion: 15.0.0](https://img.shields.io/badge/AppVersion-15.0.0-informational?style=flat-square)
 
 This chart deploys the full TankoVault manga aggregator stack — frontend, api, control-plane, worker, notifier, privacy, sync, challenge-solver and render — hardened to the restricted Pod Security Standard, with file-backed configuration that reloads in place instead of restarting pods, optional bundled PostgreSQL, Valkey, NATS JetStream and TRAWL, and optional Prometheus metrics, alerting rules and Grafana dashboards.
 
@@ -111,7 +111,7 @@ so `helm upgrade` never rotates one out from under a running workload.
 | `postgresql.auth.password` | `postgresql.enabled` | `postgresql__password` |
 
 ```shell
-kubectl get secret tankovault -o jsonpath='{.data.seed_admin_password}' | base64 -d
+kubectl get secret tankovault-credentials -o jsonpath='{.data.seed_admin_password}' | base64 -d
 ```
 
 Set a value explicitly only when it has to be known outside the release. Values issued by a third
@@ -580,20 +580,29 @@ Schema migration is a discrete step, never something a service does at startup.
   bundled StatefulSet exists and could only ever time out. Running it in every pod is safe and
   is sanctioned upstream; sqlx takes a Postgres advisory lock for the duration.
 
-The migration Job runs before Helm creates any of the release's own objects, so the three things
-it needs — the ServiceAccount, the credential Secret and its ConfigMap — are Helm hooks
-themselves, created at weight `-10` ahead of the Job at `-5`. They are deliberately not deleted
-when the hook finishes, because the release's workloads use them for as long as they run.
+The migration Job runs before Helm creates any of the release's own objects, so what it needs has
+to exist ahead of it, at weight `-10` against the Job's `-5`. The ServiceAccount and the bootstrap
+ConfigMap are Helm hooks themselves, deliberately not deleted when the hook finishes, because the
+release's workloads use them for as long as they run.
 
-With `networkPolicy.enabled` there is a fourth at that weight, and it *is* deleted when the event
+The credentials are different. The release's Secret, `<release>-tankovault-credentials`, is an
+ordinary release resource, because a hook is deleted and recreated on every upgrade and an upgrade
+interrupted in between would lose every generated credential. The Job instead reads a hook-only
+copy, `<release>-tankovault-migrate-credentials`, holding `database__url` alone and deleted when
+the event finishes.
+
+With `networkPolicy.enabled` there is one more at that weight, also deleted when the event
 finishes: a copy of the bootstrap Jobs' policy, which the release's own copy replaces moments
 later. See [The bootstrap Jobs need a policy too](#the-bootstrap-jobs-need-a-policy-too).
 
 > [!NOTE]
-> Being hooks, those three do not appear in `helm get manifest`, are not reverted by
-> `helm rollback`, and **survive `helm uninstall`**. Delete the leftover `<release>` Secret,
-> `<release>` ServiceAccount and `<release>-bootstrap-config` ConfigMap by hand if you want the
-> namespace empty.
+> Being hooks, the ServiceAccount and the ConfigMap do not appear in `helm get manifest`, are not
+> reverted by `helm rollback`, and **survive `helm uninstall`**. The credentials Secret survives
+> it too, on purpose (`helm.sh/resource-policy: keep`): the bundled PostgreSQL's volume and
+> everything sealed under those keys outlive the release, and a reinstall under the same name
+> reads them back. Delete the `<release>` ServiceAccount, the `<release>-bootstrap-config`
+> ConfigMap and the `<release>-tankovault-credentials` Secret by hand if you want the namespace
+> empty.
 
 ### Argo CD and `bootstrap.migrate.ordering`
 

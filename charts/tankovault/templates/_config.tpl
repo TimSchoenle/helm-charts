@@ -526,6 +526,9 @@ matching:
   {{- if not (kindIs "invalid" $ctx.Values.matching.low) }}
   low: {{ $ctx.Values.matching.low }}
   {{- end }}
+  {{- with $ctx.Values.matching.model }}
+  model: {{ . | quote }}
+  {{- end }}
 {{- end }}
 {{- if eq $service "sync" }}
 {{- if not (kindIs "invalid" $ctx.Values.reconcileIntervalSecs) }}

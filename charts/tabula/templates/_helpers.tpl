@@ -483,7 +483,6 @@ address in brackets. A bare port is refused, because the server parses a socket 
 {{- end -}}
 {{- if $ok -}}true{{- end -}}
 {{- end -}}
-{{- end -}}
 
 {{- define "tabula.tasksPort" -}}
 {{- include "tabula.listenPort" (dict "ctx" . "key" "tasks.listen" "section" "tasks" "listen" .Values.tasks.listen "default" "0.0.0.0:50051") -}}

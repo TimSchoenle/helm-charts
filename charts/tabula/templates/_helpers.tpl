@@ -608,15 +608,16 @@ listener is switched on, so no port is declared that nothing listens on.
 {{- end -}}
 
 {{- /*
-  Two enabled listeners on one port collide unless both name distinct, specific addresses: the
-  server binds them one after another and stops when a bind fails. Compared on the effective
-  addresses, so a `config.<section>.listen` override is checked too.
+  Two listeners on one port collide unless both name distinct, specific addresses: the server
+  binds them one after another and stops when a bind fails. Compared on the effective addresses,
+  so a `config.<section>.listen` override is checked too. A listener counts when its switch is
+  on or when `config` writes its table anyway: the server binds whatever table it is given.
 */ -}}
 {{- $binds := list (list "tasks.listen" (include "tabula.effectiveListen" (dict "ctx" . "section" "tasks" "key" "tasks.listen" "listen" .Values.tasks.listen "default" "0.0.0.0:50051"))) -}}
-{{- if .Values.requests.enabled -}}
+{{- if or .Values.requests.enabled (kindIs "map" (get $effective "requests")) -}}
 {{- $binds = append $binds (list "requests.listen" (include "tabula.effectiveListen" (dict "ctx" . "section" "requests" "key" "requests.listen" "listen" .Values.requests.listen "default" "0.0.0.0:8080"))) -}}
 {{- end -}}
-{{- if .Values.metrics.enabled -}}
+{{- if or .Values.metrics.enabled (kindIs "map" (get $effective "metrics")) -}}
 {{- $binds = append $binds (list "metrics.listen" (include "tabula.effectiveListen" (dict "ctx" . "section" "metrics" "key" "metrics.listen" "listen" .Values.metrics.listen "default" "0.0.0.0:9090"))) -}}
 {{- end -}}
 {{- $wildcards := list "0.0.0.0" "[::]" -}}

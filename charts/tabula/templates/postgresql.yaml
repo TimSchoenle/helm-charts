@@ -11,6 +11,8 @@
   server Deployment's selector and its Service's, and the Service would send task API traffic to
   the database. The base name is cut to 52 characters before the suffix goes on, so a long
   `nameOverride` cannot truncate `-postgresql` away and make the two sets of labels equal again.
+  A name longer than 52 characters that already ends in that suffix (52 characters plus
+  `-postgresql`) would come out unchanged, so that one case takes `-pg` instead.
 
   PGDATA points at a subdirectory of the mount: the official image refuses to initialise a data
   directory that is not empty, and on many storage classes a fresh claim arrives carrying a
@@ -19,9 +21,14 @@
   than in the server's: every key of that one is projected into the server's secrets directory,
   and the loader refuses a file that names no key it reads.
 */}}
+{{- $serverName := include "common.name" . }}
+{{- $pgName := printf "%s-postgresql" ($serverName | trunc 52 | trimSuffix "-") }}
+{{- if eq $pgName $serverName }}
+{{- $pgName = printf "%s-pg" ($serverName | trunc 52 | trimSuffix "-") }}
+{{- end }}
 {{- $probe := dict "enabled" true "exec" (dict "command" (list "pg_isready" "-U" $pg.auth.username "-d" $pg.auth.database)) }}
 {{- $values := dict
-      "nameOverride" (printf "%s-postgresql" (include "common.name" . | trunc 52 | trimSuffix "-"))
+      "nameOverride" $pgName
       "image" (deepCopy $pg.image)
       "imagePullSecrets" (.Values.imagePullSecrets | default list)
       "resources" ($pg.resources | default dict)

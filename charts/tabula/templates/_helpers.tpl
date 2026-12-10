@@ -401,10 +401,19 @@ table the key lives in), `listen` (the chart value) and `default` (the image's o
 when the value is empty).
 */}}
 {{- define "tabula.listenPort" -}}
-{{- $value := .listen | default .default -}}
-{{- with (include "tabula.listenPortError" (dict "key" .key "listen" $value "default" .default)) -}}
+{{- with (include "tabula.listenPortError" (dict "key" .key "listen" (.listen | default .default) "default" .default)) -}}
 {{- fail (printf "\n\nVALUES VALIDATION FAILED for chart %q:\n%s\n" $.ctx.Chart.Name .) -}}
 {{- end -}}
+{{- regexReplaceAll "^.*:" (include "tabula.effectiveListen" .) "" -}}
+{{- end -}}
+
+{{/*
+The address a listener binds in the document the server reads: `config.<section>.listen` when it
+is a socket address, otherwise the chart value or the image default. Same arguments as
+`tabula.listenPort`.
+*/}}
+{{- define "tabula.effectiveListen" -}}
+{{- $value := .listen | default .default -}}
 {{- $config := include "tabula.effectiveConfig" .ctx | fromYaml -}}
 {{- $section := get $config .section | default dict -}}
 {{- $raw := "" -}}
@@ -414,7 +423,7 @@ when the value is empty).
 {{- if and $raw (not (include "tabula.listenPortError" (dict "key" .key "listen" $raw "default" .default))) -}}
 {{- $value = $raw -}}
 {{- end -}}
-{{- regexReplaceAll "^.*:" $value "" -}}
+{{- $value -}}
 {{- end -}}
 
 {{/*
@@ -600,14 +609,15 @@ listener is switched on, so no port is declared that nothing listens on.
 
 {{- /*
   Two enabled listeners on one port collide unless both name distinct, specific addresses: the
-  server binds them one after another and stops when a bind fails.
+  server binds them one after another and stops when a bind fails. Compared on the effective
+  addresses, so a `config.<section>.listen` override is checked too.
 */ -}}
-{{- $binds := list (list "tasks.listen" (.Values.tasks.listen | default "0.0.0.0:50051")) -}}
+{{- $binds := list (list "tasks.listen" (include "tabula.effectiveListen" (dict "ctx" . "section" "tasks" "key" "tasks.listen" "listen" .Values.tasks.listen "default" "0.0.0.0:50051"))) -}}
 {{- if .Values.requests.enabled -}}
-{{- $binds = append $binds (list "requests.listen" (.Values.requests.listen | default "0.0.0.0:8080")) -}}
+{{- $binds = append $binds (list "requests.listen" (include "tabula.effectiveListen" (dict "ctx" . "section" "requests" "key" "requests.listen" "listen" .Values.requests.listen "default" "0.0.0.0:8080"))) -}}
 {{- end -}}
 {{- if .Values.metrics.enabled -}}
-{{- $binds = append $binds (list "metrics.listen" (.Values.metrics.listen | default "0.0.0.0:9090")) -}}
+{{- $binds = append $binds (list "metrics.listen" (include "tabula.effectiveListen" (dict "ctx" . "section" "metrics" "key" "metrics.listen" "listen" .Values.metrics.listen "default" "0.0.0.0:9090"))) -}}
 {{- end -}}
 {{- $wildcards := list "0.0.0.0" "[::]" -}}
 {{- range $i, $a := $binds -}}

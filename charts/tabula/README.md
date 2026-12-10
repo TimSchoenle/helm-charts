@@ -98,8 +98,15 @@ The image has no health endpoint yet, so every probe is a TCP check on the gRPC 
 server's configuration:
 
 ```shell
-kubectl -n [NAMESPACE] exec deploy/[RELEASE_NAME]-tabula -- tabula-admin jobs list --kind erase --status failed
+DEPLOYMENT=$(kubectl -n [NAMESPACE] get deploy \
+  -l app.kubernetes.io/instance=[RELEASE_NAME],app.kubernetes.io/name=tabula \
+  -o jsonpath='{.items[0].metadata.name}')
+kubectl -n [NAMESPACE] exec "deploy/${DEPLOYMENT}" -- tabula-admin jobs list --kind erase --status failed
 ```
+
+The Deployment is named like every other object in the release (`fullnameOverride`, or the release
+name with `-tabula` appended unless it already contains it), so the command looks it up by label.
+With `nameOverride`, use that value for `app.kubernetes.io/name`.
 
 The [runbook](https://github.com/TimSchoenle/tabula/blob/main/docs/runbook.md) says when to use
 which command, and [docs/stability.md](https://github.com/TimSchoenle/tabula/blob/main/docs/stability.md)
@@ -112,6 +119,18 @@ release object entirely. The key ring and the blob stores' access keys arrive on
 `keys__keys__<id>` and `blobs__<id>__<backend>__<field>`; under `existingSecret` keep listing each
 key id and each credential field in `values.yaml` with an empty value, so the pod knows which files
 to project.
+
+Rotating an inline key ring (`keys.keys`) takes a rollout, not just an edit. The server reads
+`keys.keys` once at start; only a mounted `keys.dir` is watched. A chart-managed Secret changes
+the pod template's checksum and rolls the pods by itself, but a change inside an `existingSecret`
+does not. Rotate in two releases:
+
+1. Add the new key under a new id (under `existingSecret`, to the Secret and as an empty entry in
+   `keys.keys`), keep `keys.current` on the old id, and roll every replica
+   (`kubectl rollout restart` for an `existingSecret`).
+2. Once every replica runs with both keys, point `keys.current` at the new id and roll again.
+
+Keep the old key in the ring until no retained export still needs it.
 
 The table below is generated from the contract by `just config-readme` and must not be edited by
 hand. What the contract cannot say — the chart value that carries a credential, and the condition
@@ -217,7 +236,7 @@ supply it.
 | livenessProbe.failureThreshold | int | `3` | Failure threshold |
 | livenessProbe.initialDelaySeconds | int | `10` | Initial delay before probe starts |
 | livenessProbe.periodSeconds | int | `10` | Probe frequency |
-| livenessProbe.tcpSocket | object | `{"port":"grpc"}` | The probe handler, in the same four forms `startupProbe.tcpSocket` accepts. |
+| livenessProbe.tcpSocket | object | `{"port":"grpc"}` | The probe handler, in the same four forms `startupProbe.tcpSocket` accepts; set `tcpSocket: null` when switching to another one. |
 | livenessProbe.tcpSocket.port | string | `"grpc"` | Port the probe connects to |
 | livenessProbe.timeoutSeconds | int | `5` | Probe timeout |
 | maxConnections | int | `16` | Connections the server keeps to Postgres (`max_connections`). |
@@ -336,7 +355,7 @@ supply it.
 | readinessProbe.failureThreshold | int | `3` | Failure threshold |
 | readinessProbe.initialDelaySeconds | int | `5` | Initial delay before probe starts |
 | readinessProbe.periodSeconds | int | `5` | Probe frequency |
-| readinessProbe.tcpSocket | object | `{"port":"grpc"}` | The probe handler, in the same four forms `startupProbe.tcpSocket` accepts. |
+| readinessProbe.tcpSocket | object | `{"port":"grpc"}` | The probe handler, in the same four forms `startupProbe.tcpSocket` accepts; set `tcpSocket: null` when switching to another one. |
 | readinessProbe.tcpSocket.port | string | `"grpc"` | Port the probe connects to |
 | readinessProbe.timeoutSeconds | int | `3` | Probe timeout |
 | replicaCount | int | `1` | Number of application replicas. |
@@ -378,7 +397,7 @@ supply it.
 | startupProbe.initialDelaySeconds | int | `2` | Initial delay before probe starts |
 | startupProbe.periodSeconds | int | `5` | Probe frequency |
 | startupProbe.successThreshold | int | `1` | Success threshold |
-| startupProbe.tcpSocket | object | `{"port":"grpc"}` | The probe handler. `httpGet`, `exec` and `grpc` are accepted in its place; an enabled probe with no handler at all fails the render. |
+| startupProbe.tcpSocket | object | `{"port":"grpc"}` | The probe handler. `httpGet`, `exec` and `grpc` are accepted in its place, but set `tcpSocket: null` with `exec` or `grpc`: Helm merges the new handler beside this default, and the probe takes the first handler set in the order `httpGet`, `tcpSocket`, `exec`, `grpc`, so a leftover `tcpSocket` wins over those two (an `httpGet` wins over it, but clearing it keeps the values honest). An enabled probe with no handler fails the render. |
 | startupProbe.tcpSocket.port | string | `"grpc"` | Port the probe connects to |
 | startupProbe.timeoutSeconds | int | `3` | Probe timeout |
 | store | object | `{"maxDefer":"7d","maxInFlightPerJob":8,"retryAfterMax":"1h","retryBase":"1s","retryMax":"5m"}` | The `store` settings. |

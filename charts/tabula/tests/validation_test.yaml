@@ -146,7 +146,21 @@ tests:
       archive.volumeMaxBytes: 268435455
     asserts:
       - failedTemplate:
-          errorPattern: 'archive.volumeMaxBytes \(268435455\) is below four parts'
+          errorPattern: 'archive.volume_max_bytes \(268435455\) is below four parts'
+
+  - it: refuses a too-small volume set through the raw config tree
+    set:
+      config.archive.volume_max_bytes: 268435455
+    asserts:
+      - failedTemplate:
+          errorPattern: 'archive.volume_max_bytes \(268435455\) is below four parts'
+
+  - it: refuses a part size raised through the raw config tree past a quarter volume
+    set:
+      config.tasks.max_part_bytes: 268435457
+    asserts:
+      - failedTemplate:
+          errorPattern: 'archive.volume_max_bytes \(1073741824\) is below four parts of tasks.max_part_bytes \(268435457\)'
 
   - it: accepts a volume of exactly four parts
     set:

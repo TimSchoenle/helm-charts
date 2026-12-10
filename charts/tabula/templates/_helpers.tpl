@@ -580,12 +580,22 @@ listener is switched on, so no port is declared that nothing listens on.
 
 {{- /*
   The archive cross-check `ArchiveConfig::new` makes at boot: a volume holds at least four parts
-  of the largest size a remote extract may upload.
+  of the largest size a remote extract may upload. Read from the effective tree, so a
+  `config.archive.volume_max_bytes` or `config.tasks.max_part_bytes` override is checked too.
 */ -}}
-{{- $part := .Values.tasks.maxPartBytes | default 67108864 | int64 -}}
-{{- $volume := .Values.archive.volumeMaxBytes | default 1073741824 | int64 -}}
+{{- $effective := include "tabula.effectiveConfig" . | fromYaml -}}
+{{- $effTasks := get $effective "tasks" | default dict -}}
+{{- $effArchive := get $effective "archive" | default dict -}}
+{{- $part := 67108864 | int64 -}}
+{{- if and (kindIs "map" $effTasks) (get $effTasks "max_part_bytes") -}}
+{{- $part = get $effTasks "max_part_bytes" | int64 -}}
+{{- end -}}
+{{- $volume := 1073741824 | int64 -}}
+{{- if and (kindIs "map" $effArchive) (get $effArchive "volume_max_bytes") -}}
+{{- $volume = get $effArchive "volume_max_bytes" | int64 -}}
+{{- end -}}
 {{- if lt $volume (mul $part 4) -}}
-{{- $messages = append $messages (printf "  - archive.volumeMaxBytes (%d) is below four parts of tasks.maxPartBytes (%d), so at least %d. The server refuses to start otherwise." $volume $part (mul $part 4)) -}}
+{{- $messages = append $messages (printf "  - archive.volume_max_bytes (%d) is below four parts of tasks.max_part_bytes (%d), so at least %d. The server refuses to start otherwise. Set through archive.volumeMaxBytes and tasks.maxPartBytes, or their keys under `config`." $volume $part (mul $part 4)) -}}
 {{- end -}}
 
 {{- /*

@@ -1,0 +1,2109 @@
+# vim: set ft=yaml:
+# yaml-language-server: $schema=values.schema.json
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- Container image the pod runs, composed as `registry/repository:tag`.
+image:
+  # @schema
+  # type: string
+  # @schema
+  # -- Registry host. Empty means Docker Hub.
+  registry: ""
+
+  # @schema
+  # type: string
+  # @schema
+  # -- The container image repository.
+  repository: timschoenle/tabula-server
+
+  # @schema
+  # type: string
+  # @schema
+  # -- The container image tag. Defaults to the chart's `appVersion` when empty.
+  tag: v1.0.0@sha256:7a8997e71276b3414a7b5317b7f6d43a181fa0756f49c78f83ba83deebcf6ee8
+
+  # @schema
+  # enum: ["", Always, IfNotPresent, Never]
+  # @schema
+  # -- The image pull policy. Empty resolves automatically from the tag/digest.
+  pullPolicy: ""
+
+# @schema
+# type: array
+# @schema
+# -- Optional image pull secrets for private registries
+imagePullSecrets: []
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- The `archive` settings.
+archive:
+  # @schema
+  # # @config projection archive.compression_level optional
+  # type: [integer, 'null']
+  # minimum: 0
+  # maximum: 9
+  # @schema
+  # -- DEFLATE level of every entry: 0 stores, 9 compresses hardest
+  # (`archive.compression_level`).
+  # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+  compressionLevel: null
+
+  # @schema
+  # # @config projection archive.compression_memory optional
+  # type: [integer, 'null']
+  # minimum: 3145728
+  # @schema
+  # -- About how many bytes compression may hold: 3 MiB per parallel entry at least
+  # (`archive.compression_memory`).
+  # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+  compressionMemory: null
+
+  # @schema
+  # # @config projection archive.encoding optional
+  # anyOf:
+  #   - type: 'null'
+  #   - enum: ["ndjson", "json", "csv"]
+  # @schema
+  # -- How rows are written into part entries: `ndjson` as stored, `json` as one array per part,
+  # or `csv` with a header row (`archive.encoding`).
+  # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+  encoding: null
+
+  # @schema
+  # # @config projection archive.format optional
+  # anyOf:
+  #   - type: 'null'
+  #   - enum: ["sealed", "aes_zip"]
+  # @schema
+  # -- How volumes are packaged: `sealed` for the host to open and stream, or `aes_zip` for a
+  # password-protected ZIP the blob store can serve (`archive.format`).
+  # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+  format: null
+
+  # @schema
+  # # @config projection archive.parallel_entries optional
+  # type: [integer, 'null']
+  # minimum: 1
+  # maximum: 64
+  # @schema
+  # -- Parts of a volume compressed at once, each on its own blocking thread
+  # (`archive.parallel_entries`).
+  # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+  parallelEntries: null
+
+  # @schema
+  # # @config projection archive.prefix
+  # type: string
+  # @schema
+  # -- Start of every volume's file name: 1 to 32 of `[a-z0-9-]` (`archive.prefix`).
+  prefix: "export"
+
+  # @schema
+  # # @config projection archive.volume_max_bytes
+  # type: integer
+  # minimum: 1
+  # @schema
+  # -- Largest volume, in bytes; at least four parts of the largest size
+  # (`archive.volume_max_bytes`).
+  volumeMaxBytes: 1073741824
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- The `auth` settings.
+auth:
+  # @schema
+  # # @config projection auth.audience optional
+  # type: [string, 'null']
+  # @schema
+  # -- The audience tokens must be minted for (`aud`) (`auth.audience`).
+  audience: "tabula"
+
+  # @schema
+  # # @config projection auth.bearer_token_path optional
+  # type: [string, 'null']
+  # @schema
+  # -- A token file sent when fetching keys, for an issuer that serves them only to
+  # authenticated callers (the Kubernetes API server) (`auth.bearer_token_path`).
+  # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+  bearerTokenPath: null
+
+  # @schema
+  # # @config projection auth.ca_path optional
+  # type: [string, 'null']
+  # @schema
+  # -- CA bundle for the issuer, such as the cluster CA (`auth.ca_path`).
+  # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+  caPath: null
+
+  # @schema
+  # # @config projection auth.issuer
+  # type: string
+  # @schema
+  # -- The token issuer (`iss`): in Kubernetes, the API server's service-account issuer
+  # (`auth.issuer`).
+  issuer: ""
+
+  # @schema
+  # # @config projection auth.jwks_uri optional
+  # type: [string, 'null']
+  # @schema
+  # -- The issuer's key set; discovered from the issuer when unset (`auth.jwks_uri`).
+  # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+  jwksUri: null
+
+  # @schema
+  # # @config projection auth.timeout optional
+  # type: [string, 'null']
+  # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+  # @schema
+  # -- Longest a key fetch or token review may take (`auth.timeout`).
+  timeout: "10s"
+
+  # @schema
+  # # @config projection auth.token_review optional
+  # type: [boolean, 'null']
+  # @schema
+  # -- Fall back to the cluster's TokenReview API when the key set cannot be fetched. Needs the
+  # `system:auth-delegator` ClusterRole (`auth.token_review`).
+  tokenReview: false
+
+# @schema
+# # @config structured blobs
+# type: object
+# additionalProperties:
+#   type: object
+#   required: ["backend"]
+#   properties:
+#     azure:
+#       type: object
+#       properties:
+#         access_key:
+#           type: string
+#           writeOnly: true
+#         account:
+#           type: string
+#         container:
+#           type: string
+#         endpoint:
+#           type: string
+#         prefix:
+#           type: string
+#           pattern: "^[a-z0-9_-]([a-z0-9._-]*[a-z0-9_-])?(/[a-z0-9_-]([a-z0-9._-]*[a-z0-9_-])?)*$"
+#       additionalProperties: false
+#     backend:
+#       type: string
+#       enum: ["filesystem", "s3", "gcs", "azure"]
+#     fanout:
+#       type: boolean
+#     gcs:
+#       type: object
+#       properties:
+#         bucket:
+#           type: string
+#         prefix:
+#           type: string
+#           pattern: "^[a-z0-9_-]([a-z0-9._-]*[a-z0-9_-])?(/[a-z0-9_-]([a-z0-9._-]*[a-z0-9_-])?)*$"
+#         service_account_key:
+#           type: string
+#           writeOnly: true
+#       additionalProperties: false
+#     root:
+#       type: string
+#     s3:
+#       type: object
+#       properties:
+#         access_key_id:
+#           type: string
+#           writeOnly: true
+#         bucket:
+#           type: string
+#         endpoint:
+#           type: string
+#         path_style:
+#           type: boolean
+#         prefix:
+#           type: string
+#           pattern: "^[a-z0-9_-]([a-z0-9._-]*[a-z0-9_-])?(/[a-z0-9_-]([a-z0-9._-]*[a-z0-9_-])?)*$"
+#         region:
+#           type: string
+#         secret_access_key:
+#           type: string
+#           writeOnly: true
+#       additionalProperties: false
+#   additionalProperties: false
+# @schema
+# -- The blob stores, by id: 1 to 64 of `[a-z0-9_-]`. With one store, `placement` may be left
+# out (`blobs`). Written as the image reads it, except the access keys
+# (`s3.access_key_id`, `s3.secret_access_key`, `azure.access_key`, `gcs.service_account_key`):
+# those are taken out of the ConfigMap and delivered as files in the secrets directory,
+# `blobs__<id>__<backend>__<field>`. Under `existingSecret` keep each credential field with an
+# empty value and put the file in that Secret. A `filesystem` store needs a volume at `root`,
+# mounted through `extraVolumes` and `extraVolumeMounts`, and holds a single replica's blobs only.
+blobs: {}
+
+# @schema
+# type: string
+# @schema
+# -- The Postgres URL of the job store. Supply it from the secrets directory or a `_FILE`
+# variable, never from the TOML file (`database_url`). Delivered as the secrets-directory
+# file `database_url`.
+databaseUrl: ""
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- The `engine` settings.
+engine:
+  # @schema
+  # # @config projection engine.gone optional
+  # anyOf:
+  #   - type: 'null'
+  #   - enum: ["fail", "skip_exports"]
+  # @schema
+  # -- What happens to a gone section's tasks: `fail` the job, or `skip_exports`
+  # (`engine.gone`).
+  gone: "fail"
+
+  # @schema
+  # # @config projection engine.gone_after optional
+  # type: [string, 'null']
+  # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+  # @schema
+  # -- How long a section's service may go without claiming or registering before the section is
+  # marked gone (`engine.gone_after`).
+  goneAfter: "1d"
+
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- The `engine.profile` settings.
+  profile:
+    # @schema
+    # # @config structured engine.profile.classes
+    # type: array
+    # items:
+    #   type: string
+    #   pattern: "^[a-z0-9_]+(\\.[a-z0-9_]+)*$"
+    # @schema
+    # -- Task classes this worker claims (`engine.profile.classes`).
+    classes:
+      - control
+      - extract.light
+      - extract.heavy
+
+    # @schema
+    # # @config projection engine.profile.concurrency
+    # type: integer
+    # minimum: 1
+    # maximum: 4294967295
+    # @schema
+    # -- Tasks run at once (`engine.profile.concurrency`).
+    concurrency: 4
+
+    # @schema
+    # # @config projection engine.profile.lease
+    # type: string
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- How long a claimed task may go without a heartbeat before another worker may take it
+    # (`engine.profile.lease`).
+    lease: "30s"
+
+    # @schema
+    # # @config projection engine.profile.max_task_cost
+    # type: integer
+    # minimum: 1
+    # @schema
+    # -- Largest task cost this worker will claim (`engine.profile.max_task_cost`).
+    maxTaskCost: 1000000000
+
+  # @schema
+  # # @config projection engine.refresh optional
+  # type: [string, 'null']
+  # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+  # @schema
+  # -- How often the section catalog is read (`engine.refresh`).
+  refresh: "30s"
+
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- The `engine.runtime` settings.
+  runtime:
+    # @schema
+    # # @config projection engine.runtime.blob_sweep_delay optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- Wait after a job ends before each of its blob sweeps (see
+    # [`JobStore::blob_sweeps_due`]). Must be at least twice the lease plus `settle_timeout`,
+    # so a writer that lost its lease has stopped (`engine.runtime.blob_sweep_delay`).
+    # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+    blobSweepDelay: null
+
+    # @schema
+    # # @config projection engine.runtime.blob_sweep_timeout optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- Longest one job's blob sweep may delete for; a slower one is abandoned and deferred.
+    # The job is held twice as long (see [`JobStore::begin_blob_sweep`]), so a retry never
+    # starts while a delete may still run (`engine.runtime.blob_sweep_timeout`).
+    # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+    blobSweepTimeout: null
+
+    # @schema
+    # # @config projection engine.runtime.heavy_class
+    # type: string
+    # pattern: "^[a-z0-9_]+(\\.[a-z0-9_]+)*$"
+    # @schema
+    # -- Class given to partitions costing more than `heavy_cost`
+    # (`engine.runtime.heavy_class`).
+    heavyClass: "extract.heavy"
+
+    # @schema
+    # # @config projection engine.runtime.heavy_cost
+    # type: integer
+    # minimum: 0
+    # @schema
+    # -- The light/heavy threshold, in estimated rows (`engine.runtime.heavy_cost`).
+    heavyCost: 100000
+
+    # @schema
+    # # @config projection engine.runtime.light_class
+    # type: string
+    # pattern: "^[a-z0-9_]+(\\.[a-z0-9_]+)*$"
+    # @schema
+    # -- Class given to partitions costing at most `heavy_cost` (`engine.runtime.light_class`).
+    lightClass: "extract.light"
+
+    # @schema
+    # # @config projection engine.runtime.poll_max optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- Longest idle wait between empty claims (`engine.runtime.poll_max`).
+    # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+    pollMax: null
+
+    # @schema
+    # # @config projection engine.runtime.poll_min optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- First idle wait between empty claims; doubles up to `poll_max`
+    # (`engine.runtime.poll_min`).
+    # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+    pollMin: null
+
+    # @schema
+    # # @config projection engine.runtime.reap_interval optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- How often this worker repairs expired leases (see [`JobStore::reap`]) and sweeps the
+    # blobs of ended jobs (`engine.runtime.reap_interval`).
+    # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+    reapInterval: null
+
+    # @schema
+    # # @config projection engine.runtime.settle_timeout optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- Longest wait for one store call that settles a task, so a hung store cannot hang
+    # shutdown (`engine.runtime.settle_timeout`).
+    # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+    settleTimeout: null
+
+    # @schema
+    # # @config projection engine.runtime.shutdown_grace optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- How long in-flight tasks may run on after shutdown before their leases are released
+    # (`engine.runtime.shutdown_grace`).
+    # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+    shutdownGrace: null
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- The `keys` settings.
+keys:
+  # @schema
+  # # @config projection keys.current optional
+  # type: [string, 'null']
+  # @schema
+  # -- Id of the key that wraps new data keys, when `keys` holds the ring (`keys.current`).
+  # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+  current: null
+
+  # @schema
+  # # @config projection keys.dir optional
+  # type: [string, 'null']
+  # @schema
+  # -- Directory holding one file per key and a `current` file, as a mounted Secret lays it out
+  # (`keys.dir`).
+  # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+  dir: null
+
+  # @schema
+  # type: object
+  # additionalProperties:
+  #   type: string
+  # @schema
+  # -- The key ring, by id, each key 32 bytes of standard base64 (`openssl rand -base64 32`).
+  # Each entry is delivered as its own file in the secrets directory, `keys__keys__<id>`, and
+  # never written into the ConfigMap. Previous keys stay listed until no data key wrapped with
+  # them remains. Under `existingSecret` list each id with an empty value, so the pod knows which
+  # files to project, and put the keys in that Secret. Set exactly one of this and `keys.dir`.
+  keys: {}
+
+# @schema
+# type: [string, 'null']
+# @schema
+# -- The key erasure-ledger digests are made with: at least 32 bytes of standard base64. Without
+# it, erasures are not recorded for replay after a backup restore (`ledger_key`). Delivered
+# as the secrets-directory file `ledger_key`.
+ledgerKey: ""
+
+# @schema
+# # @config projection max_connections optional
+# type: [integer, 'null']
+# minimum: 1
+# maximum: 4294967295
+# @schema
+# -- Connections the server keeps to Postgres (`max_connections`).
+maxConnections: 16
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- The Prometheus scrape endpoint and the objects that scrape it.
+metrics:
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Serve `GET /metrics` on `metrics.listen`. Writes the `[metrics]` table into the
+  # configuration, whose presence is what makes the server bind the listener, and declares the
+  # `metrics` container and Service port. Off, no scrape listener exists.
+  enabled: false
+
+  # @schema
+  # # @config projection metrics.listen optional when metrics.enabled
+  # type: [string, 'null']
+  # @schema
+  # -- Address the scrape endpoint (`GET /metrics`) listens on. It has no authentication: keep
+  # it on the cluster network (`metrics.listen`).
+  listen: "0.0.0.0:9090"
+
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- Prometheus Operator scrape configuration.
+  serviceMonitor:
+    # @schema
+    # type: boolean
+    # @schema
+    # -- Create a ServiceMonitor. Needs `metrics.enabled` and the Prometheus Operator CRDs; the
+    # render fails rather than skipping the object, because a release that quietly drops its
+    # ServiceMonitor installs cleanly and is never scraped.
+    enabled: false
+
+    # @schema
+    # type: string
+    # @schema
+    # -- Scrape interval.
+    interval: 30s
+
+    # @schema
+    # type: string
+    # @schema
+    # -- Scrape timeout.
+    scrapeTimeout: 10s
+
+    # @schema
+    # type: object
+    # additionalProperties: true
+    # @schema
+    # -- Extra labels, e.g. the `release` label a Prometheus Operator `serviceMonitorSelector`
+    # requires.
+    labels: {}
+
+    # @schema
+    # type: array
+    # @schema
+    # -- `relabelings` applied to the scrape target before the scrape.
+    relabelings: []
+
+    # @schema
+    # type: array
+    # @schema
+    # -- `metricRelabelings` applied to every sample the scrape returns.
+    metricRelabelings: []
+
+# @schema
+# # @config projection migrate optional
+# type: [boolean, 'null']
+# @schema
+# -- Apply tabula's migrations at startup. Turn off when the schema is migrated by another tool
+# (`export_migrations`) (`migrate`).
+migrate: true
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- The `placement` settings.
+placement:
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- The `placement.deliverable` settings.
+  deliverable:
+    # @schema
+    # # @config structured placement.deliverable.stores optional
+    # type: [object, 'null']
+    # additionalProperties:
+    #   type: integer
+    #   minimum: 0
+    #   maximum: 4294967295
+    # @schema
+    # -- The stores, by id, each with its weight (`placement.deliverable.stores`).
+    # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+    stores: null
+
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- The `placement.part` settings.
+  part:
+    # @schema
+    # # @config structured placement.part.stores optional
+    # type: [object, 'null']
+    # additionalProperties:
+    #   type: integer
+    #   minimum: 0
+    #   maximum: 4294967295
+    # @schema
+    # -- The stores, by id, each with its weight (`placement.part.stores`).
+    # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+    stores: null
+
+  # @schema
+  # # @config structured placement.regions optional
+  # type: [object, 'null']
+  # additionalProperties:
+  #   type: object
+  #   properties:
+  #     deliverable:
+  #       type: object
+  #       properties:
+  #         stores:
+  #           type: object
+  #           additionalProperties:
+  #             type: integer
+  #             minimum: 0
+  #             maximum: 4294967295
+  #       additionalProperties: false
+  #     part:
+  #       type: object
+  #       properties:
+  #         stores:
+  #           type: object
+  #           additionalProperties:
+  #             type: integer
+  #             minimum: 0
+  #             maximum: 4294967295
+  #       additionalProperties: false
+  #     stores:
+  #       type: object
+  #       additionalProperties:
+  #         type: integer
+  #         minimum: 0
+  #         maximum: 4294967295
+  #   additionalProperties: false
+  # @schema
+  # -- Placement of the jobs tagged with each region (`placement.regions`).
+  # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+  regions: null
+
+  # @schema
+  # # @config structured placement.stores optional
+  # type: [object, 'null']
+  # additionalProperties:
+  #   type: integer
+  #   minimum: 0
+  #   maximum: 4294967295
+  # @schema
+  # -- Stores for every class of blob of a job without a region, by id, each with its weight
+  # (`placement.stores`).
+  # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+  stores: null
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- The HTTP request API host backends call for their subjects (`tabula-axum`).
+requests:
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Serve the request API on `requests.listen`. Writes the `[requests]` table into the
+  # configuration, whose presence is what makes the server bind the listener, and declares the
+  # `http` container and Service port. Needs `requests.hosts`.
+  enabled: false
+
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- The `requests.delivery` settings.
+  delivery:
+    # @schema
+    # # @config projection requests.delivery.channel optional when requests.enabled
+    # anyOf:
+    #   - type: 'null'
+    #   - enum: ["host_stream", "presigned_redirect"]
+    # @schema
+    # -- `host_stream`, or `presigned_redirect` for AES ZIP volumes served by the blob store
+    # (`requests.delivery.channel`).
+    channel: "host_stream"
+
+    # @schema
+    # # @config projection requests.delivery.redirect_ttl optional when requests.enabled
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- How long a redirect URL stays valid, minted anew per download; 1s to 1h
+    # (`requests.delivery.redirect_ttl`).
+    redirectTtl: "5m"
+
+  # @schema
+  # # @config structured requests.hosts optional when requests.enabled
+  # type: [object, 'null']
+  # additionalProperties:
+  #   type: object
+  #   properties:
+  #     tenants:
+  #       type: array
+  #       items:
+  #         type: string
+  #   additionalProperties: false
+  # @schema
+  # -- The host backends allowed to act for their subjects, by credential, each with the tenants
+  # it may act in (`requests.hosts`).
+  # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+  hosts: null
+
+  # @schema
+  # # @config projection requests.listen optional when requests.enabled
+  # type: [string, 'null']
+  # @schema
+  # -- Address the HTTP server listens on (`requests.listen`).
+  listen: "0.0.0.0:8080"
+
+  # @schema
+  # # @config projection requests.max_attempts optional when requests.enabled
+  # type: [integer, 'null']
+  # minimum: 1
+  # maximum: 4294967295
+  # @schema
+  # -- Attempts per task of a requested job (`requests.max_attempts`).
+  maxAttempts: 5
+
+  # @schema
+  # # @config projection requests.singleton_class optional when requests.enabled
+  # type: [string, 'null']
+  # pattern: "^[a-z0-9_]+(\\.[a-z0-9_]+)*$"
+  # @schema
+  # -- The class the requested jobs' singleton tasks run in; one of `engine.profile.classes`
+  # (`requests.singleton_class`).
+  singletonClass: "control"
+
+  # @schema
+  # type: [string, 'null']
+  # @schema
+  # -- Key tickets are digested with (HMAC-SHA-256): at least 32 bytes of standard base64. Plain
+  # SHA-256 when unset (`requests.ticket_key`). Delivered as the secrets-directory file
+  # `requests__ticket_key`.
+  ticketKey: ""
+
+  # @schema
+  # # @config projection requests.ticket_ttl optional when requests.enabled
+  # type: [string, 'null']
+  # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+  # @schema
+  # -- How long a minted ticket can be redeemed; at most an hour (`requests.ticket_ttl`).
+  ticketTtl: "5m"
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- The `store` settings.
+store:
+  # @schema
+  # # @config projection store.max_defer optional
+  # type: [string, 'null']
+  # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+  # @schema
+  # -- How long after its creation a job without a deadline may keep deferring tasks whose
+  # source is not ready; a job with a deadline defers until the deadline instead
+  # (`store.max_defer`).
+  maxDefer: "7d"
+
+  # @schema
+  # # @config projection store.max_in_flight_per_job optional
+  # type: [integer, 'null']
+  # minimum: 1
+  # maximum: 4294967295
+  # @schema
+  # -- Most tasks of one job leased at once, so one job cannot take every worker
+  # (`store.max_in_flight_per_job`).
+  maxInFlightPerJob: 8
+
+  # @schema
+  # # @config projection store.retry_after_max optional
+  # type: [string, 'null']
+  # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+  # @schema
+  # -- Longest wait a section's retry hint (`SectionError::retry_after`) can ask for, so a
+  # hostile `Retry-After` cannot park a task for years (`store.retry_after_max`).
+  retryAfterMax: "1h"
+
+  # @schema
+  # # @config projection store.retry_base optional
+  # type: [string, 'null']
+  # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+  # @schema
+  # -- Delay before the first retry; doubles per attempt (`store.retry_base`).
+  retryBase: "1s"
+
+  # @schema
+  # # @config projection store.retry_max optional
+  # type: [string, 'null']
+  # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+  # @schema
+  # -- Longest retry delay (`store.retry_max`).
+  retryMax: "5m"
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- The `sweeper` settings.
+sweeper:
+  # @schema
+  # # @config projection sweeper.batch optional
+  # type: [integer, 'null']
+  # minimum: 1
+  # maximum: 4294967295
+  # @schema
+  # -- Artifacts claimed at once (`sweeper.batch`).
+  # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+  batch: null
+
+  # @schema
+  # # @config projection sweeper.claim_lease optional
+  # type: [string, 'null']
+  # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+  # @schema
+  # -- How long a claimed purge may take before another sweeper retries it
+  # (`sweeper.claim_lease`).
+  # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+  claimLease: null
+
+  # @schema
+  # # @config projection sweeper.drain optional
+  # type: [string, 'null']
+  # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+  # @schema
+  # -- Wait after the last download of an exhausted or expired artifact, so its reader has
+  # opened the blob. With presigned redirects, at least their lifetime
+  # (`tabula_archive::Delivery::check_drain`) (`sweeper.drain`).
+  # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+  drain: null
+
+  # @schema
+  # # @config projection sweeper.interval
+  # type: string
+  # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+  # @schema
+  # -- Wait between passes (`sweeper.interval`).
+  interval: "5m"
+
+  # @schema
+  # # @config projection sweeper.job_retention optional
+  # type: [string, 'null']
+  # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+  # @schema
+  # -- Age after its end at which a job's row is deleted, with its tasks, parts, artifacts and
+  # tickets. Unset (the default) keeps every job. A job is only deleted once its blob sweeps
+  # ran and none of its volumes can still be downloaded; its audit trail stays
+  # (`sweeper.job_retention`).
+  # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+  jobRetention: null
+
+  # @schema
+  # # @config projection sweeper.orphan_grace
+  # type: string
+  # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+  # @schema
+  # -- Age at which a blob nothing refers to is deleted. At least an hour: a blob is written
+  # before the row that refers to it (`sweeper.orphan_grace`).
+  orphanGrace: "2h"
+
+  # @schema
+  # # @config projection sweeper.temp_grace optional
+  # type: [string, 'null']
+  # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+  # @schema
+  # -- Age at which a temporary file from a write that never finished is deleted. Writes still
+  # streaming stay younger than this (`sweeper.temp_grace`).
+  # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+  tempGrace: null
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- The `tasks` settings.
+tasks:
+  # @schema
+  # # @config projection tasks.lease optional
+  # type: [string, 'null']
+  # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+  # @schema
+  # -- How long a claimed task stays leased without a heartbeat (`tasks.lease`).
+  lease: "1m"
+
+  # @schema
+  # type: string
+  # @schema
+  # -- The key lease tokens are sealed with: 32 bytes of standard base64, the same on every
+  # replica. Changing it invalidates every lease in flight; their tasks are retried
+  # (`tasks.lease_token_key`). Delivered as the secrets-directory file
+  # `tasks__lease_token_key`.
+  leaseTokenKey: ""
+
+  # @schema
+  # # @config projection tasks.listen optional
+  # type: [string, 'null']
+  # @schema
+  # -- Address the gRPC server listens on (`tasks.listen`).
+  listen: "0.0.0.0:50051"
+
+  # @schema
+  # # @config projection tasks.max_claim optional
+  # type: [integer, 'null']
+  # minimum: 1
+  # maximum: 4294967295
+  # @schema
+  # -- Most tasks one claim returns (`tasks.max_claim`).
+  maxClaim: 16
+
+  # @schema
+  # # @config projection tasks.max_part_bytes optional
+  # type: [integer, 'null']
+  # minimum: 1
+  # @schema
+  # -- Largest part a remote extract may produce, in bytes; the archive's volume cap is checked
+  # against it (`tasks.max_part_bytes`).
+  maxPartBytes: 67108864
+
+  # @schema
+  # # @config projection tasks.max_wait optional
+  # type: [string, 'null']
+  # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+  # @schema
+  # -- Longest a claim waits for work before answering with none (`tasks.max_wait`).
+  maxWait: "20s"
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- The `telemetry` settings.
+telemetry:
+  # @schema
+  # # @config projection telemetry.log_format optional
+  # anyOf:
+  #   - type: 'null'
+  #   - enum: ["json", "plain"]
+  # @schema
+  # -- How each record is written: `json`, one object per line, or `plain` text
+  # (`telemetry.log_format`).
+  logFormat: "json"
+
+  # @schema
+  # # @config projection telemetry.log_level optional
+  # type: [string, 'null']
+  # @schema
+  # -- Which records are written, as `tracing` filter directives: a level (`info`), or a level
+  # per target (`warn,tabula_server=debug`) (`telemetry.log_level`).
+  logLevel: "info"
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- The `terms` settings.
+terms:
+  # @schema
+  # # @config projection terms.max_downloads
+  # type: integer
+  # minimum: 1
+  # maximum: 2147483647
+  # @schema
+  # -- Downloads each volume allows: 1 to 2147483647, the artifact store's 32-bit count
+  # (`terms.max_downloads`).
+  maxDownloads: 3
+
+  # @schema
+  # # @config projection terms.ttl
+  # type: string
+  # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+  # @schema
+  # -- Time from the end of the assembly until the volumes expire: 1 second to 365 days
+  # (`terms.ttl`).
+  ttl: "7d"
+
+# @schema
+# # @config structured workers optional
+# type: [object, 'null']
+# additionalProperties:
+#   type: object
+#   required: ["sections"]
+#   properties:
+#     sections:
+#       type: array
+#       items:
+#         type: string
+#     tenants:
+#       type: array
+#       items:
+#         type: string
+#   additionalProperties: false
+# @schema
+# -- Each remote worker's credential (the token's `sub`, for a ServiceAccount
+# `system:serviceaccount:<namespace>:<name>`) and what it may serve (`workers`).
+# @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+workers: null
+
+# @schema
+# type: string
+# @schema
+# -- Name of an existing Secret carrying the credentials, keeping them out of values.yaml and
+# -- out of the Helm release object. **Its keys are configuration paths, not free-form names**:
+# -- `tasks__lease_token_key`, because the file name is what the loader parses. Set, the chart
+# -- renders no Secret of its own and the credential values above are ignored; the key ring's ids
+# -- and the blob stores' credential fields are still read from `keys.keys` and `blobs`, to know
+# -- which files to project.
+existingSecret: ""
+
+# @schema
+# type: object
+# additionalProperties: true
+# @schema
+# -- Extra configuration, expressed as the TOML tree the image reads (`store.retry_base`, ...).
+# -- Merged over everything the chart derives from the values above, so it can both extend and
+# -- override them. Rendered into the mounted ConfigMap — never into the environment, which the
+# -- loader refuses to combine with a file.
+config: {}
+
+# @schema
+# type: string
+# @schema
+# -- Verbatim TOML added to the rendered configuration, after its top-level keys and before its
+# first table, so the top-level keys written here stay top-level. A key or table the rendered
+# configuration already defines is refused at render time. The escape hatch for the shapes the
+# chart's TOML renderer cannot express.
+configExtraToml: ""
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- Where the rendered configuration and the credential files are mounted. Neither is ever
+# mounted with `subPath`: a subPath mount is resolved once at container start and never
+# receives kubelet updates.
+configMount:
+  # @schema
+  # type: string
+  # @schema
+  # -- Directory the rendered `config.toml` is mounted at, passed as `TABULA_CONFIG`. The loader
+  # merges every `*.toml` in it.
+  configDir: /etc/tabula/config
+
+  # @schema
+  # type: string
+  # @schema
+  # -- Directory the credential files are mounted at, passed as `TABULA_SECRETS_DIR`.
+  secretsDir: /etc/tabula/secrets
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- The Service in front of the pods. Remote workers reach the gRPC task API through it, host
+# backends the request API. Both speak plaintext (h2c gRPC and HTTP/1.1) and carry bearer tokens:
+# keep the Service on the cluster network, or put a service mesh's mTLS or a TLS-terminating
+# proxy in front of it, and never expose it directly.
+service:
+  # @schema
+  # enum: [ClusterIP, NodePort, LoadBalancer]
+  # @schema
+  # -- Kubernetes service type
+  type: ClusterIP
+
+  # @schema
+  # type: integer
+  # minimum: 1
+  # maximum: 65535
+  # @schema
+  # -- Service port of the gRPC task API. The container port is not configured here: it is the
+  # port half of `tasks.listen`.
+  grpcPort: 50051
+
+  # @schema
+  # type: integer
+  # minimum: 1
+  # maximum: 65535
+  # @schema
+  # -- Service port of the HTTP request API, with `requests.enabled`. The container port is the
+  # port half of `requests.listen`.
+  httpPort: 8080
+
+  # @schema
+  # type: integer
+  # minimum: 1
+  # maximum: 65535
+  # @schema
+  # -- Service port of the scrape endpoint, with `metrics.enabled`. The container port is the
+  # port half of `metrics.listen`.
+  metricsPort: 9090
+
+  # @schema
+  # type: object
+  # additionalProperties: true
+  # @schema
+  # -- Additional service annotations
+  annotations: {}
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- Startup probe. The image has no health endpoint yet, so every probe is a TCP check on the
+# gRPC listener, which binds once the configuration has loaded, the job store has been reached and
+# the migrations have run.
+startupProbe:
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Enable startup probe
+  enabled: true
+
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- The probe handler. `httpGet`, `exec` and `grpc` are accepted in its place, but set
+  # `tcpSocket: null` with `exec` or `grpc`: Helm merges the new handler beside this default,
+  # and the probe takes the first handler set in the order `httpGet`, `tcpSocket`, `exec`,
+  # `grpc`, so a leftover `tcpSocket` wins over those two (an `httpGet` wins over it, but
+  # clearing it keeps the values honest). An enabled probe with no handler fails the render.
+  tcpSocket:
+    # @schema
+    # type: [string, integer]
+    # @schema
+    # -- Port the probe connects to
+    port: grpc
+
+  # @schema
+  # type: integer
+  # @schema
+  # -- Initial delay before probe starts
+  initialDelaySeconds: 2
+
+  # @schema
+  # type: integer
+  # @schema
+  # -- Probe frequency
+  periodSeconds: 5
+
+  # @schema
+  # type: integer
+  # @schema
+  # -- Probe timeout
+  timeoutSeconds: 3
+
+  # @schema
+  # type: integer
+  # @schema
+  # -- Failure threshold. Generous, because the first start applies every migration before the
+  # listener binds.
+  failureThreshold: 60
+
+  # @schema
+  # type: integer
+  # @schema
+  # -- Success threshold
+  successThreshold: 1
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- Liveness probe, whose failure restarts the container. `successThreshold` is dropped from the
+# rendered probe, because the API server accepts nothing but 1 there.
+livenessProbe:
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Enable liveness probe
+  enabled: true
+
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- The probe handler, in the same four forms `startupProbe.tcpSocket` accepts; set
+  # `tcpSocket: null` when switching to another one.
+  tcpSocket:
+    # @schema
+    # type: [string, integer]
+    # @schema
+    # -- Port the probe connects to
+    port: grpc
+
+  # @schema
+  # type: integer
+  # @schema
+  # -- Initial delay before probe starts
+  initialDelaySeconds: 10
+
+  # @schema
+  # type: integer
+  # @schema
+  # -- Probe frequency
+  periodSeconds: 10
+
+  # @schema
+  # type: integer
+  # @schema
+  # -- Probe timeout
+  timeoutSeconds: 5
+
+  # @schema
+  # type: integer
+  # @schema
+  # -- Failure threshold
+  failureThreshold: 3
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- Readiness probe. While it fails the pod leaves the Service endpoints and keeps running.
+readinessProbe:
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Enable readiness probe
+  enabled: true
+
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- The probe handler, in the same four forms `startupProbe.tcpSocket` accepts; set
+  # `tcpSocket: null` when switching to another one.
+  tcpSocket:
+    # @schema
+    # type: [string, integer]
+    # @schema
+    # -- Port the probe connects to
+    port: grpc
+
+  # @schema
+  # type: integer
+  # @schema
+  # -- Initial delay before probe starts
+  initialDelaySeconds: 5
+
+  # @schema
+  # type: integer
+  # @schema
+  # -- Probe frequency
+  periodSeconds: 5
+
+  # @schema
+  # type: integer
+  # @schema
+  # -- Probe timeout
+  timeoutSeconds: 3
+
+  # @schema
+  # type: integer
+  # @schema
+  # -- Failure threshold
+  failureThreshold: 3
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- Horizontal Pod Autoscaler over the Deployment. Replicas share only Postgres and the blob
+# stores, so the server scales out. While it is enabled the Deployment renders no `replicas`, so
+# `replicaCount` is ignored and a `helm upgrade` leaves the current scale alone.
+autoscaling:
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Enable Horizontal Pod Autoscaler (HPA)
+  enabled: false
+
+  # @schema
+  # type: integer
+  # minimum: 1
+  # @schema
+  # -- Minimum replicas
+  minReplicas: 1
+
+  # @schema
+  # type: integer
+  # minimum: 1
+  # @schema
+  # -- Maximum replicas
+  maxReplicas: 5
+
+  # @schema
+  # type: integer
+  # minimum: 1
+  # maximum: 100
+  # @schema
+  # -- Target CPU utilization (%)
+  targetCPUUtilizationPercentage: 80
+
+  # @schema
+  # type: integer
+  # minimum: 1
+  # maximum: 100
+  # @schema
+  # -- Target memory utilization (%)
+  targetMemoryUtilizationPercentage: 80
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- PodDisruptionBudget for the pods. Set exactly one of `minAvailable` and `maxUnavailable`;
+# the API server refuses a budget carrying both. With both `null` the chart renders
+# `maxUnavailable: 1`. A `minAvailable` at or above `replicaCount` (without autoscaling) is refused too, since no
+# eviction could ever satisfy it and every node drain would block on the pod.
+podDisruptionBudget:
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Enable PodDisruptionBudget
+  enabled: false
+
+  # @schema
+  # type: [integer, "null"]
+  # minimum: 0
+  # @schema
+  # -- Minimum available pods
+  minAvailable: null
+
+  # @schema
+  # type: [integer, "null"]
+  # minimum: 0
+  # @schema
+  # -- Maximum unavailable pods
+  maxUnavailable: 1
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- An evaluation-tier PostgreSQL in this release: one replica, one claim, no backups, no
+# operator. It lets a bare cluster run the chart end to end. For anything that matters, leave it
+# off and point `databaseUrl` at a PostgreSQL somebody operates. With it on and `databaseUrl`
+# empty, the chart builds the URL for it.
+postgresql:
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Deploy the bundled PostgreSQL.
+  enabled: false
+
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- Repository and tag for the bundled PostgreSQL.
+  image:
+    # @schema
+    # type: string
+    # @schema
+    # -- Registry host. Empty means Docker Hub.
+    registry: ""
+
+    # @schema
+    # type: string
+    # @schema
+    # -- Image repository: the official PostgreSQL image.
+    repository: postgres
+
+    # @schema
+    # type: string
+    # @schema
+    # -- Image tag, pinned by digest. Changing the *major* version in place does not work:
+    # PostgreSQL refuses to start on a data directory written by a different major, and this
+    # chart runs no `pg_upgrade`.
+    tag: 18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+
+    # @schema
+    # enum: ["", Always, IfNotPresent, Never]
+    # @schema
+    # -- The image pull policy. Empty resolves automatically from the tag/digest.
+    pullPolicy: ""
+
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- Credentials for the bundled database.
+  auth:
+    # @schema
+    # type: string
+    # @schema
+    # -- Database name.
+    database: tabula
+
+    # @schema
+    # type: string
+    # @schema
+    # -- Database role.
+    username: tabula
+
+    # @schema
+    # type: string
+    # @schema
+    # -- Database password. Required with `postgresql.enabled`; kept in a Secret of its own.
+    password: ""
+
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- The volume the data directory lives on.
+  persistence:
+    # @schema
+    # type: boolean
+    # @schema
+    # -- Persist the data directory on a PersistentVolumeClaim. Off, every job, audit row and
+    # erasure record is lost when the pod is rescheduled.
+    enabled: true
+
+    # @schema
+    # type: string
+    # @schema
+    # -- Use an existing claim instead of creating one.
+    existingClaim: ""
+
+    # @schema
+    # type: string
+    # @schema
+    # -- Storage class. Empty uses the cluster default.
+    storageClassName: ""
+
+    # @schema
+    # type: string
+    # @schema
+    # -- Requested volume size.
+    size: 8Gi
+
+  # @schema
+  # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
+  # @schema
+  # -- Resource requests and limits for the database container.
+  resources:
+    # @schema
+    # additionalProperties: true
+    # @schema
+    # -- Resource limits.
+    limits:
+      # @schema
+      # type: string
+      # @schema
+      # -- Maximum allowed memory usage. No CPU limit is set on purpose: it only throttles.
+      memory: 512Mi
+
+    # @schema
+    # additionalProperties: true
+    # @schema
+    # -- Resource requests.
+    requests:
+      # @schema
+      # type: string
+      # @schema
+      # -- Minimum CPU requested.
+      cpu: 100m
+
+      # @schema
+      # type: string
+      # @schema
+      # -- Minimum guaranteed memory allocation.
+      memory: 256Mi
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- Cluster RBAC the server needs.
+rbac:
+  # @schema
+  # type: boolean
+  # @schema
+  # -- With `auth.tokenReview`, bind the ServiceAccount to the `system:auth-delegator`
+  # ClusterRole, which is what lets it call the TokenReview API. Turn off to manage the binding
+  # yourself.
+  create: true
+
+# @schema
+# enum: [restricted, none]
+# @schema
+# -- Pod security context baseline. `restricted` applies the Pod Security Standards
+# restricted profile (`runAsNonRoot`, `seccompProfile: RuntimeDefault`,
+# `fsGroupChangePolicy: OnRootMismatch`) on top of the identity fields below.
+podSecurityContextPreset: restricted
+
+# @schema
+# $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.PodSecurityContext
+# @schema
+# -- Pod security context, merged over the preset.
+podSecurityContext:
+  # @schema
+  # type: integer
+  # @schema
+  # -- User ID to run as
+  runAsUser: 1001
+
+  # @schema
+  # type: integer
+  # @schema
+  # -- Primary group ID to run as
+  runAsGroup: 1001
+
+  # @schema
+  # type: integer
+  # @schema
+  # -- Group ID for file system access
+  fsGroup: 1001
+
+# @schema
+# enum: [restricted, none]
+# @schema
+# -- Container security context baseline. `restricted` drops all Linux capabilities and
+# forbids privilege escalation, running as root and a writable root filesystem.
+securityContextPreset: restricted
+
+# @schema
+# $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.SecurityContext
+# @schema
+# -- Container security context, merged over the preset.
+# A writable /tmp is provided automatically via an emptyDir volume.
+securityContext: {}
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- ServiceAccount the pods run under. `create: false` with no `name` means the `default` one.
+serviceAccount:
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Whether to create a dedicated service account
+  create: true
+
+  # @schema
+  # type: object
+  # additionalProperties: true
+  # @schema
+  # -- Additional annotations for the service account
+  annotations: {}
+
+  # @schema
+  # type: string
+  # @schema
+  # -- Custom service account name (auto-generated if empty)
+  name: ""
+
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Whether to automount the service account token
+  automountToken: false
+
+# @schema
+# $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements
+# @schema
+# -- Requests and limits for the container, passed through to the pod spec unchanged.
+resources:
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- Ceiling for the container. Past the memory limit the kubelet OOM-kills it; past the CPU
+  # limit it is throttled instead.
+  limits:
+    # @schema
+    # type: string
+    # @schema
+    # -- Maximum CPU usage (e.g. 100m = 0.1 core)
+    cpu: 100m
+
+    # @schema
+    # type: string
+    # @schema
+    # -- Maximum memory usage (e.g. 64Mi)
+    memory: 50Mi
+
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- What the scheduler reserves. Without a CPU request the pod is BestEffort and is the first
+  # thing evicted under node pressure.
+  requests:
+    # @schema
+    # type: string
+    # @schema
+    # -- Guaranteed CPU request
+    cpu: 10m
+
+    # @schema
+    # type: string
+    # @schema
+    # -- Guaranteed memory request
+    memory: 35Mi
+
+# @schema
+# type: array
+# items:
+#   $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.TopologySpreadConstraint
+# @schema
+# -- Pod topology spread constraints for availability.
+topologySpreadConstraints: []
+
+# @schema
+# type: string
+# @schema
+# -- Optional Kubernetes PriorityClass name.
+priorityClassName: ""
+
+# @schema
+# type: integer
+# minimum: 0
+# @schema
+# -- Number of application replicas.
+replicaCount: 1
+
+# @schema
+# type: integer
+# @schema
+# -- Number of old ReplicaSets retained for rollback.
+revisionHistoryLimit: 3
+
+# @schema
+# $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.apps.v1.DeploymentStrategy
+# @schema
+# -- Deployment update strategy. Empty uses the Kubernetes default rolling update.
+strategy: {}
+
+# @schema
+# type: integer
+# @schema
+# -- Grace period for pod shutdown.
+terminationGracePeriodSeconds: 30
+
+# @schema
+# type: boolean
+# @schema
+# -- Mount the ServiceAccount API token into the pod.
+# Set on the pod itself, which is what actually keeps the token out of the container: the
+# ServiceAccount-level setting is ignored as soon as a pod names a different account.
+automountServiceAccountToken: false
+
+# @schema
+# type: object
+# additionalProperties: true
+# @schema
+# -- Labels added to every object this chart creates.
+commonLabels: {}
+
+# @schema
+# type: object
+# additionalProperties: true
+# @schema
+# -- Annotations added to every object this chart creates.
+commonAnnotations: {}
+
+# @schema
+# type: object
+# additionalProperties: true
+# @schema
+# -- Additional annotations to add to the pod.
+podAnnotations: {}
+
+# @schema
+# type: object
+# additionalProperties: true
+# @schema
+# -- Additional labels to add to the pod.
+podLabels: {}
+
+# @schema
+# type: object
+# additionalProperties:
+#   type: string
+# @schema
+# -- Node selector for pod assignment.
+nodeSelector: {}
+
+# @schema
+# type: array
+# items:
+#   $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.Toleration
+# @schema
+# -- Tolerations for pod assignment.
+tolerations: []
+
+# @schema
+# $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.Affinity
+# @schema
+# -- Explicit affinity rules. Wins over `podAntiAffinity`.
+affinity: {}
+
+# @schema
+# enum: ["", soft, hard]
+# @schema
+# -- Shorthand for spreading replicas across nodes. `soft` prefers, `hard` requires.
+# Ignored when `affinity` is set.
+podAntiAffinity: ""
+
+# @schema
+# type: array
+# items:
+#   $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.EnvVar
+# @schema
+# -- Additional environment variables for the application container.
+extraEnv: []
+
+# @schema
+# type: array
+# items:
+#   $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.Volume
+# @schema
+# -- Additional volumes added to the pod.
+extraVolumes: []
+
+# @schema
+# type: array
+# items:
+#   $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.VolumeMount
+# @schema
+# -- Additional volume mounts added to the application container.
+extraVolumeMounts: []
+
+# @schema
+# type: string
+# @schema
+# -- Override the chart name used in resource names and labels.
+nameOverride: ""
+
+# @schema
+# type: string
+# @schema
+# -- Override the full generated resource name.
+fullnameOverride: ""
+
+# @schema
+# type: string
+# @schema
+# -- Deploy into a namespace other than the release namespace.
+namespaceOverride: ""
+
+# @schema
+# type: string
+# @schema
+# -- Kubernetes version to target when branching on API availability.
+# Lets `helm template` render for a specific cluster version without a live connection.
+kubeVersionOverride: ""
+
+# @schema
+# additionalProperties: true
+# @schema
+# -- Network policy configuration
+networkPolicy:
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Enable network policies
+  enabled: false
+
+  # @schema
+  # enum: [kubernetes, cilium, both]
+  # @schema
+  # -- Which policy dialect to render. `kubernetes` emits the portable `networking.k8s.io/v1`
+  # pair; `cilium` emits `CiliumNetworkPolicy`, which can express FQDN destinations, named
+  # entities and L7 rules that the portable API cannot; `both` emits both, for the window in
+  # which a cluster is migrating between CNIs.
+  #
+  # The engine picks the dialect, not the rules: every value below is translated either way.
+  engine: kubernetes
+
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- Ingress configuration
+  ingress:
+    # @schema
+    # type: boolean
+    # @schema
+    # -- Enable ingress rules
+    enabled: true
+
+    # @schema
+    # additionalProperties: true
+    # @schema
+    # -- Monitoring configuration for ingress
+    monitoring:
+      # @schema
+      # type: boolean
+      # @schema
+      # -- Allow ingress from monitoring namespace
+      enabled: true
+      
+      # @schema
+      # type: string
+      # @schema
+      # -- Namespace where monitoring tools are running
+      namespace: monitoring
+
+      # @schema
+      # type: object
+      # additionalProperties: true
+      # @schema
+      # -- Namespace selector matching the monitoring namespace, replacing `namespace` when set.
+      # For a Prometheus labelled rather than named, or one of several namespaces that scrape.
+      namespaceSelector: {}
+
+      # @schema
+      # type: array
+      # items:
+      #   $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyPort
+      # @schema
+      # -- Restrict the rule to specific ports. Empty means all ports.
+      ports: []
+
+    # @schema
+    # additionalProperties: true
+    # @schema
+    # -- Ingress Controller configuration
+    controller:
+      # @schema
+      # type: boolean
+      # @schema
+      # -- Allow ingress from Ingress Controller
+      enabled: true
+
+      # @schema
+      # type: string
+      # @schema
+      # -- Namespace where Ingress Controller is running (default: traefik)
+      namespace: traefik
+
+      # @schema
+      # type: object
+      # additionalProperties: true
+      # @schema
+      # -- Pod selector for Ingress Controller (default: Traefik label)
+      selector:
+        app.kubernetes.io/name: traefik
+
+      # @schema
+      # type: array
+      # items:
+      #   $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyPort
+      # @schema
+      # -- Restrict the rule to specific ports. Empty means all ports.
+      ports: []
+
+    # @schema
+    # additionalProperties: true
+    # @schema
+    # -- Allow traffic from the Gateway API data plane. Only rendered when `gateway.enabled` is
+    # also set, so it costs nothing on a chart exposed through an Ingress.
+    #
+    # Needs no configuration in the common case: the Gateway that must be admitted is by
+    # definition the one `gateway.parentRefs` names, so both fields below are derived from it.
+    gateway:
+      # @schema
+      # type: boolean
+      # @schema
+      # -- Allow ingress from the Gateway's data plane.
+      enabled: true
+
+      # @schema
+      # type: string
+      # @schema
+      # -- Namespace the data plane runs in. Empty derives it from `gateway.parentRefs`.
+      namespace: ""
+
+      # @schema
+      # type: object
+      # additionalProperties: true
+      # @schema
+      # -- Pod selector matching the data plane. Empty derives
+      # `gateway.networking.k8s.io/gateway-name: <parentRef>`, the label Cilium, Envoy Gateway,
+      # Istio and NGINX Gateway Fabric all put on the pods they provision for a Gateway.
+      selector: {}
+
+      # @schema
+      # type: array
+      # items:
+      #   $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyPort
+      # @schema
+      # -- Restrict the rule to specific ports. Empty means all ports.
+      ports: []
+
+    # @schema
+    # type: array
+    # items:
+    #   $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyIngressRule
+    # @schema
+    # -- Custom ingress rules
+    customRules: []
+
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- Egress configuration
+  egress:
+    # @schema
+    # type: boolean
+    # @schema
+    # -- Enable egress rules
+    enabled: true
+
+    # @schema
+    # additionalProperties: true
+    # @schema
+    # -- DNS configuration for egress
+    dns:
+      # @schema
+      # type: boolean
+      # @schema
+      # -- Allow egress to DNS
+      enabled: true
+
+      # @schema
+      # type: object
+      # additionalProperties: true
+      # @schema
+      # -- Namespace selector for the DNS service
+      namespaceSelector:
+        kubernetes.io/metadata.name: kube-system
+
+      # @schema
+      # type: object
+      # additionalProperties: true
+      # @schema
+      # -- Pod selector for the DNS service
+      podSelector:
+        k8s-app: kube-dns
+
+    # @schema
+    # additionalProperties: true
+    # @schema
+    # -- HTTP configuration for egress
+    http:
+      # @schema
+      # type: boolean
+      # @schema
+      # -- Allow egress to HTTP (TCP/80)
+      enabled: false
+
+    # @schema
+    # additionalProperties: true
+    # @schema
+    # -- HTTPS configuration for egress
+    https:
+      # @schema
+      # type: boolean
+      # @schema
+      # -- Allow egress to HTTPS (TCP/443)
+      enabled: true
+
+    # @schema
+    # type: string
+    # @schema
+    # -- Destination CIDR for the HTTP/HTTPS rules
+    cidr: 0.0.0.0/0
+
+    # @schema
+    # type: array
+    # @schema
+    # -- CIDRs carved out of `cidr`. Defaults exclude RFC1918 private space and link-local
+    # 169.254.0.0/16, which covers the cloud instance metadata endpoint.
+    except:
+      - 10.0.0.0/8
+      - 172.16.0.0/12
+      - 192.168.0.0/16
+      - 169.254.0.0/16
+
+    # @schema
+    # type: array
+    # items:
+    #   $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyEgressRule
+    # @schema
+    # Example: Allow access to internal S3
+    # - ports:
+    #     - port: 9000
+    #       protocol: TCP
+    #   to:
+    #     - podSelector:
+    #         matchLabels:
+    #           app.kubernetes.io/name: minio
+    #       namespaceSelector:
+    #         matchLabels:
+    #             kubernetes.io/metadata.name: storage
+    # -- Custom egress rules
+    customRules: []
+
+  # @schema
+  # type: array
+  # items:
+  #   $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyIngressRule
+  # @schema
+  # -- Extra ingress rules appended regardless of `ingress.enabled`.
+  extraIngress: []
+
+  # @schema
+  # type: array
+  # items:
+  #   $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyEgressRule
+  # @schema
+  # -- Extra egress rules appended regardless of `egress.enabled`.
+  extraEgress: []
+
+  # @schema
+  # additionalProperties: true
+  # @schema
+  # -- Cilium-only additions, used when `engine` is `cilium` or `both`. Everything above is
+  # translated into the CiliumNetworkPolicy automatically; these are the rules the portable API
+  # has no way to express.
+  #
+  # `extraIngress`, `extraEgress` and the per-section `customRules` above are *not* carried over:
+  # those are verbatim `networking.k8s.io/v1` rule objects and are not valid CNP. The fields
+  # below are their counterparts.
+  cilium:
+    # @schema
+    # type: string
+    # @schema
+    # -- `spec.description`, which Cilium surfaces in `cilium policy get` and in Hubble flow
+    # verdicts. The one place to record why a rule exists where an operator debugging a drop
+    # will actually see it.
+    description: ""
+
+    # @schema
+    # type: boolean
+    # @schema
+    # -- State default-deny explicitly rather than relying on it being implied by the presence
+    # of rules. This is what makes the intentional default-deny case — a policy with an empty
+    # rule list — actually deny, instead of being treated as no policy at all. Cilium 1.16+.
+    enableDefaultDeny: true
+
+    # @schema
+    # additionalProperties: true
+    # @schema
+    # -- Cilium-only ingress rules.
+    ingress:
+      # @schema
+      # type: array
+      # items:
+      #   type: string
+      # @schema
+      # -- Named source sets, e.g. `cluster`, `host`, `remote-node`, `world`, `kube-apiserver`.
+      # A named entity stays correct when the cluster is renumbered; a CIDR list does not.
+      fromEntities: []
+
+      # @schema
+      # type: array
+      # @schema
+      # -- Additional ingress rules in CiliumNetworkPolicy form, appended verbatim.
+      customRules: []
+
+    # @schema
+    # additionalProperties: true
+    # @schema
+    # -- Cilium-only egress rules.
+    egress:
+      # @schema
+      # type: array
+      # @schema
+      # -- Destinations by name rather than by address, e.g. `- matchName: api.example.com` or
+      # `- matchPattern: "*.example.com"`. This is the rule the CIDR-based `egress.https` was
+      # always a poor approximation of: "may reach the internet on 443" permits every public
+      # host that exists, where this permits the ones the application actually talks to.
+      #
+      # Enforced against the addresses Cilium's DNS proxy saw returned for the name, so
+      # `egress.dns.enabled` must stay on — the render fails if it is not.
+      toFQDNs: []
+
+      # @schema
+      # type: array
+      # items:
+      #   $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyPort
+      # @schema
+      # -- Ports the `toFQDNs` rule allows. Defaults to TCP/443.
+      fqdnPorts: []
+
+      # @schema
+      # type: array
+      # @schema
+      # -- L7 HTTP rules layered onto the `toFQDNs` rule, e.g. `- method: GET` / `path: "/v1/.*"`.
+      # Turns "may reach this host" into "may make these requests to this host". Costs a proxy
+      # hop per connection.
+      httpRules: []
+
+      # @schema
+      # type: array
+      # items:
+      #   type: string
+      # @schema
+      # -- Named destination sets, e.g. `world` for everything outside the cluster, or
+      # `kube-apiserver`. Not a synonym for the `egress.cidr`/`except` translation: `world` does
+      # not carve out the cloud metadata endpoint the way those defaults do.
+      toEntities: []
+
+      # @schema
+      # type: array
+      # items:
+      #   $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyPort
+      # @schema
+      # -- Restrict the `toEntities` rule to specific ports. Empty means all ports.
+      entityPorts: []
+
+      # @schema
+      # type: array
+      # @schema
+      # -- What the DNS proxy may resolve, e.g. `- matchPattern: "*.example.com"`. Defaults to
+      # everything, which only permits the lookup — an answer is still only reachable if some
+      # rule allows the address.
+      dnsMatchPatterns: []
+
+      # @schema
+      # type: array
+      # @schema
+      # -- Additional egress rules in CiliumNetworkPolicy form, appended verbatim.
+      customRules: []
+
+    # @schema
+    # type: array
+    # @schema
+    # -- Extra ingress rules in CiliumNetworkPolicy form, appended regardless of
+    # `ingress.enabled`.
+    extraIngress: []
+
+    # @schema
+    # type: array
+    # @schema
+    # -- Extra egress rules in CiliumNetworkPolicy form, appended regardless of `egress.enabled`.
+    extraEgress: []

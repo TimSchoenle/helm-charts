@@ -1,0 +1,132 @@
+suite: configmap
+templates:
+  - configmap.yaml
+set:
+  auth.issuer: https://issuer.example.invalid
+  databaseUrl: postgres://tabula:tabula@db.example.invalid/tabula
+  tasks.leaseTokenKey: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  keys.current: k1
+  keys.keys.k1: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  blobs.main.backend: filesystem
+  blobs.main.root: /var/lib/tabula/blobs
+tests:
+  - it: renders the configuration as a single TOML file
+    asserts:
+      - isKind:
+          of: ConfigMap
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-tabula
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[auth\]$\n(?:[^\[\n][^\n]*\n|\n)*^issuer = "https://issuer\.example\.invalid"$'
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^current = "k1"$'
+
+  # The chart's defaults for the keys the contract requires and publishes no default for: a
+  # release that sets only credentials, an issuer and a store has to boot.
+  - it: supplies every required key the image has no default for
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^prefix = "export"$'
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^volume_max_bytes = 1073741824$'
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^classes = \["control", ?"extract\.light", ?"extract\.heavy"\]$'
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^max_task_cost = 1000000000$'
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^orphan_grace = "2h"$'
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^max_downloads = 3$'
+
+  # Their presence alone binds a listener, and every key inside has a default.
+  - it: writes neither the request API nor the metrics table while their switches are off
+    asserts:
+      - notMatchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[requests'
+      - notMatchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[metrics\]$'
+
+  - it: writes the request API table with requests.enabled
+    set:
+      requests.enabled: true
+      requests.hosts:
+        backend: {}
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[requests\]$'
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^singleton_class = "control"$'
+
+  - it: writes the metrics table with metrics.enabled
+    set:
+      metrics.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[metrics\]$\n(?:[^\[\n][^\n]*\n|\n)*^listen = "0\.0\.0\.0:9090"$'
+
+  # A store's access keys travel as files; the rest of the store stays in the document.
+  - it: keeps blob credentials out of the ConfigMap
+    set:
+      blobs:
+        main:
+          backend: s3
+          s3:
+            bucket: exports
+            region: eu-central-1
+            access_key_id: AKIAEXAMPLE
+            secret_access_key: not-a-real-secret
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^bucket = "exports"$'
+      - notMatchRegex:
+          path: data["config.toml"]
+          pattern: 'AKIAEXAMPLE|not-a-real-secret|access_key'
+
+  - it: never writes a credential into the document
+    set:
+      ledgerKey: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    asserts:
+      - notMatchRegex:
+          path: data["config.toml"]
+          pattern: 'database_url|lease_token_key|ledger_key|AAAAAAAA|db\.example\.invalid'
+
+  - it: merges the raw config tree over the derived values
+    set:
+      config:
+        store:
+          retry_base: 3s
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[store\]$\n(?:[^\[\n][^\n]*\n|\n)*^retry_base = "3s"$'
+
+  - it: writes a listener address the operator chose
+    set:
+      tasks.listen: "[::]:7000"
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^listen = "\[::\]:7000"$'
+
+  - it: writes the largest part size from tasks.maxPartBytes
+    set:
+      tasks.maxPartBytes: 1048576
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[tasks\]$\n(?:[^\[\n][^\n]*\n|\n)*^max_part_bytes = 1048576$'

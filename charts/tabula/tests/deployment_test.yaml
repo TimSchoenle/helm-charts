@@ -1,0 +1,92 @@
+suite: deployment
+templates:
+  - deployment.yaml
+  - configmap.yaml
+  - secret.yaml
+set:
+  auth.issuer: https://issuer.example.invalid
+  databaseUrl: postgres://tabula:tabula@db.example.invalid/tabula
+  tasks.leaseTokenKey: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  keys.current: k1
+  keys.keys.k1: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  blobs.main.backend: filesystem
+  blobs.main.root: /var/lib/tabula/blobs
+tests:
+  - it: declares only the gRPC port by default
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].ports
+          value:
+            - name: grpc
+              containerPort: 50051
+              protocol: TCP
+
+  # The container port is the port half of the image's own key, never a second value.
+  - it: takes every port from its listen key
+    template: deployment.yaml
+    set:
+      tasks.listen: "[::]:7000"
+      requests.enabled: true
+      requests.hosts:
+        backend: {}
+      requests.listen: 0.0.0.0:7080
+      metrics.enabled: true
+      metrics.listen: 0.0.0.0:7090
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].ports
+          value:
+            - name: grpc
+              containerPort: 7000
+              protocol: TCP
+            - name: http
+              containerPort: 7080
+              protocol: TCP
+            - name: metrics
+              containerPort: 7090
+              protocol: TCP
+
+  - it: points the loader at the mounted configuration and secrets
+    template: deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TABULA_CONFIG
+            value: /etc/tabula/config
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TABULA_SECRETS_DIR
+            value: /etc/tabula/secrets
+
+  # Kubernetes' service-link variables would land inside the `TABULA_` namespace the loader owns.
+  - it: turns service links off
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.enableServiceLinks
+          value: false
+
+  - it: probes the gRPC listener over TCP
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.tcpSocket.port
+          value: grpc
+
+  - it: leaves the replica count to the autoscaler when it is on
+    template: deployment.yaml
+    set:
+      autoscaling.enabled: true
+    asserts:
+      - notExists:
+          path: spec.replicas
+
+  - it: runs as the image's own user
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext.runAsUser
+          value: 1001

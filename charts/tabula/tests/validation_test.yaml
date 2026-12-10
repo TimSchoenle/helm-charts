@@ -1,0 +1,314 @@
+suite: validation
+templates:
+  - configmap.yaml
+set:
+  auth.issuer: https://issuer.example.invalid
+  databaseUrl: postgres://tabula:tabula@db.example.invalid/tabula
+  tasks.leaseTokenKey: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  keys.current: k1
+  keys.keys.k1: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  blobs.main.backend: filesystem
+  blobs.main.root: /var/lib/tabula/blobs
+tests:
+  - it: renders with the minimum a server needs
+    asserts:
+      - isKind:
+          of: ConfigMap
+
+  - it: refuses a release without a database
+    set:
+      databaseUrl: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: 'databaseUrl is not set'
+
+  - it: accepts the bundled PostgreSQL in place of a URL
+    set:
+      databaseUrl: ""
+      postgresql.enabled: true
+      postgresql.auth.password: secret
+    asserts:
+      - isKind:
+          of: ConfigMap
+
+  - it: refuses the bundled PostgreSQL without a password
+    set:
+      databaseUrl: ""
+      postgresql.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'postgresql.auth.password is empty'
+
+  - it: refuses a release without a lease token key
+    set:
+      tasks.leaseTokenKey: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: 'tasks.leaseTokenKey is not set'
+
+  - it: trusts an existing Secret for the credentials
+    set:
+      databaseUrl: ""
+      tasks.leaseTokenKey: ""
+      existingSecret: tabula-credentials
+    asserts:
+      - isKind:
+          of: ConfigMap
+
+  - it: refuses a release without an issuer
+    set:
+      auth.issuer: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: 'auth.issuer is not set'
+
+  - it: refuses a release without a blob store
+    set:
+      blobs: null
+    asserts:
+      - failedTemplate:
+          errorPattern: 'blobs is empty'
+
+  - it: refuses a key ring from two sources
+    set:
+      keys.dir: /etc/tabula/keys
+    asserts:
+      - failedTemplate:
+          errorPattern: 'keys.dir and keys.keys are both set'
+
+  - it: refuses inline keys without a current key
+    set:
+      keys.current: null
+    asserts:
+      - failedTemplate:
+          errorPattern: 'keys.current is not'
+
+  - it: refuses a heavy class the engine does not claim
+    set:
+      engine.runtime.heavyClass: extract.huge
+    asserts:
+      - failedTemplate:
+          errorPattern: 'engine.runtime.heavyClass \("extract.huge"\) is not one of engine.profile.classes'
+
+  - it: refuses a singleton class the engine does not claim
+    set:
+      requests.enabled: true
+      requests.singletonClass: other
+    asserts:
+      - failedTemplate:
+          errorPattern: 'requests.singletonClass \("other"\) is not one of engine.profile.classes'
+
+  - it: refuses a listen address without a port
+    set:
+      tasks.listen: localhost
+    asserts:
+      - failedTemplate:
+          errorPattern: 'tasks.listen \("localhost"\) is not `host:port`'
+
+  - it: refuses a port outside the TCP range
+    set:
+      tasks.listen: 0.0.0.0:65536
+    asserts:
+      - failedTemplate:
+          errorPattern: 'tasks.listen \("0.0.0.0:65536"\) names port 65536, outside 1-65535'
+
+  - it: accepts a bracketed IPv6 listen address
+    set:
+      tasks.listen: "[::1]:50051"
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: refuses a bracketed value that is not an IPv6 address
+    set:
+      tasks.listen: "[::::]:50051"
+    asserts:
+      - failedTemplate:
+          errorPattern: 'tasks.listen \("\[::::\]:50051"\) brackets "::::", which is not an IPv6 address'
+
+  - it: accepts an IPv6 address with an IPv4 tail
+    set:
+      tasks.listen: "[::ffff:10.0.0.1]:50051"
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: refuses a budget carrying both minAvailable and maxUnavailable
+    set:
+      podDisruptionBudget.enabled: true
+      podDisruptionBudget.minAvailable: 1
+      podDisruptionBudget.maxUnavailable: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: 'podDisruptionBudget sets both minAvailable and maxUnavailable'
+
+  - it: refuses a minAvailable no eviction can satisfy
+    set:
+      replicaCount: 2
+      podDisruptionBudget.enabled: true
+      podDisruptionBudget.minAvailable: 2
+      podDisruptionBudget.maxUnavailable: null
+    asserts:
+      - failedTemplate:
+          errorPattern: 'podDisruptionBudget.minAvailable is 2 with replicaCount=2'
+
+  - it: refuses two enabled listeners on one port
+    set:
+      metrics.enabled: true
+      metrics.listen: 0.0.0.0:50051
+    asserts:
+      - failedTemplate:
+          errorPattern: 'tasks.listen \("0.0.0.0:50051"\) and metrics.listen \("0.0.0.0:50051"\) bind the same port'
+
+  - it: refuses an overlapping bind set through the raw config tree
+    set:
+      metrics.enabled: true
+      config.metrics.listen: 0.0.0.0:50051
+    asserts:
+      - failedTemplate:
+          errorPattern: 'tasks.listen \("0.0.0.0:50051"\) and metrics.listen \("0.0.0.0:50051"\) bind the same port'
+
+  # The server binds any [metrics] table it is given, switch or not.
+  - it: refuses an overlapping bind from a raw table whose switch is off
+    set:
+      config.metrics.listen: 0.0.0.0:50051
+    asserts:
+      - failedTemplate:
+          errorPattern: 'tasks.listen \("0.0.0.0:50051"\) and metrics.listen \("0.0.0.0:50051"\) bind the same port'
+
+  - it: accepts one port on two distinct addresses
+    set:
+      tasks.listen: 10.0.0.1:9090
+      metrics.enabled: true
+      metrics.listen: 127.0.0.1:9090
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: refuses the request API without a host
+    set:
+      requests.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'requests.enabled is set but requests.hosts is empty'
+
+  - it: refuses a volume smaller than four parts
+    set:
+      archive.volumeMaxBytes: 268435455
+    asserts:
+      - failedTemplate:
+          errorPattern: 'archive.volume_max_bytes \(268435455\) is below four parts'
+
+  - it: refuses a too-small volume set through the raw config tree
+    set:
+      config.archive.volume_max_bytes: 268435455
+    asserts:
+      - failedTemplate:
+          errorPattern: 'archive.volume_max_bytes \(268435455\) is below four parts'
+
+  - it: refuses a part size raised through the raw config tree past a quarter volume
+    set:
+      config.tasks.max_part_bytes: 268435457
+    asserts:
+      - failedTemplate:
+          errorPattern: 'archive.volume_max_bytes \(1073741824\) is below four parts of tasks.max_part_bytes \(268435457\)'
+
+  - it: accepts a volume of exactly four parts
+    set:
+      archive.volumeMaxBytes: 268435456
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: refuses a current key the ring does not list
+    set:
+      keys.current: k2
+    asserts:
+      - failedTemplate:
+          errorPattern: 'keys.current \("k2"\) is not one of the ids in keys.keys'
+
+  - it: refuses a key id that cannot be a file name
+    set:
+      keys.keys:
+        k1: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+        k.1: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    asserts:
+      - failedTemplate:
+          errorPattern: 'keys.keys id "k.1" cannot be a secrets-directory file name'
+
+  - it: refuses a credential in the raw config tree
+    set:
+      config:
+        blobs:
+          main:
+            s3:
+              secret_access_key: not-in-a-configmap
+    asserts:
+      - failedTemplate:
+          errorPattern: 'config.blobs.main.s3.secret_access_key would put a credential into the ConfigMap'
+
+  - it: refuses a credential in the verbatim TOML
+    set:
+      configExtraToml: |
+        ledger_key = "not-in-a-configmap"
+    asserts:
+      - failedTemplate:
+          errorPattern: 'configExtraToml would put a credential into the ConfigMap'
+
+  - it: refuses a credential in the verbatim TOML written as a single-quoted key
+    set:
+      configExtraToml: |
+        'ledger_key' = "not-in-a-configmap"
+    asserts:
+      - failedTemplate:
+          errorPattern: 'configExtraToml would put a credential into the ConfigMap'
+
+  - it: refuses a credential in the verbatim TOML written as a dotted key
+    set:
+      configExtraToml: |
+        tasks.lease_token_key = "not-in-a-configmap"
+    asserts:
+      - failedTemplate:
+          errorPattern: 'configExtraToml would put a credential into the ConfigMap'
+
+  - it: refuses a credential in the verbatim TOML written as an inline table
+    set:
+      configExtraToml: |
+        requests = { ticket_key = "not-in-a-configmap" }
+    asserts:
+      - failedTemplate:
+          errorPattern: 'configExtraToml would put a credential into the ConfigMap'
+
+  - it: refuses a credential in the verbatim TOML written as a key-ring table
+    set:
+      configExtraToml: |
+        [keys.keys]
+        k1 = "not-in-a-configmap"
+    asserts:
+      - failedTemplate:
+          errorPattern: 'configExtraToml would put a credential into the ConfigMap'
+
+  # Names a credential key without assigning it, so the guard must not match on the name alone.
+  - it: accepts verbatim TOML that carries no credential
+    set:
+      configExtraToml: |
+        # ledger_key comes from the secrets directory
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: refuses the TokenReview fallback without a token to call it with
+    set:
+      auth.tokenReview: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'auth.tokenReview is set while automountServiceAccountToken is false'
+
+  - it: checks a TokenReview fallback switched on through the raw config tree
+    set:
+      config.auth.token_review: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'auth.tokenReview is set while automountServiceAccountToken is false'
+
+  - it: refuses a ServiceMonitor with nothing to scrape
+    set:
+      metrics.serviceMonitor.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'metrics.serviceMonitor.enabled is set while metrics.enabled is false'

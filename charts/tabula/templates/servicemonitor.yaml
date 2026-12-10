@@ -1,0 +1,51 @@
+{{- /*
+  The CRD is not probed here. A capability guard in a template can only *skip*, and skipping is
+  the one behaviour that must not happen: a release that quietly drops its ServiceMonitor
+  installs cleanly and is never scraped. The check lives in
+  `tabula.validateValues`, via `common.prometheus.operatorErrors`, where it can
+  fail the render with an actionable message. CI renders declare the CRD APIs with
+  `--api-versions`.
+*/ -}}
+{{- if .Values.metrics.serviceMonitor.enabled }}
+apiVersion: {{ include "common.prometheus.apiVersion" . }}
+kind: ServiceMonitor
+metadata:
+  name: {{ include "common.fullname" . }}
+  namespace: {{ include "common.namespace" . }}
+  labels:
+    {{- include "common.labels" . | nindent 4 }}
+    {{- with .Values.metrics.serviceMonitor.labels }}
+    {{- include "common.tplvalues.render" (dict "value" . "context" $) | nindent 4 }}
+    {{- end }}
+  {{- with (include "common.annotations" .) }}
+  annotations:
+    {{- . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- /*
+    Without this the Prometheus Operator sets `job` to the *Service* name, which carries the
+    release name — so `job` would change when the release is renamed, and every dashboard or
+    alert written against it would stop matching. `app.kubernetes.io/name` is the chart name (or
+    `nameOverride`), which stays put.
+  */}}
+  jobLabel: app.kubernetes.io/name
+  namespaceSelector:
+    matchNames:
+      - {{ include "common.namespace" . }}
+  selector:
+    matchLabels:
+      {{- include "common.selectorLabels" . | nindent 6 }}
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: {{ .Values.metrics.serviceMonitor.interval | quote }}
+      scrapeTimeout: {{ .Values.metrics.serviceMonitor.scrapeTimeout | quote }}
+      {{- with .Values.metrics.serviceMonitor.relabelings }}
+      relabelings:
+        {{- include "common.tplvalues.render" (dict "value" . "context" $) | nindent 8 }}
+      {{- end }}
+      {{- with .Values.metrics.serviceMonitor.metricRelabelings }}
+      metricRelabelings:
+        {{- include "common.tplvalues.render" (dict "value" . "context" $) | nindent 8 }}
+      {{- end }}
+{{- end }}

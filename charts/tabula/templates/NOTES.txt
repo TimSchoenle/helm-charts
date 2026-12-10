@@ -1,0 +1,29 @@
+{{- $svc := printf "%s.%s.svc" (include "common.fullname" .) (include "common.namespace" .) -}}
+tabula-server {{ .Chart.AppVersion }} is installed as {{ include "common.fullname" . }} in {{ include "common.namespace" . }}.
+
+The gRPC task API (tabula.task.v1.TaskService) answers at:
+
+  {{ $svc }}:{{ .Values.service.grpcPort }}
+
+Remote workers authenticate with a token from {{ .Values.auth.issuer }} minted for the audience
+"{{ .Values.auth.audience | default "tabula" }}" (in Kubernetes, a projected ServiceAccount token), and each token's
+`sub` has to be listed under `workers` with the sections it may serve.
+{{- if .Values.requests.enabled }}
+
+The HTTP request API answers at:
+
+  http://{{ $svc }}:{{ .Values.service.httpPort }}
+
+Only the principals under `requests.hosts` are accepted.
+{{- end }}
+{{- if .Values.metrics.enabled }}
+
+Metrics are served at http://{{ $svc }}:{{ .Values.service.metricsPort }}/metrics, without authentication.
+{{- end }}
+
+Both APIs speak plaintext and carry bearer tokens: keep the Service on the cluster network, or
+put a mesh's mTLS or a TLS-terminating proxy in front of it.
+
+Operator commands run inside the pod:
+
+  kubectl -n {{ include "common.namespace" . }} exec deploy/{{ include "common.fullname" . }} -- tabula-admin jobs list

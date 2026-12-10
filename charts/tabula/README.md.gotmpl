@@ -1,0 +1,168 @@
+{{ template "chart.header" . }}
+
+{{ template "chart.deprecationWarning" . }}
+
+{{ template "chart.badgesSection" . }}
+
+{{ template "chart.description" . }}
+
+tabula-server is one process: the gRPC task API remote workers call
+(`tabula.task.v1.TaskService`), the engine that plans, assembles and settles access and erasure
+jobs from the section catalog, the sweeper, and optionally the HTTP request API host backends call
+for their subjects. Every replica runs the same process and replicas share only PostgreSQL and the
+blob stores, so the Deployment scales out.
+
+## Prerequisites
+
+- Kubernetes 1.28+
+- Helm 3 or 4
+- A PostgreSQL the server can own a schema in. `postgresql.enabled` runs an evaluation-tier one in
+  the release; anything that matters belongs on a PostgreSQL somebody operates.
+- At least one blob store for the export parts and volumes: S3, GCS, Azure Blob, or a
+  `filesystem` store on a volume you mount (single replica only).
+- The token issuer remote workers authenticate against. In Kubernetes that is the API server's
+  service-account issuer, and each worker presents a projected ServiceAccount token minted for
+  `auth.audience`.
+- The Prometheus Operator CRDs, if a ServiceMonitor is enabled
+- Cilium 1.16+, if `networkPolicy.engine` is `cilium` or `both`
+
+## Quick start
+
+```shell
+helm repo add timschoenle https://timschoenle.github.io/helm-charts
+helm repo update
+
+helm install [RELEASE_NAME] timschoenle/{{ template "chart.name" . }} \
+  --namespace [NAMESPACE] --create-namespace \
+  --set auth.issuer=https://kubernetes.default.svc.cluster.local \
+  --set databaseUrl='postgres://tabula:...@postgres:5432/tabula' \
+  --set tasks.leaseTokenKey="$(openssl rand -base64 32)" \
+  --set keys.current=k1 \
+  --set keys.keys.k1="$(openssl rand -base64 32)" \
+  --set blobs.main.backend=s3 \
+  --set blobs.main.s3.bucket=tabula-exports \
+  --set blobs.main.s3.region=eu-central-1 \
+  --set blobs.main.s3.access_key_id=... \
+  --set blobs.main.s3.secret_access_key=...
+```
+
+The chart refuses to render without the issuer, a database, the lease token key, a key ring and a
+blob store, because the server refuses to start without them. Upgrade with
+`helm upgrade [RELEASE_NAME] timschoenle/{{ template "chart.name" . }} -n [NAMESPACE]`, remove with
+`helm uninstall [RELEASE_NAME] -n [NAMESPACE]`.
+
+## Who may call
+
+- **Remote workers** call the task API on the `grpc` port. `workers` maps each token's `sub` (for a
+  ServiceAccount, `system:serviceaccount:<namespace>:<name>`) to the sections it may register and
+  serve.
+- **Host backends** call the request API on the `http` port, with `requests.enabled`. Only the
+  principals under `requests.hosts` are accepted, and the host vouches for the subject, so list
+  backends only, never a token a browser holds.
+
+Both APIs speak plaintext (h2c gRPC and HTTP/1.1) and carry bearer tokens. The chart therefore
+renders no Ingress or HTTPRoute: keep the Service on the cluster network, or put a mesh's mTLS or
+a TLS-terminating proxy in front of it. With `networkPolicy.enabled`, allow the workers' and hosts'
+namespaces through `networkPolicy.extraIngress`, and PostgreSQL and the blob stores through
+`networkPolicy.extraEgress` where the defaults do not already reach them.
+
+When the issuer's key set cannot be fetched, `auth.tokenReview` falls back to the cluster's
+TokenReview API. It needs `automountServiceAccountToken: true`, and with `rbac.create` the chart
+binds the ServiceAccount to `system:auth-delegator`.
+
+## Configuration
+
+Every setting the image reads is described by the configuration contract this chart vendors, and
+the chart's own values are mapped onto it one by one. To see the mapping:
+
+```shell
+just explain {{ template "chart.name" . }}
+```
+
+The chart writes its configuration to a file rather than to the environment. That is not a style
+choice: the loader refuses a key supplied by both layers, and a value in the environment is
+readable by `kubectl describe pod` and by every child process the container starts.
+
+`config` is the escape hatch — a raw tree merged over everything the chart derives from the
+first-class values above it, so it can both extend and override them. `configExtraToml` is
+appended verbatim after that, for anything the TOML renderer cannot express.
+
+Two tables are switched rather than always written, because the server serves a listener whenever
+the table is present: `requests.enabled` writes `[requests]` and `metrics.enabled` writes
+`[metrics]`. The container and Service ports follow `tasks.listen`, `requests.listen` and
+`metrics.listen`.
+
+The image has no health endpoint yet, so every probe is a TCP check on the gRPC listener.
+
+## Operations
+
+`tabula-admin` ships in the same image and runs operator commands against the job store with the
+server's configuration:
+
+```shell
+DEPLOYMENT=$(kubectl -n [NAMESPACE] get deploy \
+  -l app.kubernetes.io/instance=[RELEASE_NAME],app.kubernetes.io/name=tabula \
+  -o jsonpath='{.items[0].metadata.name}')
+kubectl -n [NAMESPACE] exec "deploy/${DEPLOYMENT}" -- tabula-admin jobs list --kind erase --status failed
+```
+
+The Deployment is named like every other object in the release (`fullnameOverride`, or the release
+name with `-tabula` appended unless it already contains it), so the command looks it up by label.
+With `nameOverride`, use that value for `app.kubernetes.io/name`.
+
+The [runbook](https://github.com/TimSchoenle/tabula/blob/main/docs/runbook.md) says when to use
+which command, and [docs/stability.md](https://github.com/TimSchoenle/tabula/blob/main/docs/stability.md)
+how upgrades and downgrades work across releases.
+
+## Credentials
+
+Point `existingSecret` at a Secret you created yourself to keep the values out of the Helm
+release object entirely. The key ring and the blob stores' access keys arrive one file per entry,
+`keys__keys__<id>` and `blobs__<id>__<backend>__<field>`; under `existingSecret` keep listing each
+key id and each credential field in `values.yaml` with an empty value, so the pod knows which files
+to project.
+
+Rotating an inline key ring (`keys.keys`) takes a rollout, not just an edit. The server reads
+`keys.keys` once at start; only a mounted `keys.dir` is watched. A chart-managed Secret changes
+the pod template's checksum and rolls the pods by itself, but a change inside an `existingSecret`
+does not. Rotate in two releases:
+
+1. Add the new key under a new id (under `existingSecret`, to the Secret and as an empty entry in
+   `keys.keys`), keep `keys.current` on the old id, and roll every replica
+   (`kubectl rollout restart` for an `existingSecret`).
+2. Once every replica runs with both keys, point `keys.current` at the new id and roll again.
+
+Keep the old key in the ring until no retained export still needs it.
+
+The table below is generated from the contract by `just config-readme` and must not be edited by
+hand. What the contract cannot say — the chart value that carries a credential, and the condition
+under which a release needs it — goes in `config-contract.yaml` under `credentials:`, and appears
+here as two more columns. A chart whose contract declares no credential carries neither the
+markers nor this section.
+
+<!-- @config-credentials -->
+Every credential below is read from a **file in the secrets directory**, named for the
+configuration path it carries with `.` written as `__`. A file spelt any other way is
+mounted and never read. Those names are the keys of the Secret this chart mounts, except
+where a note below says otherwise.
+
+| Secrets file | Required | Chart value | When |
+|---|---|---|---|
+| `database_url` | yes | `databaseUrl` | always — the job store is opened during startup |
+| `keys__keys` | no |  | unless `keys.dir` names a mounted ring; one Secret key `keys__keys__<id>` per id in `keys.keys` |
+| `ledger_key` | no | `ledgerKey` | to replay erasures after a backup restore |
+| `requests__ticket_key` | no | `requests.ticketKey` | `requests.enabled`, for HMAC ticket digests |
+| `tasks__lease_token_key` | yes | `tasks.leaseTokenKey` | always — it seals every lease token |
+
+The same value is addressable as the variable `TABULA_<PATH>`, upper-cased with `.`
+written as `__`, and that spelling with `_FILE` appended names a file whose contents
+supply it.
+<!-- @config-credentials end -->
+
+{{ template "chart.valuesSection" . }}
+
+{{ template "chart.sourcesSection" . }}
+
+{{ template "chart.maintainersSection" . }}
+
+{{ template "helm-docs.versionFooter" . }}

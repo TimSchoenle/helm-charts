@@ -1,0 +1,34 @@
+{{- /*
+  `auth.tokenReview` makes the server fall back to the TokenReview API when the issuer's key set
+  cannot be fetched, and only a subject bound to `system:auth-delegator` may create a
+  TokenReview. Cluster-scoped, because TokenReview is: a RoleBinding cannot grant it.
+*/ -}}
+{{- if and .Values.rbac.create (include "tabula.tokenReview" .) }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  {{- /*
+    Not cut to 63: a ClusterRoleBinding's name is a DNS subdomain of up to 253 characters, and a
+    63-character namespace and fullname still fit. Cutting would let two releases in a long-named
+    namespace end up with the same binding. Joined with `-` alone, namespace `a-b` with release
+    `c` and namespace `a` with release `b-c` would still meet, so a hash of `<namespace>/<fullname>`
+    (a namespace never holds a `/`) keeps the two apart.
+  */}}
+  {{- $namespace := include "common.namespace" . }}
+  {{- $fullname := include "common.fullname" . }}
+  name: {{ printf "%s-%s-%s-auth-delegator" $namespace $fullname (printf "%s/%s" $namespace $fullname | sha256sum | trunc 8) }}
+  labels:
+    {{- include "common.labels" . | nindent 4 }}
+  {{- with (include "common.annotations" .) }}
+  annotations:
+    {{- . | nindent 4 }}
+  {{- end }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:auth-delegator
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "common.serviceAccountName" . }}
+    namespace: {{ include "common.namespace" . }}
+{{- end }}

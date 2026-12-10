@@ -1,0 +1,3784 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "properties": {
+    "affinity": {
+      "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.Affinity",
+      "required": []
+    },
+    "archive": {
+      "additionalProperties": true,
+      "description": "The `archive` settings.",
+      "properties": {
+        "compressionLevel": {
+          "default": "null",
+          "description": "DEFLATE level of every entry: 0 stores, 9 compresses hardest\n(`archive.compression_level`).",
+          "maximum": 9,
+          "minimum": 0,
+          "required": [],
+          "title": "compressionLevel",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "compressionMemory": {
+          "default": "null",
+          "description": "About how many bytes compression may hold: 3 MiB per parallel entry at least\n(`archive.compression_memory`).",
+          "minimum": 3145728,
+          "required": [],
+          "title": "compressionMemory",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "encoding": {
+          "anyOf": [
+            {
+              "required": [],
+              "type": "null"
+            },
+            {
+              "enum": [
+                "ndjson",
+                "json",
+                "csv"
+              ],
+              "required": []
+            }
+          ],
+          "default": "null",
+          "description": "How rows are written into part entries: `ndjson` as stored, `json` as one array per part,\nor `csv` with a header row (`archive.encoding`).",
+          "required": [],
+          "title": "encoding"
+        },
+        "format": {
+          "anyOf": [
+            {
+              "required": [],
+              "type": "null"
+            },
+            {
+              "enum": [
+                "sealed",
+                "aes_zip"
+              ],
+              "required": []
+            }
+          ],
+          "default": "null",
+          "description": "How volumes are packaged: `sealed` for the host to open and stream, or `aes_zip` for a\npassword-protected ZIP the blob store can serve (`archive.format`).",
+          "required": [],
+          "title": "format"
+        },
+        "parallelEntries": {
+          "default": "null",
+          "description": "Parts of a volume compressed at once, each on its own blocking thread\n(`archive.parallel_entries`).",
+          "maximum": 64,
+          "minimum": 1,
+          "required": [],
+          "title": "parallelEntries",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "prefix": {
+          "default": "export",
+          "description": "Start of every volume's file name: 1 to 32 of `[a-z0-9-]` (`archive.prefix`).",
+          "required": [],
+          "title": "prefix",
+          "type": "string"
+        },
+        "volumeMaxBytes": {
+          "default": 1073741824,
+          "description": "Largest volume, in bytes; at least four parts of the largest size\n(`archive.volume_max_bytes`).",
+          "minimum": 1,
+          "required": [],
+          "title": "volumeMaxBytes",
+          "type": "integer"
+        }
+      },
+      "required": [],
+      "title": "archive"
+    },
+    "auth": {
+      "additionalProperties": true,
+      "description": "The `auth` settings.",
+      "properties": {
+        "audience": {
+          "default": "tabula",
+          "description": "The audience tokens must be minted for (`aud`) (`auth.audience`).",
+          "required": [],
+          "title": "audience",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "bearerTokenPath": {
+          "default": "null",
+          "description": "A token file sent when fetching keys, for an issuer that serves them only to\nauthenticated callers (the Kubernetes API server) (`auth.bearer_token_path`).",
+          "required": [],
+          "title": "bearerTokenPath",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "caPath": {
+          "default": "null",
+          "description": "CA bundle for the issuer, such as the cluster CA (`auth.ca_path`).",
+          "required": [],
+          "title": "caPath",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "issuer": {
+          "default": "",
+          "description": "The token issuer (`iss`): in Kubernetes, the API server's service-account issuer\n(`auth.issuer`).",
+          "required": [],
+          "title": "issuer",
+          "type": "string"
+        },
+        "jwksUri": {
+          "default": "null",
+          "description": "The issuer's key set; discovered from the issuer when unset (`auth.jwks_uri`).",
+          "required": [],
+          "title": "jwksUri",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "timeout": {
+          "default": "10s",
+          "description": "Longest a key fetch or token review may take (`auth.timeout`).",
+          "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+          "required": [],
+          "title": "timeout",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tokenReview": {
+          "default": false,
+          "description": "Fall back to the cluster's TokenReview API when the key set cannot be fetched. Needs the\n`system:auth-delegator` ClusterRole (`auth.token_review`).",
+          "required": [],
+          "title": "tokenReview",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [],
+      "title": "auth"
+    },
+    "automountServiceAccountToken": {
+      "default": false,
+      "description": "Mount the ServiceAccount API token into the pod.\nSet on the pod itself, which is what actually keeps the token out of the container: the\nServiceAccount-level setting is ignored as soon as a pod names a different account.",
+      "required": [],
+      "title": "automountServiceAccountToken",
+      "type": "boolean"
+    },
+    "autoscaling": {
+      "additionalProperties": true,
+      "description": "Horizontal Pod Autoscaler over the Deployment. Replicas share only Postgres and the blob\nstores, so the server scales out. While it is enabled the Deployment renders no `replicas`, so\n`replicaCount` is ignored and a `helm upgrade` leaves the current scale alone.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "description": "Enable Horizontal Pod Autoscaler (HPA)",
+          "required": [],
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "maxReplicas": {
+          "default": 5,
+          "description": "Maximum replicas",
+          "minimum": 1,
+          "required": [],
+          "title": "maxReplicas",
+          "type": "integer"
+        },
+        "minReplicas": {
+          "default": 1,
+          "description": "Minimum replicas",
+          "minimum": 1,
+          "required": [],
+          "title": "minReplicas",
+          "type": "integer"
+        },
+        "targetCPUUtilizationPercentage": {
+          "default": 80,
+          "description": "Target CPU utilization (%)",
+          "maximum": 100,
+          "minimum": 1,
+          "required": [],
+          "title": "targetCPUUtilizationPercentage",
+          "type": "integer"
+        },
+        "targetMemoryUtilizationPercentage": {
+          "default": 80,
+          "description": "Target memory utilization (%)",
+          "maximum": 100,
+          "minimum": 1,
+          "required": [],
+          "title": "targetMemoryUtilizationPercentage",
+          "type": "integer"
+        }
+      },
+      "required": [],
+      "title": "autoscaling"
+    },
+    "blobs": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "azure": {
+            "additionalProperties": false,
+            "properties": {
+              "access_key": {
+                "type": "string",
+                "writeOnly": true
+              },
+              "account": {
+                "type": "string"
+              },
+              "container": {
+                "type": "string"
+              },
+              "endpoint": {
+                "type": "string"
+              },
+              "prefix": {
+                "pattern": "^[a-z0-9_-]([a-z0-9._-]*[a-z0-9_-])?(/[a-z0-9_-]([a-z0-9._-]*[a-z0-9_-])?)*$",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "backend": {
+            "enum": [
+              "filesystem",
+              "s3",
+              "gcs",
+              "azure"
+            ],
+            "type": "string"
+          },
+          "fanout": {
+            "type": "boolean"
+          },
+          "gcs": {
+            "additionalProperties": false,
+            "properties": {
+              "bucket": {
+                "type": "string"
+              },
+              "prefix": {
+                "pattern": "^[a-z0-9_-]([a-z0-9._-]*[a-z0-9_-])?(/[a-z0-9_-]([a-z0-9._-]*[a-z0-9_-])?)*$",
+                "type": "string"
+              },
+              "service_account_key": {
+                "type": "string",
+                "writeOnly": true
+              }
+            },
+            "type": "object"
+          },
+          "root": {
+            "type": "string"
+          },
+          "s3": {
+            "additionalProperties": false,
+            "properties": {
+              "access_key_id": {
+                "type": "string",
+                "writeOnly": true
+              },
+              "bucket": {
+                "type": "string"
+              },
+              "endpoint": {
+                "type": "string"
+              },
+              "path_style": {
+                "type": "boolean"
+              },
+              "prefix": {
+                "pattern": "^[a-z0-9_-]([a-z0-9._-]*[a-z0-9_-])?(/[a-z0-9_-]([a-z0-9._-]*[a-z0-9_-])?)*$",
+                "type": "string"
+              },
+              "region": {
+                "type": "string"
+              },
+              "secret_access_key": {
+                "type": "string",
+                "writeOnly": true
+              }
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "backend"
+        ],
+        "type": "object"
+      },
+      "description": "The blob stores, by id: 1 to 64 of `[a-z0-9_-]`. With one store, `placement` may be left\nout (`blobs`). Written as the image reads it, except the access keys\n(`s3.access_key_id`, `s3.secret_access_key`, `azure.access_key`, `gcs.service_account_key`):\nthose are taken out of the ConfigMap and delivered as files in the secrets directory,\n`blobs__\u003cid\u003e__\u003cbackend\u003e__\u003cfield\u003e`. Under `existingSecret` keep each credential field with an\nempty value and put the file in that Secret. A `filesystem` store needs a volume at `root`,\nmounted through `extraVolumes` and `extraVolumeMounts`, and holds a single replica's blobs only.",
+      "required": [],
+      "title": "blobs",
+      "type": "object"
+    },
+    "common": {
+      "description": "Shared template partials for the TimSchoenle Helm charts",
+      "properties": {
+        "affinity": {
+          "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.Affinity",
+          "required": []
+        },
+        "automountServiceAccountToken": {
+          "default": false,
+          "description": "Mount the ServiceAccount API token into the pod.\nSet on the pod itself, which is what actually keeps the token out of the container: the\nServiceAccount-level setting is ignored as soon as a pod names a different account.",
+          "required": [],
+          "title": "automountServiceAccountToken",
+          "type": "boolean"
+        },
+        "commonAnnotations": {
+          "additionalProperties": true,
+          "description": "Annotations added to every object the chart creates. Values may contain Go templates.",
+          "required": [],
+          "title": "commonAnnotations",
+          "type": "object"
+        },
+        "commonLabels": {
+          "additionalProperties": true,
+          "description": "Labels added to every object the chart creates. Values may contain Go templates.",
+          "required": [],
+          "title": "commonLabels",
+          "type": "object"
+        },
+        "component": {
+          "default": "",
+          "description": "Value for the `app.kubernetes.io/component` label.",
+          "required": [],
+          "title": "component",
+          "type": "string"
+        },
+        "config": {
+          "additionalProperties": true,
+          "description": "Application configuration, expressed as the TOML tree the service documents. Rendered by\n`common.toml` into the ConfigMap the pod mounts, never passed as environment variables: the\nloader every application shares refuses a key supplied by both the environment and a file,\nand a value that lives in a file is one the kubelet can rotate under a running process.",
+          "required": [],
+          "title": "config",
+          "type": "object"
+        },
+        "configExtraToml": {
+          "default": "",
+          "description": "Verbatim TOML added to the rendered `config` tree, after its top-level keys and before its\nfirst table, so the top-level keys written here stay top-level. A key or table the rendered\n`config` tree already defines is refused at render time. The escape hatch for the shapes\n`common.toml` cannot express: an array of arrays, an array mixing tables and scalars, and TOML's\nown literal types such as a datetime. Arrays of tables render natively.",
+          "required": [],
+          "title": "configExtraToml",
+          "type": "string"
+        },
+        "configMount": {
+          "additionalProperties": true,
+          "description": "Where the rendered configuration and the credential files land in the container. Consumed\nby `common.fileConfig.*`, which also passes both directories to the application as\n`\u003cPREFIX\u003e_CONFIG` and `\u003cPREFIX\u003e_SECRETS_DIR`.",
+          "properties": {
+            "configDir": {
+              "default": "",
+              "description": "Directory the rendered `config.toml` is mounted at.",
+              "required": [],
+              "title": "configDir",
+              "type": "string"
+            },
+            "secretsDir": {
+              "default": "",
+              "description": "Directory the credential files are mounted at, one file per configuration key.",
+              "required": [],
+              "title": "secretsDir",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "configMount"
+        },
+        "dnsConfig": {
+          "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.PodDNSConfig",
+          "required": []
+        },
+        "dnsPolicy": {
+          "default": "",
+          "description": "Pod DNS policy.",
+          "required": [],
+          "title": "dnsPolicy",
+          "type": "string"
+        },
+        "existingConfigMap": {
+          "default": "",
+          "description": "Name of an existing ConfigMap holding `config.toml`, replacing the one this chart renders.",
+          "required": [],
+          "title": "existingConfigMap",
+          "type": "string"
+        },
+        "existingSecret": {
+          "default": "",
+          "description": "Name of an existing Secret holding the credential files, replacing the one this chart\nrenders. Its keys must be the configuration paths the service reads, with `__` for nesting\nand no dots — that is the file name the loader parses.",
+          "required": [],
+          "title": "existingSecret",
+          "type": "string"
+        },
+        "extraEnv": {
+          "description": "Additional environment variables appended to the application container.",
+          "items": {
+            "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.EnvVar",
+            "required": []
+          },
+          "required": [],
+          "title": "extraEnv",
+          "type": "array"
+        },
+        "extraVolumeMounts": {
+          "description": "Additional volume mounts added to the application container.",
+          "items": {
+            "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.VolumeMount",
+            "required": []
+          },
+          "required": [],
+          "title": "extraVolumeMounts",
+          "type": "array"
+        },
+        "extraVolumes": {
+          "description": "Additional volumes added to the pod.",
+          "items": {
+            "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.Volume",
+            "required": []
+          },
+          "required": [],
+          "title": "extraVolumes",
+          "type": "array"
+        },
+        "fullnameOverride": {
+          "default": "",
+          "description": "Override the full generated resource name.",
+          "required": [],
+          "title": "fullnameOverride",
+          "type": "string"
+        },
+        "gateway": {
+          "additionalProperties": true,
+          "description": "Gateway API configuration, consumed by `common.gateway.*`. The successor to `ingress`, and\nan independent switch from it: a cluster migrating between an Ingress controller and a Gateway\nimplementation runs both for a while.\n\nThe division of labour is the API's, not this chart's. A `Gateway` — the listeners, the\naddress, the certificates — belongs to the cluster operator; an application owns only the\n`HTTPRoute` that attaches to it. So the default here is route-only, and `create` is for\ninstalls that have no cluster-wide Gateway to attach to.",
+          "properties": {
+            "addresses": {
+              "description": "Addresses requested for the created Gateway, e.g. a fixed `IPAddress`.",
+              "items": {
+                "$ref": "https://raw.githubusercontent.com/datreeio/CRDs-catalog/ad3b08c5045129d7bb1eeffd8e61719b2c8dd1e2/gateway.networking.k8s.io/gateway_v1.json#/properties/spec/properties/addresses/items",
+                "required": []
+              },
+              "required": [],
+              "title": "addresses",
+              "type": "array"
+            },
+            "allowedRoutes": {
+              "$ref": "https://raw.githubusercontent.com/datreeio/CRDs-catalog/ad3b08c5045129d7bb1eeffd8e61719b2c8dd1e2/gateway.networking.k8s.io/gateway_v1.json#/properties/spec/properties/listeners/items/properties/allowedRoutes",
+              "required": []
+            },
+            "annotations": {
+              "additionalProperties": true,
+              "description": "Annotations for the HTTPRoute and the created Gateway. Values may contain Go templates.",
+              "required": [],
+              "title": "annotations",
+              "type": "object"
+            },
+            "backendRefs": {
+              "description": "Backends for rules that name none. Defaults to this chart's own Service. Weights are\nhonoured, so a traffic split needs no custom rule.",
+              "items": {
+                "$ref": "https://raw.githubusercontent.com/datreeio/CRDs-catalog/ad3b08c5045129d7bb1eeffd8e61719b2c8dd1e2/gateway.networking.k8s.io/httproute_v1.json#/properties/spec/properties/rules/items/properties/backendRefs/items",
+                "required": []
+              },
+              "required": [],
+              "title": "backendRefs",
+              "type": "array"
+            },
+            "create": {
+              "default": false,
+              "description": "Also create the Gateway itself. Leave off when the cluster already runs one — that is the\nnormal case, and one Gateway per application usually means one load balancer per\napplication. When on, a route that names no parent attaches to it automatically.",
+              "required": [],
+              "title": "create",
+              "type": "boolean"
+            },
+            "enabled": {
+              "default": false,
+              "description": "Create the HTTPRoute. Requires the `gateway.networking.k8s.io` CRDs;\n`common.gateway.validate` fails the render loudly rather than silently dropping the route\nwhen they are absent.",
+              "required": [],
+              "title": "enabled",
+              "type": "boolean"
+            },
+            "filters": {
+              "description": "Filters applied to the default rule: `RequestHeaderModifier`, `ResponseHeaderModifier`,\n`RequestRedirect`, `URLRewrite`, `RequestMirror`, `ExtensionRef`. This is where an\nIngress controller's annotations end up, as typed fields. Ignored when `rules` is set.",
+              "items": {
+                "$ref": "https://raw.githubusercontent.com/datreeio/CRDs-catalog/ad3b08c5045129d7bb1eeffd8e61719b2c8dd1e2/gateway.networking.k8s.io/httproute_v1.json#/properties/spec/properties/rules/items/properties/filters/items",
+                "required": []
+              },
+              "required": [],
+              "title": "filters",
+              "type": "array"
+            },
+            "gatewayClassName": {
+              "default": "",
+              "description": "GatewayClass that programs the created Gateway, e.g. `cilium`, `istio`, `envoy-gateway`,\n`nginx`. Required by `create`; a Gateway without one is never reconciled. Ignored otherwise.",
+              "required": [],
+              "title": "gatewayClassName",
+              "type": "string"
+            },
+            "hostnames": {
+              "description": "Hostnames the route serves. Values may contain Go templates.\n\nRequired unless `create` is set. A route with no hostnames matches every name its listener\naccepts: on a Gateway this chart owns that is harmless, and sometimes the point — an install\nreached by address has no DNS name to state. On a shared Gateway it means taking over traffic\nmeant for other applications, so the render refuses it.",
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "https://raw.githubusercontent.com/datreeio/CRDs-catalog/ad3b08c5045129d7bb1eeffd8e61719b2c8dd1e2/gateway.networking.k8s.io/httproute_v1.json#/properties/spec/properties/hostnames/items",
+                    "required": []
+                  },
+                  {
+                    "pattern": "\\{\\{",
+                    "required": [],
+                    "type": "string"
+                  }
+                ],
+                "required": []
+              },
+              "required": [],
+              "title": "hostnames",
+              "type": "array"
+            },
+            "httpPort": {
+              "default": 80,
+              "description": "Port for the derived HTTP listener.",
+              "required": [],
+              "title": "httpPort",
+              "type": "integer"
+            },
+            "httpsPort": {
+              "default": 443,
+              "description": "Port for the derived HTTPS listener.",
+              "required": [],
+              "title": "httpsPort",
+              "type": "integer"
+            },
+            "httpsRedirect": {
+              "additionalProperties": true,
+              "description": "A second route that redirects plaintext traffic to HTTPS. Under Ingress this was a\ncontroller-specific annotation; Gateway API expresses it as a typed `RequestRedirect`\nfilter, which means it has to be a real object.",
+              "properties": {
+                "enabled": {
+                  "default": false,
+                  "description": "Create the redirect route.",
+                  "required": [],
+                  "title": "enabled",
+                  "type": "boolean"
+                },
+                "port": {
+                  "default": "null",
+                  "description": "Port to redirect to. Left unset, the scheme implies it.",
+                  "required": [],
+                  "title": "port",
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "sectionName": {
+                  "default": "",
+                  "description": "Listener to bind the redirect to. Must be the plaintext one: attached to every listener,\nthe redirect would also apply to the HTTPS listener and loop forever. Defaults to `http`,\nthe name of the listener `create` renders.",
+                  "required": [],
+                  "title": "sectionName",
+                  "type": "string"
+                },
+                "statusCode": {
+                  "default": 301,
+                  "description": "Redirect status code. `301` or `302`.",
+                  "required": [],
+                  "title": "statusCode",
+                  "type": "integer"
+                }
+              },
+              "required": [],
+              "title": "httpsRedirect"
+            },
+            "infrastructure": {
+              "$ref": "https://raw.githubusercontent.com/datreeio/CRDs-catalog/ad3b08c5045129d7bb1eeffd8e61719b2c8dd1e2/gateway.networking.k8s.io/gateway_v1.json#/properties/spec/properties/infrastructure",
+              "required": []
+            },
+            "listeners": {
+              "description": "Listeners for the created Gateway, replacing the derived ones entirely. Reach for this\nwhen a listener needs its own hostname or certificate.",
+              "items": {
+                "$ref": "https://raw.githubusercontent.com/datreeio/CRDs-catalog/ad3b08c5045129d7bb1eeffd8e61719b2c8dd1e2/gateway.networking.k8s.io/gateway_v1.json#/properties/spec/properties/listeners/items",
+                "required": []
+              },
+              "required": [],
+              "title": "listeners",
+              "type": "array"
+            },
+            "parentRefs": {
+              "description": "Gateways the route attaches to. Each entry takes `name` and optionally `namespace`,\n`sectionName` (a single listener), `port`, `group` and `kind`; the API's defaults are filled\nin. Values may contain Go templates.\n\nA route that names no parent is accepted by the API server and then does nothing — no\nlistener ever programs it — so this is required unless `create` is set.\nExample:\n```yaml\nparentRefs:\n  - name: shared-gateway\n    namespace: gateway-system\n    sectionName: https\n```",
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "https://raw.githubusercontent.com/datreeio/CRDs-catalog/ad3b08c5045129d7bb1eeffd8e61719b2c8dd1e2/gateway.networking.k8s.io/httproute_v1.json#/properties/spec/properties/parentRefs/items",
+                    "required": []
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "group": {
+                        "required": [],
+                        "type": "string"
+                      },
+                      "kind": {
+                        "required": [],
+                        "type": "string"
+                      },
+                      "name": {
+                        "required": [],
+                        "type": "string"
+                      },
+                      "namespace": {
+                        "required": [],
+                        "type": "string"
+                      },
+                      "port": {
+                        "required": [],
+                        "type": "integer"
+                      },
+                      "sectionName": {
+                        "required": [],
+                        "type": "string"
+                      }
+                    },
+                    "required": [],
+                    "type": "object"
+                  }
+                ],
+                "required": []
+              },
+              "required": [],
+              "title": "parentRefs",
+              "type": "array"
+            },
+            "path": {
+              "default": "/",
+              "description": "Path prefix for the default rule. Ignored when `rules` is set.",
+              "required": [],
+              "title": "path",
+              "type": "string"
+            },
+            "rules": {
+              "description": "Routing rules, in full `HTTPRouteRule` form (`matches`, `filters`, `backendRefs`,\n`timeouts`). An entry that omits `backendRefs` inherits this chart's Service, so a rule that\nonly narrows the path does not have to restate where the traffic goes.\n\nLeft empty, the route gets one rule matching `path` as a prefix — the Gateway API equivalent\nof a single-path Ingress, and a complete configuration together with `hostnames`.",
+              "items": {
+                "$ref": "https://raw.githubusercontent.com/datreeio/CRDs-catalog/ad3b08c5045129d7bb1eeffd8e61719b2c8dd1e2/gateway.networking.k8s.io/httproute_v1.json#/properties/spec/properties/rules/items",
+                "required": []
+              },
+              "required": [],
+              "title": "rules",
+              "type": "array"
+            },
+            "timeouts": {
+              "$ref": "https://raw.githubusercontent.com/datreeio/CRDs-catalog/ad3b08c5045129d7bb1eeffd8e61719b2c8dd1e2/gateway.networking.k8s.io/httproute_v1.json#/properties/spec/properties/rules/items/properties/timeouts",
+              "required": []
+            },
+            "tls": {
+              "additionalProperties": true,
+              "description": "TLS for the created Gateway's HTTPS listener. Ignored without `create`, and irrelevant\nwhen attaching to somebody else's Gateway — the certificate is theirs.",
+              "properties": {
+                "certificateRefs": {
+                  "description": "Secrets holding the certificate. Required by `Terminate`: unlike an Ingress there is no\nconvention by which one is looked up from the hostname. A ref naming another namespace\nadditionally needs a `ReferenceGrant` there, which this chart deliberately does not create\n— a grant is the target namespace owner's to give.",
+                  "items": {
+                    "$ref": "https://raw.githubusercontent.com/datreeio/CRDs-catalog/ad3b08c5045129d7bb1eeffd8e61719b2c8dd1e2/gateway.networking.k8s.io/gateway_v1.json#/properties/spec/properties/listeners/items/properties/tls/properties/certificateRefs/items",
+                    "required": []
+                  },
+                  "required": [],
+                  "title": "certificateRefs",
+                  "type": "array"
+                },
+                "enabled": {
+                  "default": false,
+                  "description": "Add an HTTPS listener.",
+                  "required": [],
+                  "title": "enabled",
+                  "type": "boolean"
+                },
+                "mode": {
+                  "default": "Terminate",
+                  "description": "TLS mode.",
+                  "enum": [
+                    "Terminate",
+                    "Passthrough"
+                  ],
+                  "required": [],
+                  "title": "mode"
+                },
+                "options": {
+                  "$ref": "https://raw.githubusercontent.com/datreeio/CRDs-catalog/ad3b08c5045129d7bb1eeffd8e61719b2c8dd1e2/gateway.networking.k8s.io/gateway_v1.json#/properties/spec/properties/listeners/items/properties/tls/properties/options",
+                  "required": []
+                }
+              },
+              "required": [],
+              "title": "tls"
+            }
+          },
+          "required": [],
+          "title": "gateway"
+        },
+        "global": {
+          "description": "Global values are values that can be accessed from any chart or subchart by exactly the same name.",
+          "required": [],
+          "title": "global",
+          "type": "object"
+        },
+        "grafanaDashboard": {
+          "additionalProperties": true,
+          "description": "Grafana dashboard delivery, consumed by `common.grafana.dashboard.*`. A consuming chart\nexposes this shape wherever it likes — `metrics.dashboard` is the convention — and passes it in\nas the `values` argument. Grafana has no Kubernetes-native dashboard type, so the partials\nrender both mechanisms: a labelled ConfigMap for the sidecar, and, optionally, one\n`GrafanaDashboard` per file for grafana-operator v5.",
+          "properties": {
+            "enabled": {
+              "default": false,
+              "description": "Create the ConfigMap holding the dashboard JSON. Required by the operator path too, which\nreferences it rather than duplicating the JSON into the custom resources.",
+              "required": [],
+              "title": "enabled",
+              "type": "boolean"
+            },
+            "grafanaOperator": {
+              "additionalProperties": true,
+              "description": "The grafana-operator v5 path, rendered in addition to the ConfigMap above rather than\ninstead of it. Everything here is ignored while `enabled` is false.",
+              "properties": {
+                "allowCrossNamespaceImport": {
+                  "default": true,
+                  "description": "Let the resources bind to Grafana instances outside the release namespace. With `false`\nthe operator only considers Grafana custom resources in the same namespace.",
+                  "required": [],
+                  "title": "allowCrossNamespaceImport",
+                  "type": "boolean"
+                },
+                "enabled": {
+                  "default": false,
+                  "description": "Also create one `GrafanaDashboard` per dashboard file. This is the only delivery path a\nchart can make cross-namespace on its own terms. Requires the `grafana.integreatly.org/v1beta1`\nCRDs; `common.grafana.dashboard.errors` fails the render loudly rather than silently\ndropping the objects when they are absent.",
+                  "required": [],
+                  "title": "enabled",
+                  "type": "boolean"
+                },
+                "folder": {
+                  "default": "",
+                  "description": "Folder to file the dashboards under. Empty leaves them at the Grafana root.",
+                  "required": [],
+                  "title": "folder",
+                  "type": "string"
+                },
+                "instanceSelector": {
+                  "additionalProperties": true,
+                  "description": "Label selector for the Grafana instances to import into. Must select something: unlike a\nKubernetes label selector, an empty `instanceSelector` matches no instance at all.",
+                  "properties": {
+                    "matchLabels": {
+                      "additionalProperties": false,
+                      "description": "Labels every Grafana custom resource to import into has to carry.",
+                      "properties": {
+                        "dashboards": {
+                          "default": "grafana",
+                          "required": [],
+                          "title": "dashboards",
+                          "type": "string"
+                        }
+                      },
+                      "required": [],
+                      "title": "matchLabels",
+                      "type": "object"
+                    }
+                  },
+                  "required": [],
+                  "title": "instanceSelector",
+                  "type": "object"
+                },
+                "resyncPeriod": {
+                  "default": "5m",
+                  "description": "How often the operator re-reconciles the dashboard, undoing edits made in the Grafana UI.\nA Go duration.",
+                  "required": [],
+                  "title": "resyncPeriod",
+                  "type": "string"
+                }
+              },
+              "required": [],
+              "title": "grafanaOperator"
+            },
+            "label": {
+              "default": "grafana_dashboard",
+              "description": "Label a Grafana sidecar watches for dashboard ConfigMaps. Discovery is a property of the\n*Grafana* release: the sidecar only sees this ConfigMap if `sidecar.dashboards.searchNamespace`\ncovers the namespace it lands in, which a chart cannot influence from its own side.",
+              "required": [],
+              "title": "label",
+              "type": "string"
+            },
+            "labelValue": {
+              "default": "1",
+              "description": "Value for that label.",
+              "required": [],
+              "title": "labelValue",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "grafanaDashboard"
+        },
+        "hostAliases": {
+          "description": "Host aliases injected into the pod's /etc/hosts.",
+          "items": {
+            "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.HostAlias",
+            "required": []
+          },
+          "required": [],
+          "title": "hostAliases",
+          "type": "array"
+        },
+        "image": {
+          "additionalProperties": true,
+          "description": "Container image the workload runs, composed by `common.image` as `registry/repository:tag`.",
+          "properties": {
+            "pullPolicy": {
+              "default": "",
+              "description": "Image pull policy. Left empty, resolves to `Always` for the `latest` tag and\n`IfNotPresent` for anything pinned.",
+              "enum": [
+                "",
+                "Always",
+                "IfNotPresent",
+                "Never"
+              ],
+              "required": [],
+              "title": "pullPolicy"
+            },
+            "registry": {
+              "default": "",
+              "description": "Registry host. Left empty, the repository is used as-is (Docker Hub).",
+              "required": [],
+              "title": "registry",
+              "type": "string"
+            },
+            "repository": {
+              "default": "",
+              "description": "Image repository. Required.",
+              "required": [],
+              "title": "repository",
+              "type": "string"
+            },
+            "tag": {
+              "default": "",
+              "description": "Image tag. Defaults to the chart's `appVersion`. May pin a digest inline\n(`v1.2.3\nversion marker.",
+              "required": [],
+              "title": "tag",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "image"
+        },
+        "imagePullSecrets": {
+          "description": "Pull secrets for private registries. Accepts `- name: regcred` or the shorthand `- regcred`.",
+          "items": {
+            "required": []
+          },
+          "required": [],
+          "title": "imagePullSecrets",
+          "type": "array"
+        },
+        "kubeVersionOverride": {
+          "default": "",
+          "description": "Kubernetes version to target when branching on API availability.\nLets `helm template` render for a specific cluster version without a live connection.\nLeave empty to detect from the cluster.",
+          "required": [],
+          "title": "kubeVersionOverride",
+          "type": "string"
+        },
+        "livenessProbe": {
+          "additionalProperties": true,
+          "description": "Liveness probe. See `startupProbe` for the accepted shape.",
+          "properties": {
+            "enabled": {
+              "default": false,
+              "description": "Enable the liveness probe.",
+              "required": [],
+              "title": "enabled",
+              "type": "boolean"
+            }
+          },
+          "required": [],
+          "title": "livenessProbe"
+        },
+        "nameOverride": {
+          "default": "",
+          "description": "Override the chart name used in resource names and labels.",
+          "required": [],
+          "title": "nameOverride",
+          "type": "string"
+        },
+        "namespaceOverride": {
+          "default": "",
+          "description": "Deploy into a namespace other than the release namespace.",
+          "required": [],
+          "title": "namespaceOverride",
+          "type": "string"
+        },
+        "networkPolicy": {
+          "additionalProperties": true,
+          "description": "Network policy configuration.\n\nEvery generated egress rule is scoped by a `to:` selector. An egress rule that lists only\nports is not a restriction — the NetworkPolicy API reads a missing `to` as \"any\ndestination\", so such a policy permits traffic to every in-cluster service and to the\ncloud metadata endpoint.",
+          "properties": {
+            "cilium": {
+              "additionalProperties": true,
+              "description": "Cilium-only additions, used when `engine` is `cilium` or `both`. Everything above is\ntranslated into the CiliumNetworkPolicy automatically; these are the rules the portable API\nhas no way to express.\n\n`extraIngress`, `extraEgress` and the per-section `customRules` above are *not* carried over:\nthose are verbatim `networking.k8s.io/v1` rule objects and are not valid CNP. The fields\nbelow are their counterparts.",
+              "properties": {
+                "description": {
+                  "default": "",
+                  "description": "`spec.description`, which Cilium surfaces in `cilium policy get` and in Hubble flow\nverdicts. The one place to record *why* a rule exists where an operator debugging a drop\nwill actually see it.",
+                  "required": [],
+                  "title": "description",
+                  "type": "string"
+                },
+                "egress": {
+                  "additionalProperties": true,
+                  "description": "Cilium-only egress rules.",
+                  "properties": {
+                    "customRules": {
+                      "description": "Additional egress rules in CiliumNetworkPolicy form, appended verbatim.",
+                      "items": {
+                        "required": []
+                      },
+                      "required": [],
+                      "title": "customRules",
+                      "type": "array"
+                    },
+                    "dnsMatchPatterns": {
+                      "description": "What the DNS proxy may resolve, e.g. `- matchPattern: \"*.example.com\"`. Defaults to\neverything, which only permits the lookup — an answer is still only reachable if some\nrule allows the address.",
+                      "items": {
+                        "required": []
+                      },
+                      "required": [],
+                      "title": "dnsMatchPatterns",
+                      "type": "array"
+                    },
+                    "entityPorts": {
+                      "description": "Restrict the `toEntities` rule to specific ports. Empty means all ports.",
+                      "items": {
+                        "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyPort",
+                        "required": []
+                      },
+                      "required": [],
+                      "title": "entityPorts",
+                      "type": "array"
+                    },
+                    "fqdnPorts": {
+                      "description": "Ports the `toFQDNs` rule allows. Defaults to TCP/443.",
+                      "items": {
+                        "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyPort",
+                        "required": []
+                      },
+                      "required": [],
+                      "title": "fqdnPorts",
+                      "type": "array"
+                    },
+                    "httpRules": {
+                      "description": "L7 HTTP rules layered onto the `toFQDNs` rule, e.g.\n`- method: GET` / `path: \"/v1/.*\"`. Turns \"may reach this host\" into \"may make these\nrequests to this host\". Costs a proxy hop per connection.",
+                      "items": {
+                        "required": []
+                      },
+                      "required": [],
+                      "title": "httpRules",
+                      "type": "array"
+                    },
+                    "toEntities": {
+                      "description": "Named destination sets, e.g. `world` for everything outside the cluster, or\n`kube-apiserver`. Not a synonym for the `egress.cidr`/`except` translation: `world` does\nnot carve out the cloud metadata endpoint the way those defaults do.",
+                      "items": {
+                        "required": [],
+                        "type": "string"
+                      },
+                      "required": [],
+                      "title": "toEntities",
+                      "type": "array"
+                    },
+                    "toFQDNs": {
+                      "description": "Destinations by name rather than by address, e.g. `- matchName: api.example.com` or\n`- matchPattern: \"*.example.com\"`. This is the rule the CIDR-based `egress.https` was\nalways a poor approximation of: \"may reach the internet on 443\" permits every public host\nthat exists, where this permits the ones the application actually talks to.\n\nEnforced against the addresses Cilium's DNS proxy saw returned for the name, so\n`egress.dns.enabled` must stay on — the render fails if it is not.",
+                      "items": {
+                        "required": []
+                      },
+                      "required": [],
+                      "title": "toFQDNs",
+                      "type": "array"
+                    }
+                  },
+                  "required": [],
+                  "title": "egress"
+                },
+                "enableDefaultDeny": {
+                  "default": true,
+                  "description": "State default-deny explicitly rather than relying on it being implied by the presence of\nrules. This is what makes the intentional default-deny case — a policy with an empty rule\nlist — actually deny, instead of being treated as no policy at all. Requires Cilium 1.16+.",
+                  "required": [],
+                  "title": "enableDefaultDeny",
+                  "type": "boolean"
+                },
+                "extraEgress": {
+                  "description": "Extra egress rules in CiliumNetworkPolicy form, appended regardless of `egress.enabled`.",
+                  "items": {
+                    "required": []
+                  },
+                  "required": [],
+                  "title": "extraEgress",
+                  "type": "array"
+                },
+                "extraIngress": {
+                  "description": "Extra ingress rules in CiliumNetworkPolicy form, appended regardless of\n`ingress.enabled`.",
+                  "items": {
+                    "required": []
+                  },
+                  "required": [],
+                  "title": "extraIngress",
+                  "type": "array"
+                },
+                "ingress": {
+                  "additionalProperties": true,
+                  "description": "Cilium-only ingress rules.",
+                  "properties": {
+                    "customRules": {
+                      "description": "Additional ingress rules in CiliumNetworkPolicy form, appended verbatim.",
+                      "items": {
+                        "required": []
+                      },
+                      "required": [],
+                      "title": "customRules",
+                      "type": "array"
+                    },
+                    "fromEntities": {
+                      "description": "Named source sets, e.g. `cluster`, `host`, `remote-node`, `world`, `kube-apiserver`.\nA named entity stays correct when the cluster is renumbered; a CIDR list does not.",
+                      "items": {
+                        "required": [],
+                        "type": "string"
+                      },
+                      "required": [],
+                      "title": "fromEntities",
+                      "type": "array"
+                    }
+                  },
+                  "required": [],
+                  "title": "ingress"
+                }
+              },
+              "required": [],
+              "title": "cilium"
+            },
+            "egress": {
+              "additionalProperties": true,
+              "description": "Egress rules.",
+              "properties": {
+                "cidr": {
+                  "default": "0.0.0.0/0",
+                  "description": "Destination CIDR for the HTTP/HTTPS rules.",
+                  "required": [],
+                  "title": "cidr",
+                  "type": "string"
+                },
+                "customRules": {
+                  "description": "Additional egress rules, appended verbatim. Each must carry its own `to:` selector.",
+                  "items": {
+                    "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyEgressRule",
+                    "required": []
+                  },
+                  "required": [],
+                  "title": "customRules",
+                  "type": "array"
+                },
+                "dns": {
+                  "additionalProperties": true,
+                  "description": "Allow DNS resolution.",
+                  "properties": {
+                    "enabled": {
+                      "default": true,
+                      "description": "Allow egress to the cluster DNS service.",
+                      "required": [],
+                      "title": "enabled",
+                      "type": "boolean"
+                    },
+                    "namespaceSelector": {
+                      "additionalProperties": true,
+                      "description": "Namespace selector for the DNS service.",
+                      "properties": {
+                        "kubernetes.io/metadata.name": {
+                          "default": "kube-system",
+                          "required": [],
+                          "title": "kubernetes.io/metadata.name",
+                          "type": "string"
+                        }
+                      },
+                      "required": [],
+                      "title": "namespaceSelector",
+                      "type": "object"
+                    },
+                    "podSelector": {
+                      "additionalProperties": true,
+                      "description": "Pod selector for the DNS service.",
+                      "properties": {
+                        "k8s-app": {
+                          "default": "kube-dns",
+                          "required": [],
+                          "title": "k8s-app",
+                          "type": "string"
+                        }
+                      },
+                      "required": [],
+                      "title": "podSelector",
+                      "type": "object"
+                    }
+                  },
+                  "required": [],
+                  "title": "dns"
+                },
+                "enabled": {
+                  "default": true,
+                  "description": "Add egress rules. Disabled means default-deny for outbound traffic.",
+                  "required": [],
+                  "title": "enabled",
+                  "type": "boolean"
+                },
+                "except": {
+                  "description": "CIDRs carved out of `cidr`. Defaults exclude RFC1918 private space and link-local\n169.254.0.0/16, which covers the cloud instance metadata endpoint.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "required": [],
+                        "type": "string"
+                      },
+                      {
+                        "required": [],
+                        "type": "string"
+                      },
+                      {
+                        "required": [],
+                        "type": "string"
+                      },
+                      {
+                        "required": [],
+                        "type": "string"
+                      }
+                    ],
+                    "required": []
+                  },
+                  "required": [],
+                  "title": "except",
+                  "type": "array"
+                },
+                "http": {
+                  "additionalProperties": true,
+                  "description": "Allow outbound HTTP.",
+                  "properties": {
+                    "enabled": {
+                      "default": false,
+                      "description": "Allow egress to TCP/80 on the destinations described by `cidr`/`except`.",
+                      "required": [],
+                      "title": "enabled",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [],
+                  "title": "http"
+                },
+                "https": {
+                  "additionalProperties": true,
+                  "description": "Allow outbound HTTPS.",
+                  "properties": {
+                    "enabled": {
+                      "default": true,
+                      "description": "Allow egress to TCP/443 on the destinations described by `cidr`/`except`.",
+                      "required": [],
+                      "title": "enabled",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [],
+                  "title": "https"
+                }
+              },
+              "required": [],
+              "title": "egress"
+            },
+            "enabled": {
+              "default": false,
+              "description": "Create the NetworkPolicies. When enabled with no rules configured, the result is a\ndefault-deny policy, which is intentional.",
+              "required": [],
+              "title": "enabled",
+              "type": "boolean"
+            },
+            "engine": {
+              "default": "kubernetes",
+              "description": "Which policy dialect to render. `kubernetes` emits the portable\n`networking.k8s.io/v1` pair; `cilium` emits `CiliumNetworkPolicy`, which can express FQDN\ndestinations, named entities and L7 rules that the portable API cannot; `both` emits both,\nfor the window in which a cluster is migrating between CNIs.\n\nThe engine picks the dialect, not the rules — every value below is translated either way, so\nswitching is a one-line change. `both` is additive rather than stricter: policies selecting\none pod union their allowances, so it is a migration setting and not a hardening one.",
+              "enum": [
+                "kubernetes",
+                "cilium",
+                "both"
+              ],
+              "required": [],
+              "title": "engine"
+            },
+            "extraEgress": {
+              "description": "Extra egress rules appended regardless of `egress.enabled`.",
+              "items": {
+                "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyEgressRule",
+                "required": []
+              },
+              "required": [],
+              "title": "extraEgress",
+              "type": "array"
+            },
+            "extraIngress": {
+              "description": "Extra ingress rules appended regardless of `ingress.enabled`.",
+              "items": {
+                "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyIngressRule",
+                "required": []
+              },
+              "required": [],
+              "title": "extraIngress",
+              "type": "array"
+            },
+            "ingress": {
+              "additionalProperties": true,
+              "description": "Ingress rules.",
+              "properties": {
+                "controller": {
+                  "additionalProperties": true,
+                  "description": "Allow traffic from the ingress controller.",
+                  "properties": {
+                    "enabled": {
+                      "default": true,
+                      "description": "Allow ingress from the ingress controller.",
+                      "required": [],
+                      "title": "enabled",
+                      "type": "boolean"
+                    },
+                    "namespace": {
+                      "default": "traefik",
+                      "description": "Namespace the ingress controller runs in.",
+                      "required": [],
+                      "title": "namespace",
+                      "type": "string"
+                    },
+                    "ports": {
+                      "description": "Restrict the rule to specific ports. Empty means all ports.",
+                      "items": {
+                        "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyPort",
+                        "required": []
+                      },
+                      "required": [],
+                      "title": "ports",
+                      "type": "array"
+                    },
+                    "selector": {
+                      "additionalProperties": true,
+                      "description": "Pod selector matching the ingress controller.",
+                      "properties": {
+                        "app.kubernetes.io/name": {
+                          "default": "traefik",
+                          "required": [],
+                          "title": "app.kubernetes.io/name",
+                          "type": "string"
+                        }
+                      },
+                      "required": [],
+                      "title": "selector",
+                      "type": "object"
+                    }
+                  },
+                  "required": [],
+                  "title": "controller"
+                },
+                "customRules": {
+                  "description": "Additional ingress rules, appended verbatim.",
+                  "items": {
+                    "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyIngressRule",
+                    "required": []
+                  },
+                  "required": [],
+                  "title": "customRules",
+                  "type": "array"
+                },
+                "enabled": {
+                  "default": true,
+                  "description": "Add ingress rules. Disabled means default-deny for inbound traffic.",
+                  "required": [],
+                  "title": "enabled",
+                  "type": "boolean"
+                },
+                "gateway": {
+                  "additionalProperties": true,
+                  "description": "Allow traffic from the Gateway API data plane. Only rendered when `gateway.enabled` is\nalso set, so it costs nothing on a chart exposed through an Ingress.\n\nNeeds no configuration in the common case: the Gateway that must be admitted is by\ndefinition the one `gateway.parentRefs` names, so both fields below are derived from it.\nRestating the Gateway's identity here would be a second place to edit on a rename, and a\npolicy that names the wrong Gateway looks correct and blocks all inbound traffic.",
+                  "properties": {
+                    "enabled": {
+                      "default": true,
+                      "description": "Allow ingress from the Gateway's data plane.",
+                      "required": [],
+                      "title": "enabled",
+                      "type": "boolean"
+                    },
+                    "namespace": {
+                      "default": "",
+                      "description": "Namespace the data plane runs in. Empty derives it from `gateway.parentRefs`.",
+                      "required": [],
+                      "title": "namespace",
+                      "type": "string"
+                    },
+                    "ports": {
+                      "description": "Restrict the rule to specific ports. Empty means all ports.",
+                      "items": {
+                        "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyPort",
+                        "required": []
+                      },
+                      "required": [],
+                      "title": "ports",
+                      "type": "array"
+                    },
+                    "selector": {
+                      "additionalProperties": true,
+                      "description": "Pod selector matching the data plane. Empty derives\n`gateway.networking.k8s.io/gateway-name: \u003cparentRef\u003e`, the label Cilium, Envoy Gateway,\nIstio and NGINX Gateway Fabric all put on the pods they provision for a Gateway.",
+                      "required": [],
+                      "title": "selector",
+                      "type": "object"
+                    }
+                  },
+                  "required": [],
+                  "title": "gateway"
+                },
+                "monitoring": {
+                  "additionalProperties": true,
+                  "description": "Allow scraping from a monitoring namespace.",
+                  "properties": {
+                    "enabled": {
+                      "default": true,
+                      "description": "Allow ingress from the monitoring namespace.",
+                      "required": [],
+                      "title": "enabled",
+                      "type": "boolean"
+                    },
+                    "namespace": {
+                      "default": "monitoring",
+                      "description": "Monitoring namespace, matched on `kubernetes.io/metadata.name`.",
+                      "required": [],
+                      "title": "namespace",
+                      "type": "string"
+                    },
+                    "namespaceSelector": {
+                      "additionalProperties": true,
+                      "description": "Override the namespace selector entirely.",
+                      "required": [],
+                      "title": "namespaceSelector",
+                      "type": "object"
+                    },
+                    "ports": {
+                      "description": "Restrict the rule to specific ports. Empty means all ports.",
+                      "items": {
+                        "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyPort",
+                        "required": []
+                      },
+                      "required": [],
+                      "title": "ports",
+                      "type": "array"
+                    }
+                  },
+                  "required": [],
+                  "title": "monitoring"
+                }
+              },
+              "required": [],
+              "title": "ingress"
+            }
+          },
+          "required": [],
+          "title": "networkPolicy"
+        },
+        "nodeSelector": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Node selector for pod assignment.",
+          "required": [],
+          "title": "nodeSelector",
+          "type": "object"
+        },
+        "partOf": {
+          "default": "",
+          "description": "Value for the `app.kubernetes.io/part-of` label.",
+          "required": [],
+          "title": "partOf",
+          "type": "string"
+        },
+        "podAnnotations": {
+          "additionalProperties": true,
+          "description": "Annotations added to the pod template.",
+          "required": [],
+          "title": "podAnnotations",
+          "type": "object"
+        },
+        "podAntiAffinity": {
+          "default": "",
+          "description": "Shorthand for spreading replicas across nodes. `soft` prefers, `hard` requires. On\nKubernetes 1.33 and later the term is scoped to the pod's own revision through\n`matchLabelKeys: [pod-template-hash]`, so a rolling update is never blocked by the replicas it\nis replacing.",
+          "enum": [
+            "",
+            "soft",
+            "hard"
+          ],
+          "required": [],
+          "title": "podAntiAffinity"
+        },
+        "podAntiAffinityLabels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Labels the `podAntiAffinity` shorthand matches on in addition to the selector labels. Set by\na chart that runs several workloads under one name, typically to their\n`app.kubernetes.io/component`, so the shorthand spreads one workload instead of repelling every\npod in the release. Each entry must be a label the pod template carries.",
+          "required": [],
+          "title": "podAntiAffinityLabels",
+          "type": "object"
+        },
+        "podLabels": {
+          "additionalProperties": true,
+          "description": "Labels added to the pod template.",
+          "required": [],
+          "title": "podLabels",
+          "type": "object"
+        },
+        "podSecurityContext": {
+          "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.PodSecurityContext",
+          "required": []
+        },
+        "podSecurityContextPreset": {
+          "default": "restricted",
+          "description": "Baseline for the pod security context. `restricted` applies the Pod Security Standards\nrestricted profile (`runAsNonRoot`, `seccompProfile: RuntimeDefault`,\n`fsGroupChangePolicy: OnRootMismatch`); `none` applies nothing. Identity fields\n(`runAsUser`, `runAsGroup`, `fsGroup`) are always left to the chart, since they must match\nthe UID baked into the image.",
+          "enum": [
+            "restricted",
+            "none"
+          ],
+          "required": [],
+          "title": "podSecurityContextPreset"
+        },
+        "priorityClassName": {
+          "default": "",
+          "description": "PriorityClass for the pod.",
+          "required": [],
+          "title": "priorityClassName",
+          "type": "string"
+        },
+        "prometheusRule": {
+          "additionalProperties": true,
+          "description": "Prometheus recording and alerting rules, consumed by `common.prometheus.rules.*`. Unlike the\ndashboards there is only one carrier — `PrometheusRule` is already the operator's own CRD — and\nno per-object cross-namespace grant: which namespaces a Prometheus loads rules from is decided\nby `ruleNamespaceSelector` and `ruleSelector` on the Prometheus custom resource.",
+          "properties": {
+            "enabled": {
+              "default": false,
+              "description": "Create a PrometheusRule from the chart's rule files. Requires the `monitoring.coreos.com/v1`\nCRDs; `common.prometheus.rules.errors` fails the render loudly rather than silently dropping\nthe object when they are absent.",
+              "required": [],
+              "title": "enabled",
+              "type": "boolean"
+            },
+            "labels": {
+              "additionalProperties": true,
+              "description": "Extra labels, templated. This is the only half of rule discovery a chart controls: a\ncluster whose Prometheus selects `release: kube-prometheus-stack` needs that label here, or\nthe rules are created and never loaded.",
+              "required": [],
+              "title": "labels",
+              "type": "object"
+            },
+            "scope": {
+              "additionalProperties": true,
+              "description": "Confine the rules to a subset of the cluster's series. A `PrometheusRule` is not scoped to\nthe namespace it lives in, so `up{job=\"api\"} == 0` matches somebody else's `api` job in\nanother namespace and two installs of one chart alert on each other. Rather than parse PromQL\nin a Go template, the rule files mark every selector with an always-true placeholder matcher\nand the library swaps it for a real one — see the note in `_prometheus.tpl`. Consuming charts\nnormally derive `matcher` rather than exposing it raw.",
+              "properties": {
+                "matcher": {
+                  "default": "",
+                  "description": "What to swap it for, e.g. `namespace=\"prod\"`. Empty disables the substitution; the\nplaceholder is left in place, which is correct, because it is already a no-op matcher.",
+                  "required": [],
+                  "title": "matcher",
+                  "type": "string"
+                },
+                "placeholder": {
+                  "default": "",
+                  "description": "The literal placeholder written into the rule files, e.g. `myapp_scope=~\".*\"`. Empty\ndisables the substitution and the files install exactly as vendored.",
+                  "required": [],
+                  "title": "placeholder",
+                  "type": "string"
+                }
+              },
+              "required": [],
+              "title": "scope"
+            }
+          },
+          "required": [],
+          "title": "prometheusRule"
+        },
+        "readinessProbe": {
+          "additionalProperties": true,
+          "description": "Readiness probe. See `startupProbe` for the accepted shape.",
+          "properties": {
+            "enabled": {
+              "default": false,
+              "description": "Enable the readiness probe.",
+              "required": [],
+              "title": "enabled",
+              "type": "boolean"
+            }
+          },
+          "required": [],
+          "title": "readinessProbe"
+        },
+        "resources": {
+          "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements",
+          "required": []
+        },
+        "revisionHistoryLimit": {
+          "default": 3,
+          "description": "Number of old ReplicaSets to retain for rollback.",
+          "required": [],
+          "title": "revisionHistoryLimit",
+          "type": "integer"
+        },
+        "securityContext": {
+          "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.SecurityContext",
+          "required": []
+        },
+        "securityContextPreset": {
+          "default": "restricted",
+          "description": "Baseline for the container security context. `restricted` drops all capabilities and\nforbids privilege escalation, a writable root filesystem and running as root.",
+          "enum": [
+            "restricted",
+            "none"
+          ],
+          "required": [],
+          "title": "securityContextPreset"
+        },
+        "serviceAccount": {
+          "additionalProperties": true,
+          "description": "ServiceAccount the pods run under. `create: false` with no `name` means the `default` one.",
+          "properties": {
+            "annotations": {
+              "additionalProperties": true,
+              "description": "Annotations for the ServiceAccount.",
+              "required": [],
+              "title": "annotations",
+              "type": "object"
+            },
+            "automountToken": {
+              "default": false,
+              "description": "Mount the API token into pods that default to this ServiceAccount.",
+              "required": [],
+              "title": "automountToken",
+              "type": "boolean"
+            },
+            "create": {
+              "default": true,
+              "description": "Create a dedicated ServiceAccount.",
+              "required": [],
+              "title": "create",
+              "type": "boolean"
+            },
+            "name": {
+              "default": "",
+              "description": "Name of the ServiceAccount. Generated when empty.",
+              "required": [],
+              "title": "name",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "serviceAccount"
+        },
+        "startupProbe": {
+          "additionalProperties": true,
+          "description": "Startup probe. Set `enabled` and exactly one handler (`httpGet`, `tcpSocket`, `exec`\nor `grpc`); unset timing fields fall back to the Kubernetes defaults.",
+          "properties": {
+            "enabled": {
+              "default": false,
+              "description": "Enable the startup probe.",
+              "required": [],
+              "title": "enabled",
+              "type": "boolean"
+            }
+          },
+          "required": [],
+          "title": "startupProbe"
+        },
+        "strategy": {
+          "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.apps.v1.DeploymentStrategy",
+          "required": []
+        },
+        "terminationGracePeriodSeconds": {
+          "default": 30,
+          "description": "Grace period for pod shutdown.",
+          "required": [],
+          "title": "terminationGracePeriodSeconds",
+          "type": "integer"
+        },
+        "terrace-helm": {
+          "description": "Helm partials for services configured through a terrace configuration contract",
+          "required": [],
+          "title": "terrace-helm",
+          "type": "object"
+        },
+        "tolerations": {
+          "description": "Tolerations for pod assignment.",
+          "items": {
+            "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.Toleration",
+            "required": []
+          },
+          "required": [],
+          "title": "tolerations",
+          "type": "array"
+        },
+        "topologySpreadConstraints": {
+          "description": "Topology spread constraints.",
+          "items": {
+            "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.TopologySpreadConstraint",
+            "required": []
+          },
+          "required": [],
+          "title": "topologySpreadConstraints",
+          "type": "array"
+        }
+      },
+      "required": [],
+      "title": "common",
+      "type": "object"
+    },
+    "commonAnnotations": {
+      "additionalProperties": true,
+      "description": "Annotations added to every object this chart creates.",
+      "required": [],
+      "title": "commonAnnotations",
+      "type": "object"
+    },
+    "commonLabels": {
+      "additionalProperties": true,
+      "description": "Labels added to every object this chart creates.",
+      "required": [],
+      "title": "commonLabels",
+      "type": "object"
+    },
+    "config": {
+      "additionalProperties": true,
+      "description": "Extra configuration, expressed as the TOML tree the image reads (`store.retry_base`, ...).\nMerged over everything the chart derives from the values above, so it can both extend and\noverride them. Rendered into the mounted ConfigMap — never into the environment, which the\nloader refuses to combine with a file.",
+      "required": [],
+      "title": "config",
+      "type": "object"
+    },
+    "configExtraToml": {
+      "default": "",
+      "description": "Verbatim TOML added to the rendered configuration, after its top-level keys and before its\nfirst table, so the top-level keys written here stay top-level. A key or table the rendered\nconfiguration already defines is refused at render time. The escape hatch for the shapes the\nchart's TOML renderer cannot express.",
+      "required": [],
+      "title": "configExtraToml",
+      "type": "string"
+    },
+    "configMount": {
+      "additionalProperties": true,
+      "description": "Where the rendered configuration and the credential files are mounted. Neither is ever\nmounted with `subPath`: a subPath mount is resolved once at container start and never\nreceives kubelet updates.",
+      "properties": {
+        "configDir": {
+          "default": "/etc/tabula/config",
+          "description": "Directory the rendered `config.toml` is mounted at, passed as `TABULA_CONFIG`. The loader\nmerges every `*.toml` in it.",
+          "required": [],
+          "title": "configDir",
+          "type": "string"
+        },
+        "secretsDir": {
+          "default": "/etc/tabula/secrets",
+          "description": "Directory the credential files are mounted at, passed as `TABULA_SECRETS_DIR`.",
+          "required": [],
+          "title": "secretsDir",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "title": "configMount"
+    },
+    "databaseUrl": {
+      "default": "",
+      "description": "The Postgres URL of the job store. Supply it from the secrets directory or a `_FILE`\nvariable, never from the TOML file (`database_url`). Delivered as the secrets-directory\nfile `database_url`.",
+      "required": [],
+      "title": "databaseUrl",
+      "type": "string"
+    },
+    "engine": {
+      "additionalProperties": true,
+      "description": "The `engine` settings.",
+      "properties": {
+        "gone": {
+          "anyOf": [
+            {
+              "required": [],
+              "type": "null"
+            },
+            {
+              "enum": [
+                "fail",
+                "skip_exports"
+              ],
+              "required": []
+            }
+          ],
+          "default": "fail",
+          "description": "What happens to a gone section's tasks: `fail` the job, or `skip_exports`\n(`engine.gone`).",
+          "required": [],
+          "title": "gone"
+        },
+        "goneAfter": {
+          "default": "1d",
+          "description": "How long a section's service may go without claiming or registering before the section is\nmarked gone (`engine.gone_after`).",
+          "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+          "required": [],
+          "title": "goneAfter",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "profile": {
+          "additionalProperties": true,
+          "description": "The `engine.profile` settings.",
+          "properties": {
+            "classes": {
+              "description": "Task classes this worker claims (`engine.profile.classes`).",
+              "items": {
+                "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)*$",
+                "required": [],
+                "type": "string"
+              },
+              "required": [],
+              "title": "classes",
+              "type": "array"
+            },
+            "concurrency": {
+              "default": 4,
+              "description": "Tasks run at once (`engine.profile.concurrency`).",
+              "maximum": 4294967295,
+              "minimum": 1,
+              "required": [],
+              "title": "concurrency",
+              "type": "integer"
+            },
+            "lease": {
+              "default": "30s",
+              "description": "How long a claimed task may go without a heartbeat before another worker may take it\n(`engine.profile.lease`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "lease",
+              "type": "string"
+            },
+            "maxTaskCost": {
+              "default": 1000000000,
+              "description": "Largest task cost this worker will claim (`engine.profile.max_task_cost`).",
+              "minimum": 1,
+              "required": [],
+              "title": "maxTaskCost",
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "title": "profile"
+        },
+        "refresh": {
+          "default": "30s",
+          "description": "How often the section catalog is read (`engine.refresh`).",
+          "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+          "required": [],
+          "title": "refresh",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "runtime": {
+          "additionalProperties": true,
+          "description": "The `engine.runtime` settings.",
+          "properties": {
+            "blobSweepDelay": {
+              "default": "null",
+              "description": "Wait after a job ends before each of its blob sweeps (see\n[`JobStore::blob_sweeps_due`]). Must be at least twice the lease plus `settle_timeout`,\nso a writer that lost its lease has stopped (`engine.runtime.blob_sweep_delay`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "blobSweepDelay",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "blobSweepTimeout": {
+              "default": "null",
+              "description": "Longest one job's blob sweep may delete for; a slower one is abandoned and deferred.\nThe job is held twice as long (see [`JobStore::begin_blob_sweep`]), so a retry never\nstarts while a delete may still run (`engine.runtime.blob_sweep_timeout`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "blobSweepTimeout",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "heavyClass": {
+              "default": "extract.heavy",
+              "description": "Class given to partitions costing more than `heavy_cost`\n(`engine.runtime.heavy_class`).",
+              "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)*$",
+              "required": [],
+              "title": "heavyClass",
+              "type": "string"
+            },
+            "heavyCost": {
+              "default": 100000,
+              "description": "The light/heavy threshold, in estimated rows (`engine.runtime.heavy_cost`).",
+              "minimum": 0,
+              "required": [],
+              "title": "heavyCost",
+              "type": "integer"
+            },
+            "lightClass": {
+              "default": "extract.light",
+              "description": "Class given to partitions costing at most `heavy_cost` (`engine.runtime.light_class`).",
+              "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)*$",
+              "required": [],
+              "title": "lightClass",
+              "type": "string"
+            },
+            "pollMax": {
+              "default": "null",
+              "description": "Longest idle wait between empty claims (`engine.runtime.poll_max`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "pollMax",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "pollMin": {
+              "default": "null",
+              "description": "First idle wait between empty claims; doubles up to `poll_max`\n(`engine.runtime.poll_min`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "pollMin",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reapInterval": {
+              "default": "null",
+              "description": "How often this worker repairs expired leases (see [`JobStore::reap`]) and sweeps the\nblobs of ended jobs (`engine.runtime.reap_interval`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "reapInterval",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "settleTimeout": {
+              "default": "null",
+              "description": "Longest wait for one store call that settles a task, so a hung store cannot hang\nshutdown (`engine.runtime.settle_timeout`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "settleTimeout",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "shutdownGrace": {
+              "default": "null",
+              "description": "How long in-flight tasks may run on after shutdown before their leases are released\n(`engine.runtime.shutdown_grace`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "shutdownGrace",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [],
+          "title": "runtime"
+        }
+      },
+      "required": [],
+      "title": "engine"
+    },
+    "existingSecret": {
+      "default": "",
+      "description": "Name of an existing Secret carrying the credentials, keeping them out of values.yaml and\nout of the Helm release object. **Its keys are configuration paths, not free-form names**:\n`tasks__lease_token_key`, because the file name is what the loader parses. Set, the chart\nrenders no Secret of its own and the credential values above are ignored; the key ring's ids\nand the blob stores' credential fields are still read from `keys.keys` and `blobs`, to know\nwhich files to project.",
+      "required": [],
+      "title": "existingSecret",
+      "type": "string"
+    },
+    "extraEnv": {
+      "description": "Additional environment variables for the application container.",
+      "items": {
+        "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.EnvVar",
+        "required": []
+      },
+      "required": [],
+      "title": "extraEnv",
+      "type": "array"
+    },
+    "extraVolumeMounts": {
+      "description": "Additional volume mounts added to the application container.",
+      "items": {
+        "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.VolumeMount",
+        "required": []
+      },
+      "required": [],
+      "title": "extraVolumeMounts",
+      "type": "array"
+    },
+    "extraVolumes": {
+      "description": "Additional volumes added to the pod.",
+      "items": {
+        "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.Volume",
+        "required": []
+      },
+      "required": [],
+      "title": "extraVolumes",
+      "type": "array"
+    },
+    "fullnameOverride": {
+      "default": "",
+      "description": "Override the full generated resource name.",
+      "required": [],
+      "title": "fullnameOverride",
+      "type": "string"
+    },
+    "global": {
+      "description": "Global values are values that can be accessed from any chart or subchart by exactly the same name.",
+      "required": [],
+      "title": "global",
+      "type": "object"
+    },
+    "image": {
+      "additionalProperties": true,
+      "description": "Container image the pod runs, composed as `registry/repository:tag`.",
+      "properties": {
+        "pullPolicy": {
+          "default": "",
+          "description": "The image pull policy. Empty resolves automatically from the tag/digest.",
+          "enum": [
+            "",
+            "Always",
+            "IfNotPresent",
+            "Never"
+          ],
+          "required": [],
+          "title": "pullPolicy"
+        },
+        "registry": {
+          "default": "",
+          "description": "Registry host. Empty means Docker Hub.",
+          "required": [],
+          "title": "registry",
+          "type": "string"
+        },
+        "repository": {
+          "default": "timschoenle/tabula-server",
+          "description": "The container image repository.",
+          "required": [],
+          "title": "repository",
+          "type": "string"
+        },
+        "tag": {
+          "default": "v1.0.0@sha256:7a8997e71276b3414a7b5317b7f6d43a181fa0756f49c78f83ba83deebcf6ee8",
+          "description": "The container image tag. Defaults to the chart's `appVersion` when empty.",
+          "required": [],
+          "title": "tag",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "title": "image"
+    },
+    "imagePullSecrets": {
+      "description": "Optional image pull secrets for private registries",
+      "items": {
+        "required": []
+      },
+      "required": [],
+      "title": "imagePullSecrets",
+      "type": "array"
+    },
+    "keys": {
+      "additionalProperties": true,
+      "description": "The `keys` settings.",
+      "properties": {
+        "current": {
+          "default": "null",
+          "description": "Id of the key that wraps new data keys, when `keys` holds the ring (`keys.current`).",
+          "required": [],
+          "title": "current",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dir": {
+          "default": "null",
+          "description": "Directory holding one file per key and a `current` file, as a mounted Secret lays it out\n(`keys.dir`).",
+          "required": [],
+          "title": "dir",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "keys": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The key ring, by id, each key 32 bytes of standard base64 (`openssl rand -base64 32`).\nEach entry is delivered as its own file in the secrets directory, `keys__keys__\u003cid\u003e`, and\nnever written into the ConfigMap. Previous keys stay listed until no data key wrapped with\nthem remains. Under `existingSecret` list each id with an empty value, so the pod knows which\nfiles to project, and put the keys in that Secret. Set exactly one of this and `keys.dir`.",
+          "required": [],
+          "title": "keys",
+          "type": "object"
+        }
+      },
+      "required": [],
+      "title": "keys"
+    },
+    "kubeVersionOverride": {
+      "default": "",
+      "description": "Kubernetes version to target when branching on API availability.\nLets `helm template` render for a specific cluster version without a live connection.",
+      "required": [],
+      "title": "kubeVersionOverride",
+      "type": "string"
+    },
+    "ledgerKey": {
+      "default": "",
+      "description": "The key erasure-ledger digests are made with: at least 32 bytes of standard base64. Without\nit, erasures are not recorded for replay after a backup restore (`ledger_key`). Delivered\nas the secrets-directory file `ledger_key`.",
+      "required": [],
+      "title": "ledgerKey",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "livenessProbe": {
+      "additionalProperties": true,
+      "description": "Liveness probe, whose failure restarts the container. `successThreshold` is dropped from the\nrendered probe, because the API server accepts nothing but 1 there.",
+      "properties": {
+        "enabled": {
+          "default": true,
+          "description": "Enable liveness probe",
+          "required": [],
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "failureThreshold": {
+          "default": 3,
+          "description": "Failure threshold",
+          "required": [],
+          "title": "failureThreshold",
+          "type": "integer"
+        },
+        "initialDelaySeconds": {
+          "default": 10,
+          "description": "Initial delay before probe starts",
+          "required": [],
+          "title": "initialDelaySeconds",
+          "type": "integer"
+        },
+        "periodSeconds": {
+          "default": 10,
+          "description": "Probe frequency",
+          "required": [],
+          "title": "periodSeconds",
+          "type": "integer"
+        },
+        "tcpSocket": {
+          "additionalProperties": true,
+          "description": "The probe handler, in the same four forms `startupProbe.tcpSocket` accepts; set\n`tcpSocket: null` when switching to another one.",
+          "properties": {
+            "port": {
+              "default": "grpc",
+              "description": "Port the probe connects to",
+              "required": [],
+              "title": "port",
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          },
+          "required": [],
+          "title": "tcpSocket"
+        },
+        "timeoutSeconds": {
+          "default": 5,
+          "description": "Probe timeout",
+          "required": [],
+          "title": "timeoutSeconds",
+          "type": "integer"
+        }
+      },
+      "required": [],
+      "title": "livenessProbe"
+    },
+    "maxConnections": {
+      "default": 16,
+      "description": "Connections the server keeps to Postgres (`max_connections`).",
+      "maximum": 4294967295,
+      "minimum": 1,
+      "required": [],
+      "title": "maxConnections",
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "metrics": {
+      "additionalProperties": true,
+      "description": "The Prometheus scrape endpoint and the objects that scrape it.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "description": "Serve `GET /metrics` on `metrics.listen`. Writes the `[metrics]` table into the\nconfiguration, whose presence is what makes the server bind the listener, and declares the\n`metrics` container and Service port. Off, no scrape listener exists.",
+          "required": [],
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "listen": {
+          "default": "0.0.0.0:9090",
+          "description": "Address the scrape endpoint (`GET /metrics`) listens on. It has no authentication: keep\nit on the cluster network (`metrics.listen`).",
+          "required": [],
+          "title": "listen",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "serviceMonitor": {
+          "additionalProperties": true,
+          "description": "Prometheus Operator scrape configuration.",
+          "properties": {
+            "enabled": {
+              "default": false,
+              "description": "Create a ServiceMonitor. Needs `metrics.enabled` and the Prometheus Operator CRDs; the\nrender fails rather than skipping the object, because a release that quietly drops its\nServiceMonitor installs cleanly and is never scraped.",
+              "required": [],
+              "title": "enabled",
+              "type": "boolean"
+            },
+            "interval": {
+              "default": "30s",
+              "description": "Scrape interval.",
+              "required": [],
+              "title": "interval",
+              "type": "string"
+            },
+            "labels": {
+              "additionalProperties": true,
+              "description": "Extra labels, e.g. the `release` label a Prometheus Operator `serviceMonitorSelector`\nrequires.",
+              "required": [],
+              "title": "labels",
+              "type": "object"
+            },
+            "metricRelabelings": {
+              "description": "`metricRelabelings` applied to every sample the scrape returns.",
+              "items": {
+                "required": []
+              },
+              "required": [],
+              "title": "metricRelabelings",
+              "type": "array"
+            },
+            "relabelings": {
+              "description": "`relabelings` applied to the scrape target before the scrape.",
+              "items": {
+                "required": []
+              },
+              "required": [],
+              "title": "relabelings",
+              "type": "array"
+            },
+            "scrapeTimeout": {
+              "default": "10s",
+              "description": "Scrape timeout.",
+              "required": [],
+              "title": "scrapeTimeout",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "serviceMonitor"
+        }
+      },
+      "required": [],
+      "title": "metrics"
+    },
+    "migrate": {
+      "default": true,
+      "description": "Apply tabula's migrations at startup. Turn off when the schema is migrated by another tool\n(`export_migrations`) (`migrate`).",
+      "required": [],
+      "title": "migrate",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "nameOverride": {
+      "default": "",
+      "description": "Override the chart name used in resource names and labels.",
+      "required": [],
+      "title": "nameOverride",
+      "type": "string"
+    },
+    "namespaceOverride": {
+      "default": "",
+      "description": "Deploy into a namespace other than the release namespace.",
+      "required": [],
+      "title": "namespaceOverride",
+      "type": "string"
+    },
+    "networkPolicy": {
+      "additionalProperties": true,
+      "description": "Network policy configuration",
+      "properties": {
+        "cilium": {
+          "additionalProperties": true,
+          "description": "Cilium-only additions, used when `engine` is `cilium` or `both`. Everything above is\ntranslated into the CiliumNetworkPolicy automatically; these are the rules the portable API\nhas no way to express.\n\n`extraIngress`, `extraEgress` and the per-section `customRules` above are *not* carried over:\nthose are verbatim `networking.k8s.io/v1` rule objects and are not valid CNP. The fields\nbelow are their counterparts.",
+          "properties": {
+            "description": {
+              "default": "",
+              "description": "`spec.description`, which Cilium surfaces in `cilium policy get` and in Hubble flow\nverdicts. The one place to record why a rule exists where an operator debugging a drop\nwill actually see it.",
+              "required": [],
+              "title": "description",
+              "type": "string"
+            },
+            "egress": {
+              "additionalProperties": true,
+              "description": "Cilium-only egress rules.",
+              "properties": {
+                "customRules": {
+                  "description": "Additional egress rules in CiliumNetworkPolicy form, appended verbatim.",
+                  "items": {
+                    "required": []
+                  },
+                  "required": [],
+                  "title": "customRules",
+                  "type": "array"
+                },
+                "dnsMatchPatterns": {
+                  "description": "What the DNS proxy may resolve, e.g. `- matchPattern: \"*.example.com\"`. Defaults to\neverything, which only permits the lookup — an answer is still only reachable if some\nrule allows the address.",
+                  "items": {
+                    "required": []
+                  },
+                  "required": [],
+                  "title": "dnsMatchPatterns",
+                  "type": "array"
+                },
+                "entityPorts": {
+                  "description": "Restrict the `toEntities` rule to specific ports. Empty means all ports.",
+                  "items": {
+                    "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyPort",
+                    "required": []
+                  },
+                  "required": [],
+                  "title": "entityPorts",
+                  "type": "array"
+                },
+                "fqdnPorts": {
+                  "description": "Ports the `toFQDNs` rule allows. Defaults to TCP/443.",
+                  "items": {
+                    "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyPort",
+                    "required": []
+                  },
+                  "required": [],
+                  "title": "fqdnPorts",
+                  "type": "array"
+                },
+                "httpRules": {
+                  "description": "L7 HTTP rules layered onto the `toFQDNs` rule, e.g. `- method: GET` / `path: \"/v1/.*\"`.\nTurns \"may reach this host\" into \"may make these requests to this host\". Costs a proxy\nhop per connection.",
+                  "items": {
+                    "required": []
+                  },
+                  "required": [],
+                  "title": "httpRules",
+                  "type": "array"
+                },
+                "toEntities": {
+                  "description": "Named destination sets, e.g. `world` for everything outside the cluster, or\n`kube-apiserver`. Not a synonym for the `egress.cidr`/`except` translation: `world` does\nnot carve out the cloud metadata endpoint the way those defaults do.",
+                  "items": {
+                    "required": [],
+                    "type": "string"
+                  },
+                  "required": [],
+                  "title": "toEntities",
+                  "type": "array"
+                },
+                "toFQDNs": {
+                  "description": "Destinations by name rather than by address, e.g. `- matchName: api.example.com` or\n`- matchPattern: \"*.example.com\"`. This is the rule the CIDR-based `egress.https` was\nalways a poor approximation of: \"may reach the internet on 443\" permits every public\nhost that exists, where this permits the ones the application actually talks to.\n\nEnforced against the addresses Cilium's DNS proxy saw returned for the name, so\n`egress.dns.enabled` must stay on — the render fails if it is not.",
+                  "items": {
+                    "required": []
+                  },
+                  "required": [],
+                  "title": "toFQDNs",
+                  "type": "array"
+                }
+              },
+              "required": [],
+              "title": "egress"
+            },
+            "enableDefaultDeny": {
+              "default": true,
+              "description": "State default-deny explicitly rather than relying on it being implied by the presence\nof rules. This is what makes the intentional default-deny case — a policy with an empty\nrule list — actually deny, instead of being treated as no policy at all. Cilium 1.16+.",
+              "required": [],
+              "title": "enableDefaultDeny",
+              "type": "boolean"
+            },
+            "extraEgress": {
+              "description": "Extra egress rules in CiliumNetworkPolicy form, appended regardless of `egress.enabled`.",
+              "items": {
+                "required": []
+              },
+              "required": [],
+              "title": "extraEgress",
+              "type": "array"
+            },
+            "extraIngress": {
+              "description": "Extra ingress rules in CiliumNetworkPolicy form, appended regardless of\n`ingress.enabled`.",
+              "items": {
+                "required": []
+              },
+              "required": [],
+              "title": "extraIngress",
+              "type": "array"
+            },
+            "ingress": {
+              "additionalProperties": true,
+              "description": "Cilium-only ingress rules.",
+              "properties": {
+                "customRules": {
+                  "description": "Additional ingress rules in CiliumNetworkPolicy form, appended verbatim.",
+                  "items": {
+                    "required": []
+                  },
+                  "required": [],
+                  "title": "customRules",
+                  "type": "array"
+                },
+                "fromEntities": {
+                  "description": "Named source sets, e.g. `cluster`, `host`, `remote-node`, `world`, `kube-apiserver`.\nA named entity stays correct when the cluster is renumbered; a CIDR list does not.",
+                  "items": {
+                    "required": [],
+                    "type": "string"
+                  },
+                  "required": [],
+                  "title": "fromEntities",
+                  "type": "array"
+                }
+              },
+              "required": [],
+              "title": "ingress"
+            }
+          },
+          "required": [],
+          "title": "cilium"
+        },
+        "egress": {
+          "additionalProperties": true,
+          "description": "Egress configuration",
+          "properties": {
+            "cidr": {
+              "default": "0.0.0.0/0",
+              "description": "Destination CIDR for the HTTP/HTTPS rules",
+              "required": [],
+              "title": "cidr",
+              "type": "string"
+            },
+            "customRules": {
+              "description": "Example: Allow access to internal S3\n- ports:\n    - port: 9000\n      protocol: TCP\n  to:\n    - podSelector:\n        matchLabels:\n          app.kubernetes.io/name: minio\n      namespaceSelector:\n        matchLabels:\n            kubernetes.io/metadata.name: storage\nCustom egress rules",
+              "items": {
+                "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyEgressRule",
+                "required": []
+              },
+              "required": [],
+              "title": "customRules",
+              "type": "array"
+            },
+            "dns": {
+              "additionalProperties": true,
+              "description": "DNS configuration for egress",
+              "properties": {
+                "enabled": {
+                  "default": true,
+                  "description": "Allow egress to DNS",
+                  "required": [],
+                  "title": "enabled",
+                  "type": "boolean"
+                },
+                "namespaceSelector": {
+                  "additionalProperties": true,
+                  "description": "Namespace selector for the DNS service",
+                  "properties": {
+                    "kubernetes.io/metadata.name": {
+                      "default": "kube-system",
+                      "required": [],
+                      "title": "kubernetes.io/metadata.name",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kubernetes.io/metadata.name"
+                  ],
+                  "title": "namespaceSelector",
+                  "type": "object"
+                },
+                "podSelector": {
+                  "additionalProperties": true,
+                  "description": "Pod selector for the DNS service",
+                  "properties": {
+                    "k8s-app": {
+                      "default": "kube-dns",
+                      "required": [],
+                      "title": "k8s-app",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "k8s-app"
+                  ],
+                  "title": "podSelector",
+                  "type": "object"
+                }
+              },
+              "required": [],
+              "title": "dns"
+            },
+            "enabled": {
+              "default": true,
+              "description": "Enable egress rules",
+              "required": [],
+              "title": "enabled",
+              "type": "boolean"
+            },
+            "except": {
+              "description": "CIDRs carved out of `cidr`. Defaults exclude RFC1918 private space and link-local\n169.254.0.0/16, which covers the cloud instance metadata endpoint.",
+              "items": {
+                "anyOf": [
+                  {
+                    "required": [],
+                    "type": "string"
+                  },
+                  {
+                    "required": [],
+                    "type": "string"
+                  },
+                  {
+                    "required": [],
+                    "type": "string"
+                  },
+                  {
+                    "required": [],
+                    "type": "string"
+                  }
+                ],
+                "required": []
+              },
+              "required": [],
+              "title": "except",
+              "type": "array"
+            },
+            "http": {
+              "additionalProperties": true,
+              "description": "HTTP configuration for egress",
+              "properties": {
+                "enabled": {
+                  "default": false,
+                  "description": "Allow egress to HTTP (TCP/80)",
+                  "required": [],
+                  "title": "enabled",
+                  "type": "boolean"
+                }
+              },
+              "required": [],
+              "title": "http"
+            },
+            "https": {
+              "additionalProperties": true,
+              "description": "HTTPS configuration for egress",
+              "properties": {
+                "enabled": {
+                  "default": true,
+                  "description": "Allow egress to HTTPS (TCP/443)",
+                  "required": [],
+                  "title": "enabled",
+                  "type": "boolean"
+                }
+              },
+              "required": [],
+              "title": "https"
+            }
+          },
+          "required": [],
+          "title": "egress"
+        },
+        "enabled": {
+          "default": false,
+          "description": "Enable network policies",
+          "required": [],
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "engine": {
+          "default": "kubernetes",
+          "description": "Which policy dialect to render. `kubernetes` emits the portable `networking.k8s.io/v1`\npair; `cilium` emits `CiliumNetworkPolicy`, which can express FQDN destinations, named\nentities and L7 rules that the portable API cannot; `both` emits both, for the window in\nwhich a cluster is migrating between CNIs.\n\nThe engine picks the dialect, not the rules: every value below is translated either way.",
+          "enum": [
+            "kubernetes",
+            "cilium",
+            "both"
+          ],
+          "required": [],
+          "title": "engine"
+        },
+        "extraEgress": {
+          "description": "Extra egress rules appended regardless of `egress.enabled`.",
+          "items": {
+            "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyEgressRule",
+            "required": []
+          },
+          "required": [],
+          "title": "extraEgress",
+          "type": "array"
+        },
+        "extraIngress": {
+          "description": "Extra ingress rules appended regardless of `ingress.enabled`.",
+          "items": {
+            "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyIngressRule",
+            "required": []
+          },
+          "required": [],
+          "title": "extraIngress",
+          "type": "array"
+        },
+        "ingress": {
+          "additionalProperties": true,
+          "description": "Ingress configuration",
+          "properties": {
+            "controller": {
+              "additionalProperties": true,
+              "description": "Ingress Controller configuration",
+              "properties": {
+                "enabled": {
+                  "default": true,
+                  "description": "Allow ingress from Ingress Controller",
+                  "required": [],
+                  "title": "enabled",
+                  "type": "boolean"
+                },
+                "namespace": {
+                  "default": "traefik",
+                  "description": "Namespace where Ingress Controller is running (default: traefik)",
+                  "required": [],
+                  "title": "namespace",
+                  "type": "string"
+                },
+                "ports": {
+                  "description": "Restrict the rule to specific ports. Empty means all ports.",
+                  "items": {
+                    "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyPort",
+                    "required": []
+                  },
+                  "required": [],
+                  "title": "ports",
+                  "type": "array"
+                },
+                "selector": {
+                  "additionalProperties": true,
+                  "description": "Pod selector for Ingress Controller (default: Traefik label)",
+                  "properties": {
+                    "app.kubernetes.io/name": {
+                      "default": "traefik",
+                      "required": [],
+                      "title": "app.kubernetes.io/name",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "app.kubernetes.io/name"
+                  ],
+                  "title": "selector",
+                  "type": "object"
+                }
+              },
+              "required": [],
+              "title": "controller"
+            },
+            "customRules": {
+              "description": "Custom ingress rules",
+              "items": {
+                "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyIngressRule",
+                "required": []
+              },
+              "required": [],
+              "title": "customRules",
+              "type": "array"
+            },
+            "enabled": {
+              "default": true,
+              "description": "Enable ingress rules",
+              "required": [],
+              "title": "enabled",
+              "type": "boolean"
+            },
+            "gateway": {
+              "additionalProperties": true,
+              "description": "Allow traffic from the Gateway API data plane. Only rendered when `gateway.enabled` is\nalso set, so it costs nothing on a chart exposed through an Ingress.\n\nNeeds no configuration in the common case: the Gateway that must be admitted is by\ndefinition the one `gateway.parentRefs` names, so both fields below are derived from it.",
+              "properties": {
+                "enabled": {
+                  "default": true,
+                  "description": "Allow ingress from the Gateway's data plane.",
+                  "required": [],
+                  "title": "enabled",
+                  "type": "boolean"
+                },
+                "namespace": {
+                  "default": "",
+                  "description": "Namespace the data plane runs in. Empty derives it from `gateway.parentRefs`.",
+                  "required": [],
+                  "title": "namespace",
+                  "type": "string"
+                },
+                "ports": {
+                  "description": "Restrict the rule to specific ports. Empty means all ports.",
+                  "items": {
+                    "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyPort",
+                    "required": []
+                  },
+                  "required": [],
+                  "title": "ports",
+                  "type": "array"
+                },
+                "selector": {
+                  "additionalProperties": true,
+                  "description": "Pod selector matching the data plane. Empty derives\n`gateway.networking.k8s.io/gateway-name: \u003cparentRef\u003e`, the label Cilium, Envoy Gateway,\nIstio and NGINX Gateway Fabric all put on the pods they provision for a Gateway.",
+                  "required": [],
+                  "title": "selector",
+                  "type": "object"
+                }
+              },
+              "required": [],
+              "title": "gateway"
+            },
+            "monitoring": {
+              "additionalProperties": true,
+              "description": "Monitoring configuration for ingress",
+              "properties": {
+                "enabled": {
+                  "default": true,
+                  "description": "Allow ingress from monitoring namespace",
+                  "required": [],
+                  "title": "enabled",
+                  "type": "boolean"
+                },
+                "namespace": {
+                  "default": "monitoring",
+                  "description": "Namespace where monitoring tools are running",
+                  "required": [],
+                  "title": "namespace",
+                  "type": "string"
+                },
+                "namespaceSelector": {
+                  "additionalProperties": true,
+                  "description": "Namespace selector matching the monitoring namespace, replacing `namespace` when set.\nFor a Prometheus labelled rather than named, or one of several namespaces that scrape.",
+                  "required": [],
+                  "title": "namespaceSelector",
+                  "type": "object"
+                },
+                "ports": {
+                  "description": "Restrict the rule to specific ports. Empty means all ports.",
+                  "items": {
+                    "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.networking.v1.NetworkPolicyPort",
+                    "required": []
+                  },
+                  "required": [],
+                  "title": "ports",
+                  "type": "array"
+                }
+              },
+              "required": [],
+              "title": "monitoring"
+            }
+          },
+          "required": [],
+          "title": "ingress"
+        }
+      },
+      "required": [],
+      "title": "networkPolicy"
+    },
+    "nodeSelector": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Node selector for pod assignment.",
+      "required": [],
+      "title": "nodeSelector",
+      "type": "object"
+    },
+    "placement": {
+      "additionalProperties": true,
+      "description": "The `placement` settings.",
+      "properties": {
+        "deliverable": {
+          "additionalProperties": true,
+          "description": "The `placement.deliverable` settings.",
+          "properties": {
+            "stores": {
+              "additionalProperties": {
+                "maximum": 4294967295,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "default": "null",
+              "description": "The stores, by id, each with its weight (`placement.deliverable.stores`).",
+              "required": [],
+              "title": "stores",
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          },
+          "required": [],
+          "title": "deliverable"
+        },
+        "part": {
+          "additionalProperties": true,
+          "description": "The `placement.part` settings.",
+          "properties": {
+            "stores": {
+              "additionalProperties": {
+                "maximum": 4294967295,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "default": "null",
+              "description": "The stores, by id, each with its weight (`placement.part.stores`).",
+              "required": [],
+              "title": "stores",
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          },
+          "required": [],
+          "title": "part"
+        },
+        "regions": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "deliverable": {
+                "additionalProperties": false,
+                "properties": {
+                  "stores": {
+                    "additionalProperties": {
+                      "maximum": 4294967295,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              },
+              "part": {
+                "additionalProperties": false,
+                "properties": {
+                  "stores": {
+                    "additionalProperties": {
+                      "maximum": 4294967295,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              },
+              "stores": {
+                "additionalProperties": {
+                  "maximum": 4294967295,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "default": "null",
+          "description": "Placement of the jobs tagged with each region (`placement.regions`).",
+          "required": [],
+          "title": "regions",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "stores": {
+          "additionalProperties": {
+            "maximum": 4294967295,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "default": "null",
+          "description": "Stores for every class of blob of a job without a region, by id, each with its weight\n(`placement.stores`).",
+          "required": [],
+          "title": "stores",
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "required": [],
+      "title": "placement"
+    },
+    "podAnnotations": {
+      "additionalProperties": true,
+      "description": "Additional annotations to add to the pod.",
+      "required": [],
+      "title": "podAnnotations",
+      "type": "object"
+    },
+    "podAntiAffinity": {
+      "default": "",
+      "description": "Shorthand for spreading replicas across nodes. `soft` prefers, `hard` requires.\nIgnored when `affinity` is set.",
+      "enum": [
+        "",
+        "soft",
+        "hard"
+      ],
+      "required": [],
+      "title": "podAntiAffinity"
+    },
+    "podDisruptionBudget": {
+      "additionalProperties": true,
+      "description": "PodDisruptionBudget for the pods. Set exactly one of `minAvailable` and `maxUnavailable`;\nthe API server refuses a budget carrying both. With both `null` the chart renders\n`maxUnavailable: 1`. A `minAvailable` at or above `replicaCount` (without autoscaling) is refused too, since no\neviction could ever satisfy it and every node drain would block on the pod.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "description": "Enable PodDisruptionBudget",
+          "required": [],
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "maxUnavailable": {
+          "default": 1,
+          "description": "Maximum unavailable pods",
+          "minimum": 0,
+          "required": [],
+          "title": "maxUnavailable",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "minAvailable": {
+          "default": "null",
+          "description": "Minimum available pods",
+          "minimum": 0,
+          "required": [],
+          "title": "minAvailable",
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [],
+      "title": "podDisruptionBudget"
+    },
+    "podLabels": {
+      "additionalProperties": true,
+      "description": "Additional labels to add to the pod.",
+      "required": [],
+      "title": "podLabels",
+      "type": "object"
+    },
+    "podSecurityContext": {
+      "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.PodSecurityContext",
+      "required": []
+    },
+    "podSecurityContextPreset": {
+      "default": "restricted",
+      "description": "Pod security context baseline. `restricted` applies the Pod Security Standards\nrestricted profile (`runAsNonRoot`, `seccompProfile: RuntimeDefault`,\n`fsGroupChangePolicy: OnRootMismatch`) on top of the identity fields below.",
+      "enum": [
+        "restricted",
+        "none"
+      ],
+      "required": [],
+      "title": "podSecurityContextPreset"
+    },
+    "postgresql": {
+      "additionalProperties": true,
+      "description": "An evaluation-tier PostgreSQL in this release: one replica, one claim, no backups, no\noperator. It lets a bare cluster run the chart end to end. For anything that matters, leave it\noff and point `databaseUrl` at a PostgreSQL somebody operates. With it on and `databaseUrl`\nempty, the chart builds the URL for it.",
+      "properties": {
+        "auth": {
+          "additionalProperties": true,
+          "description": "Credentials for the bundled database.",
+          "properties": {
+            "database": {
+              "default": "tabula",
+              "description": "Database name.",
+              "required": [],
+              "title": "database",
+              "type": "string"
+            },
+            "password": {
+              "default": "",
+              "description": "Database password. Required with `postgresql.enabled`; kept in a Secret of its own.",
+              "required": [],
+              "title": "password",
+              "type": "string"
+            },
+            "username": {
+              "default": "tabula",
+              "description": "Database role.",
+              "required": [],
+              "title": "username",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "auth"
+        },
+        "enabled": {
+          "default": false,
+          "description": "Deploy the bundled PostgreSQL.",
+          "required": [],
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "image": {
+          "additionalProperties": true,
+          "description": "Repository and tag for the bundled PostgreSQL.",
+          "properties": {
+            "pullPolicy": {
+              "default": "",
+              "description": "The image pull policy. Empty resolves automatically from the tag/digest.",
+              "enum": [
+                "",
+                "Always",
+                "IfNotPresent",
+                "Never"
+              ],
+              "required": [],
+              "title": "pullPolicy"
+            },
+            "registry": {
+              "default": "",
+              "description": "Registry host. Empty means Docker Hub.",
+              "required": [],
+              "title": "registry",
+              "type": "string"
+            },
+            "repository": {
+              "default": "postgres",
+              "description": "Image repository: the official PostgreSQL image.",
+              "required": [],
+              "title": "repository",
+              "type": "string"
+            },
+            "tag": {
+              "default": "18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328",
+              "description": "Image tag, pinned by digest. Changing the *major* version in place does not work:\nPostgreSQL refuses to start on a data directory written by a different major, and this\nchart runs no `pg_upgrade`.",
+              "required": [],
+              "title": "tag",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "image"
+        },
+        "persistence": {
+          "additionalProperties": true,
+          "description": "The volume the data directory lives on.",
+          "properties": {
+            "enabled": {
+              "default": true,
+              "description": "Persist the data directory on a PersistentVolumeClaim. Off, every job, audit row and\nerasure record is lost when the pod is rescheduled.",
+              "required": [],
+              "title": "enabled",
+              "type": "boolean"
+            },
+            "existingClaim": {
+              "default": "",
+              "description": "Use an existing claim instead of creating one.",
+              "required": [],
+              "title": "existingClaim",
+              "type": "string"
+            },
+            "size": {
+              "default": "8Gi",
+              "description": "Requested volume size.",
+              "required": [],
+              "title": "size",
+              "type": "string"
+            },
+            "storageClassName": {
+              "default": "",
+              "description": "Storage class. Empty uses the cluster default.",
+              "required": [],
+              "title": "storageClassName",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "persistence"
+        },
+        "resources": {
+          "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements",
+          "required": []
+        }
+      },
+      "required": [],
+      "title": "postgresql"
+    },
+    "priorityClassName": {
+      "default": "",
+      "description": "Optional Kubernetes PriorityClass name.",
+      "required": [],
+      "title": "priorityClassName",
+      "type": "string"
+    },
+    "rbac": {
+      "additionalProperties": true,
+      "description": "Cluster RBAC the server needs.",
+      "properties": {
+        "create": {
+          "default": true,
+          "description": "With `auth.tokenReview`, bind the ServiceAccount to the `system:auth-delegator`\nClusterRole, which is what lets it call the TokenReview API. Turn off to manage the binding\nyourself.",
+          "required": [],
+          "title": "create",
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "title": "rbac"
+    },
+    "readinessProbe": {
+      "additionalProperties": true,
+      "description": "Readiness probe. While it fails the pod leaves the Service endpoints and keeps running.",
+      "properties": {
+        "enabled": {
+          "default": true,
+          "description": "Enable readiness probe",
+          "required": [],
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "failureThreshold": {
+          "default": 3,
+          "description": "Failure threshold",
+          "required": [],
+          "title": "failureThreshold",
+          "type": "integer"
+        },
+        "initialDelaySeconds": {
+          "default": 5,
+          "description": "Initial delay before probe starts",
+          "required": [],
+          "title": "initialDelaySeconds",
+          "type": "integer"
+        },
+        "periodSeconds": {
+          "default": 5,
+          "description": "Probe frequency",
+          "required": [],
+          "title": "periodSeconds",
+          "type": "integer"
+        },
+        "tcpSocket": {
+          "additionalProperties": true,
+          "description": "The probe handler, in the same four forms `startupProbe.tcpSocket` accepts; set\n`tcpSocket: null` when switching to another one.",
+          "properties": {
+            "port": {
+              "default": "grpc",
+              "description": "Port the probe connects to",
+              "required": [],
+              "title": "port",
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          },
+          "required": [],
+          "title": "tcpSocket"
+        },
+        "timeoutSeconds": {
+          "default": 3,
+          "description": "Probe timeout",
+          "required": [],
+          "title": "timeoutSeconds",
+          "type": "integer"
+        }
+      },
+      "required": [],
+      "title": "readinessProbe"
+    },
+    "replicaCount": {
+      "default": 1,
+      "description": "Number of application replicas.",
+      "minimum": 0,
+      "required": [],
+      "title": "replicaCount",
+      "type": "integer"
+    },
+    "requests": {
+      "additionalProperties": true,
+      "description": "The HTTP request API host backends call for their subjects (`tabula-axum`).",
+      "properties": {
+        "delivery": {
+          "additionalProperties": true,
+          "description": "The `requests.delivery` settings.",
+          "properties": {
+            "channel": {
+              "anyOf": [
+                {
+                  "required": [],
+                  "type": "null"
+                },
+                {
+                  "enum": [
+                    "host_stream",
+                    "presigned_redirect"
+                  ],
+                  "required": []
+                }
+              ],
+              "default": "host_stream",
+              "description": "`host_stream`, or `presigned_redirect` for AES ZIP volumes served by the blob store\n(`requests.delivery.channel`).",
+              "required": [],
+              "title": "channel"
+            },
+            "redirectTtl": {
+              "default": "5m",
+              "description": "How long a redirect URL stays valid, minted anew per download; 1s to 1h\n(`requests.delivery.redirect_ttl`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "redirectTtl",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [],
+          "title": "delivery"
+        },
+        "enabled": {
+          "default": false,
+          "description": "Serve the request API on `requests.listen`. Writes the `[requests]` table into the\nconfiguration, whose presence is what makes the server bind the listener, and declares the\n`http` container and Service port. Needs `requests.hosts`.",
+          "required": [],
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "hosts": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "tenants": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "default": "null",
+          "description": "The host backends allowed to act for their subjects, by credential, each with the tenants\nit may act in (`requests.hosts`).",
+          "required": [],
+          "title": "hosts",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "listen": {
+          "default": "0.0.0.0:8080",
+          "description": "Address the HTTP server listens on (`requests.listen`).",
+          "required": [],
+          "title": "listen",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "maxAttempts": {
+          "default": 5,
+          "description": "Attempts per task of a requested job (`requests.max_attempts`).",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "required": [],
+          "title": "maxAttempts",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "singletonClass": {
+          "default": "control",
+          "description": "The class the requested jobs' singleton tasks run in; one of `engine.profile.classes`\n(`requests.singleton_class`).",
+          "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)*$",
+          "required": [],
+          "title": "singletonClass",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ticketKey": {
+          "default": "",
+          "description": "Key tickets are digested with (HMAC-SHA-256): at least 32 bytes of standard base64. Plain\nSHA-256 when unset (`requests.ticket_key`). Delivered as the secrets-directory file\n`requests__ticket_key`.",
+          "required": [],
+          "title": "ticketKey",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ticketTtl": {
+          "default": "5m",
+          "description": "How long a minted ticket can be redeemed; at most an hour (`requests.ticket_ttl`).",
+          "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+          "required": [],
+          "title": "ticketTtl",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [],
+      "title": "requests"
+    },
+    "resources": {
+      "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.ResourceRequirements",
+      "required": []
+    },
+    "revisionHistoryLimit": {
+      "default": 3,
+      "description": "Number of old ReplicaSets retained for rollback.",
+      "required": [],
+      "title": "revisionHistoryLimit",
+      "type": "integer"
+    },
+    "securityContext": {
+      "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.SecurityContext",
+      "required": []
+    },
+    "securityContextPreset": {
+      "default": "restricted",
+      "description": "Container security context baseline. `restricted` drops all Linux capabilities and\nforbids privilege escalation, running as root and a writable root filesystem.",
+      "enum": [
+        "restricted",
+        "none"
+      ],
+      "required": [],
+      "title": "securityContextPreset"
+    },
+    "service": {
+      "additionalProperties": true,
+      "description": "The Service in front of the pods. Remote workers reach the gRPC task API through it, host\nbackends the request API. Both speak plaintext (h2c gRPC and HTTP/1.1) and carry bearer tokens:\nkeep the Service on the cluster network, or put a service mesh's mTLS or a TLS-terminating\nproxy in front of it, and never expose it directly.",
+      "properties": {
+        "annotations": {
+          "additionalProperties": true,
+          "description": "Additional service annotations",
+          "required": [],
+          "title": "annotations",
+          "type": "object"
+        },
+        "grpcPort": {
+          "default": 50051,
+          "description": "Service port of the gRPC task API. The container port is not configured here: it is the\nport half of `tasks.listen`.",
+          "maximum": 65535,
+          "minimum": 1,
+          "required": [],
+          "title": "grpcPort",
+          "type": "integer"
+        },
+        "httpPort": {
+          "default": 8080,
+          "description": "Service port of the HTTP request API, with `requests.enabled`. The container port is the\nport half of `requests.listen`.",
+          "maximum": 65535,
+          "minimum": 1,
+          "required": [],
+          "title": "httpPort",
+          "type": "integer"
+        },
+        "metricsPort": {
+          "default": 9090,
+          "description": "Service port of the scrape endpoint, with `metrics.enabled`. The container port is the\nport half of `metrics.listen`.",
+          "maximum": 65535,
+          "minimum": 1,
+          "required": [],
+          "title": "metricsPort",
+          "type": "integer"
+        },
+        "type": {
+          "default": "ClusterIP",
+          "description": "Kubernetes service type",
+          "enum": [
+            "ClusterIP",
+            "NodePort",
+            "LoadBalancer"
+          ],
+          "required": [],
+          "title": "type"
+        }
+      },
+      "required": [],
+      "title": "service"
+    },
+    "serviceAccount": {
+      "additionalProperties": true,
+      "description": "ServiceAccount the pods run under. `create: false` with no `name` means the `default` one.",
+      "properties": {
+        "annotations": {
+          "additionalProperties": true,
+          "description": "Additional annotations for the service account",
+          "required": [],
+          "title": "annotations",
+          "type": "object"
+        },
+        "automountToken": {
+          "default": false,
+          "description": "Whether to automount the service account token",
+          "required": [],
+          "title": "automountToken",
+          "type": "boolean"
+        },
+        "create": {
+          "default": true,
+          "description": "Whether to create a dedicated service account",
+          "required": [],
+          "title": "create",
+          "type": "boolean"
+        },
+        "name": {
+          "default": "",
+          "description": "Custom service account name (auto-generated if empty)",
+          "required": [],
+          "title": "name",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "title": "serviceAccount"
+    },
+    "startupProbe": {
+      "additionalProperties": true,
+      "description": "Startup probe. The image has no health endpoint yet, so every probe is a TCP check on the\ngRPC listener, which binds once the configuration has loaded, the job store has been reached and\nthe migrations have run.",
+      "properties": {
+        "enabled": {
+          "default": true,
+          "description": "Enable startup probe",
+          "required": [],
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "failureThreshold": {
+          "default": 60,
+          "description": "Failure threshold. Generous, because the first start applies every migration before the\nlistener binds.",
+          "required": [],
+          "title": "failureThreshold",
+          "type": "integer"
+        },
+        "initialDelaySeconds": {
+          "default": 2,
+          "description": "Initial delay before probe starts",
+          "required": [],
+          "title": "initialDelaySeconds",
+          "type": "integer"
+        },
+        "periodSeconds": {
+          "default": 5,
+          "description": "Probe frequency",
+          "required": [],
+          "title": "periodSeconds",
+          "type": "integer"
+        },
+        "successThreshold": {
+          "default": 1,
+          "description": "Success threshold",
+          "required": [],
+          "title": "successThreshold",
+          "type": "integer"
+        },
+        "tcpSocket": {
+          "additionalProperties": true,
+          "description": "The probe handler. `httpGet`, `exec` and `grpc` are accepted in its place, but set\n`tcpSocket: null` with `exec` or `grpc`: Helm merges the new handler beside this default,\nand the probe takes the first handler set in the order `httpGet`, `tcpSocket`, `exec`,\n`grpc`, so a leftover `tcpSocket` wins over those two (an `httpGet` wins over it, but\nclearing it keeps the values honest). An enabled probe with no handler fails the render.",
+          "properties": {
+            "port": {
+              "default": "grpc",
+              "description": "Port the probe connects to",
+              "required": [],
+              "title": "port",
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          },
+          "required": [],
+          "title": "tcpSocket"
+        },
+        "timeoutSeconds": {
+          "default": 3,
+          "description": "Probe timeout",
+          "required": [],
+          "title": "timeoutSeconds",
+          "type": "integer"
+        }
+      },
+      "required": [],
+      "title": "startupProbe"
+    },
+    "store": {
+      "additionalProperties": true,
+      "description": "The `store` settings.",
+      "properties": {
+        "maxDefer": {
+          "default": "7d",
+          "description": "How long after its creation a job without a deadline may keep deferring tasks whose\nsource is not ready; a job with a deadline defers until the deadline instead\n(`store.max_defer`).",
+          "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+          "required": [],
+          "title": "maxDefer",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "maxInFlightPerJob": {
+          "default": 8,
+          "description": "Most tasks of one job leased at once, so one job cannot take every worker\n(`store.max_in_flight_per_job`).",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "required": [],
+          "title": "maxInFlightPerJob",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "retryAfterMax": {
+          "default": "1h",
+          "description": "Longest wait a section's retry hint (`SectionError::retry_after`) can ask for, so a\nhostile `Retry-After` cannot park a task for years (`store.retry_after_max`).",
+          "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+          "required": [],
+          "title": "retryAfterMax",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retryBase": {
+          "default": "1s",
+          "description": "Delay before the first retry; doubles per attempt (`store.retry_base`).",
+          "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+          "required": [],
+          "title": "retryBase",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retryMax": {
+          "default": "5m",
+          "description": "Longest retry delay (`store.retry_max`).",
+          "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+          "required": [],
+          "title": "retryMax",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [],
+      "title": "store"
+    },
+    "strategy": {
+      "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.apps.v1.DeploymentStrategy",
+      "required": []
+    },
+    "sweeper": {
+      "additionalProperties": true,
+      "description": "The `sweeper` settings.",
+      "properties": {
+        "batch": {
+          "default": "null",
+          "description": "Artifacts claimed at once (`sweeper.batch`).",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "required": [],
+          "title": "batch",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "claimLease": {
+          "default": "null",
+          "description": "How long a claimed purge may take before another sweeper retries it\n(`sweeper.claim_lease`).",
+          "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+          "required": [],
+          "title": "claimLease",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "drain": {
+          "default": "null",
+          "description": "Wait after the last download of an exhausted or expired artifact, so its reader has\nopened the blob. With presigned redirects, at least their lifetime\n(`tabula_archive::Delivery::check_drain`) (`sweeper.drain`).",
+          "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+          "required": [],
+          "title": "drain",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "interval": {
+          "default": "5m",
+          "description": "Wait between passes (`sweeper.interval`).",
+          "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+          "required": [],
+          "title": "interval",
+          "type": "string"
+        },
+        "jobRetention": {
+          "default": "null",
+          "description": "Age after its end at which a job's row is deleted, with its tasks, parts, artifacts and\ntickets. Unset (the default) keeps every job. A job is only deleted once its blob sweeps\nran and none of its volumes can still be downloaded; its audit trail stays\n(`sweeper.job_retention`).",
+          "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+          "required": [],
+          "title": "jobRetention",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "orphanGrace": {
+          "default": "2h",
+          "description": "Age at which a blob nothing refers to is deleted. At least an hour: a blob is written\nbefore the row that refers to it (`sweeper.orphan_grace`).",
+          "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+          "required": [],
+          "title": "orphanGrace",
+          "type": "string"
+        },
+        "tempGrace": {
+          "default": "null",
+          "description": "Age at which a temporary file from a write that never finished is deleted. Writes still\nstreaming stay younger than this (`sweeper.temp_grace`).",
+          "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+          "required": [],
+          "title": "tempGrace",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [],
+      "title": "sweeper"
+    },
+    "tasks": {
+      "additionalProperties": true,
+      "description": "The `tasks` settings.",
+      "properties": {
+        "lease": {
+          "default": "1m",
+          "description": "How long a claimed task stays leased without a heartbeat (`tasks.lease`).",
+          "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+          "required": [],
+          "title": "lease",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "leaseTokenKey": {
+          "default": "",
+          "description": "The key lease tokens are sealed with: 32 bytes of standard base64, the same on every\nreplica. Changing it invalidates every lease in flight; their tasks are retried\n(`tasks.lease_token_key`). Delivered as the secrets-directory file\n`tasks__lease_token_key`.",
+          "required": [],
+          "title": "leaseTokenKey",
+          "type": "string"
+        },
+        "listen": {
+          "default": "0.0.0.0:50051",
+          "description": "Address the gRPC server listens on (`tasks.listen`).",
+          "required": [],
+          "title": "listen",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "maxClaim": {
+          "default": 16,
+          "description": "Most tasks one claim returns (`tasks.max_claim`).",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "required": [],
+          "title": "maxClaim",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "maxPartBytes": {
+          "default": 67108864,
+          "description": "Largest part a remote extract may produce, in bytes; the archive's volume cap is checked\nagainst it (`tasks.max_part_bytes`).",
+          "minimum": 1,
+          "required": [],
+          "title": "maxPartBytes",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "maxWait": {
+          "default": "20s",
+          "description": "Longest a claim waits for work before answering with none (`tasks.max_wait`).",
+          "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+          "required": [],
+          "title": "maxWait",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [],
+      "title": "tasks"
+    },
+    "telemetry": {
+      "additionalProperties": true,
+      "description": "The `telemetry` settings.",
+      "properties": {
+        "logFormat": {
+          "anyOf": [
+            {
+              "required": [],
+              "type": "null"
+            },
+            {
+              "enum": [
+                "json",
+                "plain"
+              ],
+              "required": []
+            }
+          ],
+          "default": "json",
+          "description": "How each record is written: `json`, one object per line, or `plain` text\n(`telemetry.log_format`).",
+          "required": [],
+          "title": "logFormat"
+        },
+        "logLevel": {
+          "default": "info",
+          "description": "Which records are written, as `tracing` filter directives: a level (`info`), or a level\nper target (`warn,tabula_server=debug`) (`telemetry.log_level`).",
+          "required": [],
+          "title": "logLevel",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [],
+      "title": "telemetry"
+    },
+    "terminationGracePeriodSeconds": {
+      "default": 30,
+      "description": "Grace period for pod shutdown.",
+      "required": [],
+      "title": "terminationGracePeriodSeconds",
+      "type": "integer"
+    },
+    "terms": {
+      "additionalProperties": true,
+      "description": "The `terms` settings.",
+      "properties": {
+        "maxDownloads": {
+          "default": 3,
+          "description": "Downloads each volume allows: 1 to 2147483647, the artifact store's 32-bit count\n(`terms.max_downloads`).",
+          "maximum": 2147483647,
+          "minimum": 1,
+          "required": [],
+          "title": "maxDownloads",
+          "type": "integer"
+        },
+        "ttl": {
+          "default": "7d",
+          "description": "Time from the end of the assembly until the volumes expire: 1 second to 365 days\n(`terms.ttl`).",
+          "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+          "required": [],
+          "title": "ttl",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "title": "terms"
+    },
+    "tolerations": {
+      "description": "Tolerations for pod assignment.",
+      "items": {
+        "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.Toleration",
+        "required": []
+      },
+      "required": [],
+      "title": "tolerations",
+      "type": "array"
+    },
+    "topologySpreadConstraints": {
+      "description": "Pod topology spread constraints for availability.",
+      "items": {
+        "$ref": "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.TopologySpreadConstraint",
+        "required": []
+      },
+      "required": [],
+      "title": "topologySpreadConstraints",
+      "type": "array"
+    },
+    "workers": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "sections": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tenants": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sections"
+        ],
+        "type": "object"
+      },
+      "default": "null",
+      "description": "Each remote worker's credential (the token's `sub`, for a ServiceAccount\n`system:serviceaccount:\u003cnamespace\u003e:\u003cname\u003e`) and what it may serve (`workers`).",
+      "required": [],
+      "title": "workers",
+      "type": [
+        "object",
+        "null"
+      ]
+    }
+  },
+  "required": [],
+  "type": "object"
+}

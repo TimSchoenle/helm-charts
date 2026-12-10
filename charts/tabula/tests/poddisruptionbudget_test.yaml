@@ -1,0 +1,35 @@
+suite: poddisruptionbudget
+templates:
+  - poddisruptionbudget.yaml
+tests:
+  - it: renders nothing while the budget is off
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: allows one pod down by default
+    set:
+      podDisruptionBudget.enabled: true
+    asserts:
+      - isKind:
+          of: PodDisruptionBudget
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+      - notExists:
+          path: spec.minAvailable
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/instance"]
+          value: RELEASE-NAME
+
+  - it: emits an explicit minAvailable instead
+    set:
+      podDisruptionBudget.enabled: true
+      podDisruptionBudget.minAvailable: 0
+      podDisruptionBudget.maxUnavailable: null
+    asserts:
+      - equal:
+          path: spec.minAvailable
+          value: 0
+      - notExists:
+          path: spec.maxUnavailable

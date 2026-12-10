@@ -1,0 +1,60 @@
+suite: postgresql
+templates:
+  - postgresql.yaml
+set:
+  auth.issuer: https://issuer.example.invalid
+  postgresql.enabled: true
+  postgresql.auth.password: secret
+tests:
+  - it: renders nothing while the bundled server is off
+    set:
+      postgresql.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders its Secret, Service and StatefulSet
+    asserts:
+      - hasDocuments:
+          count: 3
+      - isKind:
+          of: StatefulSet
+        documentIndex: 2
+
+  # With the chart's own name its pods would match the server's selector, and the server's
+  # Service would send task API traffic to the database.
+  - it: selects on a name of its own
+    documentIndex: 2
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/name"]
+          value: tabula-postgresql
+
+  - it: keeps the suffix when a long name is cut
+    documentIndex: 2
+    set:
+      nameOverride: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/name"]
+          value: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-postgresql
+
+  # 52 characters plus `-postgresql` would come out of the cut unchanged, equal to the server's.
+  - it: picks another suffix when the cut would reproduce the server's name
+    documentIndex: 2
+    set:
+      nameOverride: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-postgresql
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/name"]
+          value: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-pg
+
+  - it: keeps the password in a Secret of its own
+    documentIndex: 0
+    asserts:
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-tabula-postgresql
+      - equal:
+          path: stringData.password
+          value: secret

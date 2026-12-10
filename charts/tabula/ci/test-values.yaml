@@ -1,0 +1,39 @@
+# The fixture `ct install` deploys into kind, so the server has to come up with nothing outside
+# the release: the bundled PostgreSQL for the job store, a `filesystem` blob store on an emptyDir,
+# and an inline key ring. The issuer is the in-cluster API server's; nothing contacts it until a
+# worker calls, because the key set is fetched lazily.
+#
+# Every key below is the bytes 0x00..0x1f (or 0x20..0x3f) in standard base64: well-formed, which
+# the server checks at boot, and published here, so they protect nothing. Not 32 zero bytes: the
+# key ring refuses a key made of one repeated byte as a placeholder.
+
+auth:
+  issuer: https://kubernetes.default.svc.cluster.local
+
+postgresql:
+  enabled: true
+  auth:
+    password: ci-not-a-real-password
+  persistence:
+    enabled: false
+
+tasks:
+  leaseTokenKey: ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=
+
+keys:
+  current: ci
+  keys:
+    ci: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=
+
+blobs:
+  main:
+    backend: filesystem
+    root: /var/lib/tabula/blobs
+
+extraVolumes:
+  - name: blobs
+    emptyDir: {}
+
+extraVolumeMounts:
+  - name: blobs
+    mountPath: /var/lib/tabula/blobs

@@ -27,7 +27,7 @@ Helm charts for self-hosted applications and utilities on Kubernetes, built on o
 
 ## What this is
 
-Every one of the 9 application charts here depends on the `common` library chart, which holds the
+Every one of the 10 application charts here depends on the `common` library chart, which holds the
 shared template partials: the pod spec, both security contexts, the NetworkPolicies, the monitoring
 objects and the file-backed configuration. A change to the security baseline is written once there
 and reaches every chart on its next dependency build.
@@ -71,6 +71,7 @@ the chart's own README before installing it.
 | [paperless-ngx](charts/paperless-ngx) | This chart deploys paperless-ngx — a document management system that scans, indexes and archives your paper documents — hardened to the restricted Pod Security Standard, with per-directory persistence, scheduled document_exporter backups and document_importer restores, optional bundled Valkey, PostgreSQL, Gotenberg and Tika, Ingress and Gateway API publishing, Grafana dashboards and Prometheus alerting rules. |
 | [portfolio](charts/portfolio) | This chart deploys Portfolio, a Dioxus fullstack site that an Axum server renders and a WASM client hydrates in the browser. |
 | [s3-bucket-perma-link](charts/s3-bucket-perma-link) | This chart deploys a simple web server that provides permanent links to specific S3 bucket resources. It allows you to define static URL paths that always point to specific files in your S3 buckets. |
+| [tabula](charts/tabula) | This chart deploys tabula-server, the GDPR data-subject-request engine that plans, assembles and settles access and erasure jobs across registered sections — with its gRPC task API for remote workers, the optional HTTP request API for host backends, Postgres as the job store, object storage for the export volumes, file-backed configuration rolled out through checksum annotations, and optional Prometheus metrics. |
 | [tankovault](charts/tankovault) | This chart deploys the full TankoVault manga aggregator stack — frontend, api, control-plane, worker, notifier, privacy, sync, challenge-solver and render — hardened to the restricted Pod Security Standard, with file-backed configuration that reloads in place instead of restarting pods, optional bundled PostgreSQL, Valkey, NATS JetStream and TRAWL, and optional Prometheus metrics, alerting rules and Grafana dashboards. |
 | [teamspeak](charts/teamspeak) | This chart deploys a TeamSpeak 3 server hardened to the restricted Pod Security Standard, with optional persistence, an optional Prometheus metrics exporter sidecar, Grafana dashboards and Prometheus alerting rules. |
 

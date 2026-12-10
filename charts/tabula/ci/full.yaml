@@ -1,0 +1,57 @@
+# Every optional surface at once: the request API, metrics with a ServiceMonitor, an S3 store
+# whose access keys must leave the ConfigMap, the TokenReview fallback and its binding, a budget
+# and an autoscaler. The database URL points at a host that cannot resolve, so a real install
+# would crash-loop — which is why the file is named without the `-values` suffix: `ct` installs
+# only `ci/*-values.yaml`, while the render, schema and policy recipes read every file here.
+
+auth:
+  issuer: https://kubernetes.default.svc.cluster.local
+  tokenReview: true
+
+automountServiceAccountToken: true
+
+databaseUrl: postgres://tabula:tabula@postgres.ci.invalid:5432/tabula
+ledgerKey: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+
+tasks:
+  leaseTokenKey: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+
+keys:
+  current: k2
+  keys:
+    k1: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    k2: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+
+blobs:
+  main:
+    backend: s3
+    s3:
+      bucket: tabula-ci
+      region: eu-central-1
+      endpoint: https://s3.ci.invalid
+      access_key_id: ci-access-key-id
+      secret_access_key: ci-secret-access-key
+
+workers:
+  "system:serviceaccount:crm:crm":
+    sections: [crm_contacts]
+
+requests:
+  enabled: true
+  ticketKey: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  hosts:
+    "system:serviceaccount:shop:backend":
+      tenants: [acme]
+
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+
+replicaCount: 2
+
+podDisruptionBudget:
+  enabled: true
+
+networkPolicy:
+  enabled: true

@@ -1,0 +1,36 @@
+suite: service
+templates:
+  - service.yaml
+set:
+  auth.issuer: https://issuer.example.invalid
+tests:
+  - it: exposes the task API as h2c
+    asserts:
+      - equal:
+          path: spec.ports
+          value:
+            - port: 50051
+              targetPort: grpc
+              protocol: TCP
+              appProtocol: kubernetes.io/h2c
+              name: grpc
+
+  - it: adds the request API and metrics ports with their switches
+    set:
+      requests.enabled: true
+      metrics.enabled: true
+    asserts:
+      - contains:
+          path: spec.ports
+          content:
+            port: 8080
+            targetPort: http
+            protocol: TCP
+            name: http
+      - contains:
+          path: spec.ports
+          content:
+            port: 9090
+            targetPort: metrics
+            protocol: TCP
+            name: metrics

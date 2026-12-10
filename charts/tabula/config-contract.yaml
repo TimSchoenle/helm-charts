@@ -1,0 +1,166 @@
+# vim: set ft=yaml:
+# yaml-language-server: $schema=https://raw.githubusercontent.com/TimSchoenle/terrace-config/main/spec/helm/v1/declaration.schema.json
+
+# What this chart's rendered configuration must satisfy, which images decide that, and the gates
+# the chart is enrolled in. A key left out takes its default (spec/helm/v1/DEFAULTS.md in
+# terrace-config): the ConfigMap labelled with the release, its `config.toml`, the one image at
+# `image` with its contract under the document's name, and the workloads that mount it.
+# This prints the file with every default written out:
+#
+#   terrace-contract config show --chart tabula
+
+# What this chart adds to the credential reference in its README, which `just config-readme`
+# generates from the contract. The rows are the contract's — every key it marks `secret: true`,
+# and whether the image requires it — and these two columns are the chart's: the value an
+# operator may set instead of pre-creating the Secret, and the condition under which a release
+# needs the credential at all.
+credentials:
+  - key: database_url
+    value: databaseUrl
+    note: always — the job store is opened during startup
+  - key: keys.keys
+    note: >-
+      unless `keys.dir` names a mounted ring; one Secret key `keys__keys__<id>` per id in
+      `keys.keys`
+  - key: ledger_key
+    value: ledgerKey
+    note: to replay erasures after a backup restore
+  - key: requests.ticket_key
+    value: requests.ticketKey
+    note: "`requests.enabled`, for HMAC ticket digests"
+  - key: tasks.lease_token_key
+    value: tasks.leaseTokenKey
+    note: always — it seals every lease token
+
+# Whether `just check-config-bindings` holds this chart's values against the keys below.
+#
+# Declared rather than inferred from the chart carrying markers: a chart that loses them would
+# otherwise drop out of that gate's report without a word.
+bindings: true
+
+# Enrols this chart in the generated round-trip suites (`just contract-tests`). They prove what
+# `just check-config` cannot: that a setting written into `config` arrives in the rendered document
+# at the path the image reads it from.
+tests: true
+
+# Contract keys no chart value binds, each group with the reason it does not.
+#
+# Chart-level: a key nothing surfaces is unsurfaced in every document that declares it.
+unbound:
+  - keys:
+      - database_url
+    reason: >-
+      Delivered as a file in the secrets directory — from the Secret this chart renders, or from
+      `existingSecret` under the file name `database_url` — and never written into the configuration
+      document, because a credential in a ConfigMap is readable by anything that can read the
+      namespace. `databaseUrl` is the value that carries it, so the binding does exist; it simply
+      does not run through the document the markers describe. `just check-config-secrets` is what
+      reconciles that channel, and it does it from the rendered manifests rather than from a
+      comment.
+  - keys:
+      - ledger_key
+    reason: >-
+      Delivered as a file in the secrets directory — from the Secret this chart renders, or from
+      `existingSecret` under the file name `ledger_key` — and never written into the configuration
+      document, because a credential in a ConfigMap is readable by anything that can read the
+      namespace. `ledgerKey` is the value that carries it, so the binding does exist; it simply
+      does not run through the document the markers describe. `just check-config-secrets` is what
+      reconciles that channel, and it does it from the rendered manifests rather than from a
+      comment.
+  - keys:
+      - requests.ticket_key
+    reason: >-
+      Delivered as a file in the secrets directory — from the Secret this chart renders, or from
+      `existingSecret` under the file name `requests__ticket_key` — and never written into the configuration
+      document, because a credential in a ConfigMap is readable by anything that can read the
+      namespace. `requests.ticketKey` is the value that carries it, so the binding does exist; it simply
+      does not run through the document the markers describe. `just check-config-secrets` is what
+      reconciles that channel, and it does it from the rendered manifests rather than from a
+      comment.
+  - keys:
+      - tasks.lease_token_key
+    reason: >-
+      Delivered as a file in the secrets directory — from the Secret this chart renders, or from
+      `existingSecret` under the file name `tasks__lease_token_key` — and never written into the configuration
+      document, because a credential in a ConfigMap is readable by anything that can read the
+      namespace. `tasks.leaseTokenKey` is the value that carries it, so the binding does exist; it simply
+      does not run through the document the markers describe. `just check-config-secrets` is what
+      reconciles that channel, and it does it from the rendered manifests rather than from a
+      comment.
+  - keys:
+      - keys.keys
+    reason: >-
+      Delivered as files in the secrets directory, from the Secret this chart renders or from
+      `existingSecret`, and never written into the configuration document, because a key that
+      wraps every export's data key is readable by anything that can read the namespace once it
+      sits in a ConfigMap. `keys.keys` is a map, and each entry arrives as its own file,
+      `keys__keys__<id>`, which the loader merges into the map at the path the name spells — the
+      shape `tankovault`'s `privacy.kek.keys` takes — so the contract's `structured` text form
+      describes the map as a whole and no single chart value could carry a marker for it.
+      `keys.keys` in values.yaml lists the ids and, optionally, the keys. The same channel
+      carries each blob store's access keys out of `blobs`, as
+      `blobs__<id>__<backend>__<field>`; the rest of `blobs` is bound by its marker.
+
+documents:
+  - name: tabula
+    tests:
+      # The chart values every generated case carries. Flat dotted paths, exactly as the
+      # helm-unittest `set` block they become spells them, and none under `config`.
+      prerequisites:
+        values:
+          auth.issuer: https://render-prerequisite.invalid
+          blobs.main.backend: filesystem
+          blobs.main.root: /var/lib/tabula/blobs
+          keys.keys.contract-probe: ""
+          keys.current: contract-probe
+          existingSecret: tabula-contract-probe
+
+        reason: >-
+          `tabula.validateValues` refuses a render that could only produce a CrashLoopBackOff, and
+          it runs from `configmap.yaml`, so without these there is no document for any case to
+          assert against. `auth.issuer`, `blobs` and the key ring are what the server needs before
+          it binds anything: the contract marks the first two required, and `KeyRingSettings`
+          refuses a server with neither `keys.keys` nor `keys.dir`, or with `keys.keys` and no
+          `keys.current`. `.invalid` is reserved by RFC 2606 and can never resolve, and a
+          `filesystem` store needs no credential.
+
+          `existingSecret` answers the credential guards: `database_url` and
+          `tasks.lease_token_key` are required and have no default, and naming a Secret satisfies
+          both without a credential-shaped string in a committed file. It also lets the key ring
+          list its id with an empty value, which is how an `existingSecret` release spells it. The
+          Secret does not have to exist for a template render. The chart merges `.Values.config`
+          over everything it derives from these values, so a probe still wins wherever the two
+          would meet.
+
+      # Keys whose probe stays in the raw configuration tree rather than going into the chart's own
+      # value for them.
+      unrouted:
+        - keys:
+            - tasks.listen
+            - requests.listen
+            - metrics.listen
+          reason: >-
+            The chart takes each container port, the Service's `targetPort` and the probes from the
+            port half of these values, and refuses one that does not end in a port number. A probe
+            is a token naming the key it tests, so routed into the value it would fail that guard
+            rather than reach the document. Written through `config`, which the guard does not
+            read, the case proves the raw tree reaches the key; that the chart's own value reaches
+            it too is covered by `configmap_test.yaml`, which can pick a real address.
+        - keys:
+            - engine.runtime.light_class
+            - engine.runtime.heavy_class
+            - requests.singleton_class
+          reason: >-
+            `tabula.validateValues` refuses a light, heavy or singleton class that is not one of
+            `engine.profile.classes`, because the server refuses it at boot: no worker would plan
+            the partitions or jobs it names. A probe token is in no class list, so the case writes
+            through `config`, where the guard does not read.
+        - keys:
+            - keys.current
+            - keys.dir
+          reason: >-
+            The key ring's guard reads both values: `keys.dir` beside `keys.keys` is refused, since
+            the server reads its ring from exactly one source, and the prerequisites above have to
+            supply `keys.keys` and `keys.current` for every case. Routed, the `keys.dir` probe would
+            trip the guard and the `keys.current` probe would collide with its own prerequisite, so
+            both write through `config`.

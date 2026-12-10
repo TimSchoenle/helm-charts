@@ -1,0 +1,25 @@
+{{- /*
+  `auth.tokenReview` makes the server fall back to the TokenReview API when the issuer's key set
+  cannot be fetched, and only a subject bound to `system:auth-delegator` may create a
+  TokenReview. Cluster-scoped, because TokenReview is: a RoleBinding cannot grant it.
+*/ -}}
+{{- if and .Values.rbac.create .Values.auth.tokenReview }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ printf "%s-%s-auth-delegator" (include "common.namespace" .) (include "common.fullname" .) | trunc 63 | trimSuffix "-" }}
+  labels:
+    {{- include "common.labels" . | nindent 4 }}
+  {{- with (include "common.annotations" .) }}
+  annotations:
+    {{- . | nindent 4 }}
+  {{- end }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:auth-delegator
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "common.serviceAccountName" . }}
+    namespace: {{ include "common.namespace" . }}
+{{- end }}

@@ -1,0 +1,41 @@
+suite: postgresql
+templates:
+  - postgresql.yaml
+set:
+  auth.issuer: https://issuer.example.invalid
+  postgresql.enabled: true
+  postgresql.auth.password: secret
+tests:
+  - it: renders nothing while the bundled server is off
+    set:
+      postgresql.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders its Secret, Service and StatefulSet
+    asserts:
+      - hasDocuments:
+          count: 3
+      - isKind:
+          of: StatefulSet
+        documentIndex: 2
+
+  # With the chart's own name its pods would match the server's selector, and the server's
+  # Service would send task API traffic to the database.
+  - it: selects on a name of its own
+    documentIndex: 2
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/name"]
+          value: tabula-postgresql
+
+  - it: keeps the password in a Secret of its own
+    documentIndex: 0
+    asserts:
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-tabula-postgresql
+      - equal:
+          path: stringData.password
+          value: secret

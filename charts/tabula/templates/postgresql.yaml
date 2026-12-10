@@ -1,0 +1,135 @@
+{{- if .Values.postgresql.enabled }}
+{{- $pg := .Values.postgresql }}
+{{- $name := include "tabula.postgresql.fullname" . }}
+{{- /*
+  An evaluation-tier PostgreSQL: one replica, one claim, no operator, no backups. It exists so a
+  bare cluster can run the chart end to end; a production job store is a PostgreSQL somebody
+  operates, reached through `databaseUrl`.
+
+  It renders through a scoped context whose `nameOverride` is `<name>-postgresql`, so its pods
+  carry an `app.kubernetes.io/name` of their own. With the chart's name they would match the
+  server Deployment's selector and its Service's, and the Service would send task API traffic to
+  the database.
+
+  PGDATA points at a subdirectory of the mount: the official image refuses to initialise a data
+  directory that is not empty, and on many storage classes a fresh claim arrives carrying a
+  `lost+found`. `/var/run/postgresql` is an emptyDir because the unix socket directory has to be
+  writable under a read-only root filesystem. The password lives in a Secret of its own rather
+  than in the server's: every key of that one is projected into the server's secrets directory,
+  and the loader refuses a file that names no key it reads.
+*/}}
+{{- $probe := dict "enabled" true "exec" (dict "command" (list "pg_isready" "-U" $pg.auth.username "-d" $pg.auth.database)) }}
+{{- $values := dict
+      "nameOverride" (printf "%s-postgresql" (include "common.name" .))
+      "image" (deepCopy $pg.image)
+      "imagePullSecrets" (.Values.imagePullSecrets | default list)
+      "resources" ($pg.resources | default dict)
+      "podSecurityContextPreset" "restricted"
+      "podSecurityContext" (dict "runAsUser" 999 "runAsGroup" 999 "fsGroup" 999)
+      "securityContextPreset" "restricted"
+      "securityContext" dict
+      "automountServiceAccountToken" false
+      "serviceAccount" (dict "create" .Values.serviceAccount.create "name" (include "common.serviceAccountName" .))
+      "startupProbe" (dict "enabled" false)
+      "livenessProbe" (merge (dict "periodSeconds" 30 "timeoutSeconds" 5 "failureThreshold" 5) (deepCopy $probe))
+      "readinessProbe" (merge (dict "periodSeconds" 10 "timeoutSeconds" 3 "failureThreshold" 3) (deepCopy $probe))
+      "podAntiAffinity" ""
+      "affinity" dict
+      "nodeSelector" (.Values.nodeSelector | default dict)
+      "tolerations" (.Values.tolerations | default list)
+      "topologySpreadConstraints" list
+      "priorityClassName" ""
+      "strategy" dict
+      "commonLabels" (.Values.commonLabels | default dict)
+      "commonAnnotations" (.Values.commonAnnotations | default dict)
+      "kubeVersionOverride" (.Values.kubeVersionOverride | default "")
+}}
+{{- $ctx := dict "Values" $values "Chart" $.Chart "Release" $.Release "Capabilities" $.Capabilities "Template" $.Template "Files" $.Files }}
+{{- $env := list
+      (dict "name" "POSTGRES_USER" "value" $pg.auth.username)
+      (dict "name" "POSTGRES_DB" "value" $pg.auth.database)
+      (dict "name" "PGDATA" "value" "/var/lib/postgresql/data/pgdata")
+      (dict "name" "POSTGRES_PASSWORD" "valueFrom" (dict "secretKeyRef" (dict "name" $name "key" "password"))) }}
+{{- $mounts := list
+      (dict "name" "data" "mountPath" "/var/lib/postgresql/data")
+      (dict "name" "run" "mountPath" "/var/run/postgresql") }}
+{{- $volumes := list (dict "name" "run" "emptyDir" dict) }}
+{{- if not $pg.persistence.enabled }}
+{{- $volumes = append $volumes (dict "name" "data" "emptyDir" dict) }}
+{{- else if $pg.persistence.existingClaim }}
+{{- $volumes = append $volumes (dict "name" "data" "persistentVolumeClaim" (dict "claimName" $pg.persistence.existingClaim)) }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "common.namespace" . }}
+  labels:
+    {{- include "common.labels" $ctx | nindent 4 }}
+type: Opaque
+stringData:
+  password: {{ $pg.auth.password | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "common.namespace" . }}
+  labels:
+    {{- include "common.labels" $ctx | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: postgresql
+      port: 5432
+      targetPort: postgresql
+      protocol: TCP
+  selector:
+    {{- include "common.selectorLabels" $ctx | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "common.namespace" . }}
+  labels:
+    {{- include "common.labels" $ctx | nindent 4 }}
+spec:
+  replicas: 1
+  serviceName: {{ $name }}
+  selector:
+    matchLabels:
+      {{- include "common.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "common.podLabels" $ctx | nindent 8 }}
+    spec:
+      {{- include "common.podSpec.common" $ctx | nindent 6 }}
+      containers:
+        {{- include "common.container" (dict
+              "ctx" $ctx
+              "name" "postgresql"
+              "ports" (list (dict "name" "postgresql" "containerPort" 5432 "protocol" "TCP"))
+              "env" $env
+              "volumeMounts" $mounts
+            ) | nindent 8 }}
+      volumes:
+        {{- include "common.volumes" (dict "ctx" $ctx "volumes" $volumes) | nindent 8 }}
+  {{- if and $pg.persistence.enabled (not $pg.persistence.existingClaim) }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          {{- include "common.immutableLabels" $ctx | nindent 10 }}
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        {{- with $pg.persistence.storageClassName }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $pg.persistence.size | quote }}
+  {{- end }}
+{{- end }}

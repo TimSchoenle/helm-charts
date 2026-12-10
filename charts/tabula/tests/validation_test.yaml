@@ -1,0 +1,120 @@
+suite: validation
+templates:
+  - configmap.yaml
+set:
+  auth.issuer: https://issuer.example.invalid
+  databaseUrl: postgres://tabula:tabula@db.example.invalid/tabula
+  tasks.leaseTokenKey: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  keys.current: k1
+  keys.keys.k1: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  blobs.main.backend: filesystem
+  blobs.main.root: /var/lib/tabula/blobs
+tests:
+  - it: renders with the minimum a server needs
+    asserts:
+      - isKind:
+          of: ConfigMap
+
+  - it: refuses a release without a database
+    set:
+      databaseUrl: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: 'databaseUrl is not set'
+
+  - it: accepts the bundled PostgreSQL in place of a URL
+    set:
+      databaseUrl: ""
+      postgresql.enabled: true
+      postgresql.auth.password: secret
+    asserts:
+      - isKind:
+          of: ConfigMap
+
+  - it: refuses the bundled PostgreSQL without a password
+    set:
+      databaseUrl: ""
+      postgresql.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'postgresql.auth.password is empty'
+
+  - it: refuses a release without a lease token key
+    set:
+      tasks.leaseTokenKey: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: 'tasks.leaseTokenKey is not set'
+
+  - it: trusts an existing Secret for the credentials
+    set:
+      databaseUrl: ""
+      tasks.leaseTokenKey: ""
+      existingSecret: tabula-credentials
+    asserts:
+      - isKind:
+          of: ConfigMap
+
+  - it: refuses a release without an issuer
+    set:
+      auth.issuer: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: 'auth.issuer is not set'
+
+  - it: refuses a release without a blob store
+    set:
+      blobs: {}
+    asserts:
+      - failedTemplate:
+          errorPattern: 'blobs is empty'
+
+  - it: refuses a key ring from two sources
+    set:
+      keys.dir: /etc/tabula/keys
+    asserts:
+      - failedTemplate:
+          errorPattern: 'keys.dir and keys.keys are both set'
+
+  - it: refuses inline keys without a current key
+    set:
+      keys.current: null
+    asserts:
+      - failedTemplate:
+          errorPattern: 'keys.current is not'
+
+  - it: refuses a heavy class the engine does not claim
+    set:
+      engine.runtime.heavyClass: extract.huge
+    asserts:
+      - failedTemplate:
+          errorPattern: 'engine.runtime.heavyClass \("extract.huge"\) is not one of engine.profile.classes'
+
+  - it: refuses a singleton class the engine does not claim
+    set:
+      requests.enabled: true
+      requests.singletonClass: other
+    asserts:
+      - failedTemplate:
+          errorPattern: 'requests.singletonClass \("other"\) is not one of engine.profile.classes'
+
+  - it: refuses a listen address without a port
+    set:
+      tasks.listen: localhost
+    asserts:
+      - failedTemplate:
+          errorPattern: 'tasks.listen \("localhost"\) does not end in a port number'
+
+  - it: refuses the TokenReview fallback without a token to call it with
+    set:
+      auth.tokenReview: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'auth.tokenReview is set while automountServiceAccountToken is false'
+
+  - it: refuses a ServiceMonitor with nothing to scrape
+    set:
+      metrics.serviceMonitor.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'metrics.serviceMonitor.enabled is set while metrics.enabled is false'

@@ -9,7 +9,7 @@
 # Chart:       tankovault
 # Declaration: charts/tankovault/config-contract.yaml (document `worker`)
 # Contract:    charts/tankovault/contracts/worker.json
-# Coverage:    64 of 89 contract keys carry a probe, 43 through the chart's own value
+# Coverage:    65 of 90 contract keys carry a probe, 43 through the chart's own value
 #
 # Regenerate with `just contract-tests`. `just check-contract-tests` fails a pull request whose
 # committed copy has drifted from the contract it was generated against.
@@ -870,6 +870,32 @@ tests:
       - matchRegex:
           path: data["config.toml"]
           pattern: '(?m)^\[matching\]$\n(?:[^\[\n][^\n]*\n|\n)*^candidate_limit = 4242$'
+
+  - it: delivers matching.model into config.toml
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="worker")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.bucket: render-prerequisite
+      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      services.worker.config.matching.model: shadow
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[matching\]$\n(?:[^\[\n][^\n]*\n|\n)*^model = "shadow"$'
 
   - it: delivers metadata.tags.use_defaults into config.toml from metadata.tags.useDefaults
     documentSelector:

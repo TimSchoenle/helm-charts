@@ -118,6 +118,38 @@ tests:
     asserts:
       - notFailedTemplate: {}
 
+  - it: refuses a bracketed value that is not an IPv6 address
+    set:
+      tasks.listen: "[::::]:50051"
+    asserts:
+      - failedTemplate:
+          errorPattern: 'tasks.listen \("\[::::\]:50051"\) brackets "::::", which is not an IPv6 address'
+
+  - it: accepts an IPv6 address with an IPv4 tail
+    set:
+      tasks.listen: "[::ffff:10.0.0.1]:50051"
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: refuses a budget carrying both minAvailable and maxUnavailable
+    set:
+      podDisruptionBudget.enabled: true
+      podDisruptionBudget.minAvailable: 1
+      podDisruptionBudget.maxUnavailable: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: 'podDisruptionBudget sets both minAvailable and maxUnavailable'
+
+  - it: refuses a minAvailable no eviction can satisfy
+    set:
+      replicaCount: 2
+      podDisruptionBudget.enabled: true
+      podDisruptionBudget.minAvailable: 2
+      podDisruptionBudget.maxUnavailable: null
+    asserts:
+      - failedTemplate:
+          errorPattern: 'podDisruptionBudget.minAvailable is 2 with replicaCount=2'
+
   - it: refuses two enabled listeners on one port
     set:
       metrics.enabled: true
@@ -219,6 +251,47 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: 'configExtraToml would put a credential into the ConfigMap'
+
+  - it: refuses a credential in the verbatim TOML written as a single-quoted key
+    set:
+      configExtraToml: |
+        'ledger_key' = "not-in-a-configmap"
+    asserts:
+      - failedTemplate:
+          errorPattern: 'configExtraToml would put a credential into the ConfigMap'
+
+  - it: refuses a credential in the verbatim TOML written as a dotted key
+    set:
+      configExtraToml: |
+        tasks.lease_token_key = "not-in-a-configmap"
+    asserts:
+      - failedTemplate:
+          errorPattern: 'configExtraToml would put a credential into the ConfigMap'
+
+  - it: refuses a credential in the verbatim TOML written as an inline table
+    set:
+      configExtraToml: |
+        requests = { ticket_key = "not-in-a-configmap" }
+    asserts:
+      - failedTemplate:
+          errorPattern: 'configExtraToml would put a credential into the ConfigMap'
+
+  - it: refuses a credential in the verbatim TOML written as a key-ring table
+    set:
+      configExtraToml: |
+        [keys.keys]
+        k1 = "not-in-a-configmap"
+    asserts:
+      - failedTemplate:
+          errorPattern: 'configExtraToml would put a credential into the ConfigMap'
+
+  - it: accepts verbatim TOML that carries no credential
+    set:
+      configExtraToml: |
+        [store]
+        retry_base = "1s"
+    asserts:
+      - notFailedTemplate: {}
 
   - it: refuses the TokenReview fallback without a token to call it with
     set:

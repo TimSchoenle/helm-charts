@@ -17,7 +17,7 @@ tests:
           of: ClusterRoleBinding
       - equal:
           path: metadata.name
-          value: NAMESPACE-RELEASE-NAME-tabula-auth-delegator
+          value: NAMESPACE-RELEASE-NAME-tabula-e302cdd0-auth-delegator
       - equal:
           path: roleRef.name
           value: system:auth-delegator
@@ -51,4 +51,28 @@ tests:
     asserts:
       - equal:
           path: metadata.name
-          value: a123456789012345678901234567890123456789012345678901234567890bc-RELEASE-NAME-tabula-auth-delegator
+          value: a123456789012345678901234567890123456789012345678901234567890bc-RELEASE-NAME-tabula-b964217d-auth-delegator
+
+  # Namespace `a-b` with release `c` and namespace `a` with release `b-c` share the joined prefix;
+  # the hash tells them apart.
+  - it: names a-b/c apart from a/b-c
+    release:
+      name: c
+      namespace: a-b
+    set:
+      auth.tokenReview: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: a-b-c-tabula-3e9c5902-auth-delegator
+
+  - it: names a/b-c apart from a-b/c
+    release:
+      name: b-c
+      namespace: a
+    set:
+      auth.tokenReview: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: a-b-c-tabula-0a356a12-auth-delegator

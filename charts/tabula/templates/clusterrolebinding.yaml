@@ -10,9 +10,13 @@ metadata:
   {{- /*
     Not cut to 63: a ClusterRoleBinding's name is a DNS subdomain of up to 253 characters, and a
     63-character namespace and fullname still fit. Cutting would let two releases in a long-named
-    namespace end up with the same binding.
+    namespace end up with the same binding. Joined with `-` alone, namespace `a-b` with release
+    `c` and namespace `a` with release `b-c` would still meet, so a hash of `<namespace>/<fullname>`
+    (a namespace never holds a `/`) keeps the two apart.
   */}}
-  name: {{ printf "%s-%s-auth-delegator" (include "common.namespace" .) (include "common.fullname" .) }}
+  {{- $namespace := include "common.namespace" . }}
+  {{- $fullname := include "common.fullname" . }}
+  name: {{ printf "%s-%s-%s-auth-delegator" $namespace $fullname (printf "%s/%s" $namespace $fullname | sha256sum | trunc 8) }}
   labels:
     {{- include "common.labels" . | nindent 4 }}
   {{- with (include "common.annotations" .) }}

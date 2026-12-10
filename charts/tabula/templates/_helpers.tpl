@@ -441,6 +441,47 @@ address in brackets. A bare port is refused, because the server parses a socket 
 {{- printf "  - %s (%q) is not `host:port`. Write it like `%s` (an IPv6 address goes in brackets, `[::]:%s`); the Service, the probes and the NetworkPolicy take the container port from it." .key $listen .default (regexReplaceAll "^.*:" .default "") -}}
 {{- else if or (lt (atoi $port) 1) (gt (atoi $port) 65535) -}}
 {{- printf "  - %s (%q) names port %s, outside 1-65535." .key $listen $port -}}
+{{- else if hasPrefix "[" $listen -}}
+{{- $ipv6 := regexReplaceAll "^\\[(.*)\\]:[0-9]+$" $listen "${1}" -}}
+{{- if not (include "tabula.validIPv6" $ipv6) -}}
+{{- printf "  - %s (%q) brackets %q, which is not an IPv6 address." .key $listen $ipv6 -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- /*
+  "true" when the argument is an IPv6 address in text form, nothing otherwise: one `::` at most,
+  eight groups of up to four hex digits without one and fewer with it, and an IPv4 tail counted
+  as two groups. RE2 has no lookahead to say this in one pattern.
+*/ -}}
+{{- define "tabula.validIPv6" -}}
+{{- $addr := . | toString -}}
+{{- $ok := and (regexMatch "^[0-9A-Fa-f:.]+$" $addr) (not (contains ":::" $addr)) (le (len (regexFindAll "::" $addr -1)) 1) -}}
+{{- if or (regexMatch "^:[^:]" $addr) (regexMatch "[^:]:$" $addr) -}}
+{{- $ok = false -}}
+{{- end -}}
+{{- $groups := 0 -}}
+{{- $parts := list -}}
+{{- range splitList ":" $addr -}}
+{{- if . -}}
+{{- $parts = append $parts . -}}
+{{- end -}}
+{{- end -}}
+{{- range $i, $part := $parts -}}
+{{- if regexMatch "^[0-9A-Fa-f]{1,4}$" $part -}}
+{{- $groups = add1 $groups -}}
+{{- else if and (eq $i (sub (len $parts) 1)) (regexMatch "^((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])$" $part) -}}
+{{- $groups = add $groups 2 -}}
+{{- else -}}
+{{- $ok = false -}}
+{{- end -}}
+{{- end -}}
+{{- if contains "::" $addr -}}
+{{- if gt $groups 7 -}}{{- $ok = false -}}{{- end -}}
+{{- else if ne $groups 8 -}}
+{{- $ok = false -}}
+{{- end -}}
+{{- if $ok -}}true{{- end -}}
 {{- end -}}
 {{- end -}}
 
@@ -675,7 +716,7 @@ listener is switched on, so no port is declared that nothing listens on.
 {{- end -}}
 {{- end -}}
 {{- end -}}
-{{- if regexMatch "(?m)^\\s*\\[?\\s*(\"?(database_url|ledger_key|lease_token_key|ticket_key|access_key_id|secret_access_key|access_key|service_account_key)\"?\\s*=|keys\\.keys\\b)" (.Values.configExtraToml | default "") -}}
+{{- if regexMatch "(?m)(^|[\\s{,.])[\"']?(database_url|ledger_key|lease_token_key|ticket_key|access_key_id|secret_access_key|access_key|service_account_key)[\"']?\\s*=|(^|[\\s\\[{,])[\"']?keys[\"']?\\s*\\.\\s*[\"']?keys[\"']?(\\s|[.\\]=]|$)|^\\s*[\"']?keys[\"']?\\s*=" (.Values.configExtraToml | default "") -}}
 {{- $leaks = append $leaks "configExtraToml" -}}
 {{- end -}}
 {{- with $leaks -}}

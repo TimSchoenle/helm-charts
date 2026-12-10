@@ -115,6 +115,8 @@ documents:
           keys.current: contract-probe
           existingSecret: tabula-contract-probe
           automountServiceAccountToken: true
+          requests.hosts.contract-probe: {}
+          tasks.maxPartBytes: 1
 
         reason: >-
           `tabula.validateValues` refuses a render that could only produce a CrashLoopBackOff, and
@@ -125,7 +127,12 @@ documents:
           `keys.current`. `.invalid` is reserved by RFC 2606 and can never resolve, and a
           `filesystem` store needs no credential. `automountServiceAccountToken` lets the
           `auth.token_review` probe pass the guard that refuses a TokenReview fallback without the
-          pod's own token.
+          pod's own token. `requests.hosts` answers the guard that refuses the request API with no
+          host, which every `requests.*` case switches on, and it is inert while the API is off.
+          `tasks.maxPartBytes: 1` keeps the `archive.volume_max_bytes` probe above the guard that
+          wants a volume of at least four parts. The generator writes the `tasks.max_part_bytes` case
+          through `config` because a prerequisite sets that value, and `configmap_test.yaml` and
+          `validation_test.yaml` cover the chart value itself.
 
           `existingSecret` answers the credential guards: `database_url` and
           `tasks.lease_token_key` are required and have no default, and naming a Secret satisfies
@@ -144,11 +151,13 @@ documents:
             - metrics.listen
           reason: >-
             The chart takes each container port, the Service's `targetPort` and the probes from the
-            port half of these values, and refuses one that does not end in a port number. A probe
-            is a token naming the key it tests, so routed into the value it would fail that guard
-            rather than reach the document. Written through `config`, which the guard does not
-            read, the case proves the raw tree reaches the key; that the chart's own value reaches
-            it too is covered by `configmap_test.yaml`, which can pick a real address.
+            port half of these values, and refuses one that is not `host:port`. A probe is a token
+            naming the key it tests, so routed into the value it would fail that guard rather than
+            reach the document. Written through `config`, which the guard does not read (a raw
+            override that is not a socket address is left to the server), the case proves the raw
+            tree reaches the key. That the chart's own value reaches it is covered by
+            `configmap_test.yaml` for `tasks.listen` only, with a non-default address;
+            `deployment_test.yaml` covers the ports all three values produce.
         - keys:
             - engine.runtime.light_class
             - engine.runtime.heavy_class

@@ -9,7 +9,7 @@
 # Chart:       tabula
 # Declaration: charts/tabula/config-contract.yaml (document `tabula`)
 # Contract:    charts/tabula/contracts/tabula.json
-# Coverage:    31 of 75 contract keys carry a probe, 26 through the chart's own value
+# Coverage:    31 of 75 contract keys carry a probe, 25 through the chart's own value
 #
 # Regenerate with `just contract-tests`. `just check-contract-tests` fails a pull request whose
 # committed copy has drifted from the contract it was generated against.
@@ -37,13 +37,18 @@ release:
 # with neither `keys.keys` nor `keys.dir`, or with `keys.keys` and no `keys.current`. `.invalid`
 # is reserved by RFC 2606 and can never resolve, and a `filesystem` store needs no credential.
 # `automountServiceAccountToken` lets the `auth.token_review` probe pass the guard that refuses
-# a TokenReview fallback without the pod's own token. `existingSecret` answers the credential
-# guards: `database_url` and `tasks.lease_token_key` are required and have no default, and
-# naming a Secret satisfies both without a credential-shaped string in a committed file. It also
-# lets the key ring list its id with an empty value, which is how an `existingSecret` release
-# spells it. The Secret does not have to exist for a template render. The chart merges
-# `.Values.config` over everything it derives from these values, so a probe still wins wherever
-# the two would meet.
+# a TokenReview fallback without the pod's own token. `requests.hosts` answers the guard that
+# refuses the request API with no host, which every `requests.*` case switches on, and it is
+# inert while the API is off. `tasks.maxPartBytes: 1` keeps the `archive.volume_max_bytes` probe
+# above the guard that wants a volume of at least four parts. The generator writes the
+# `tasks.max_part_bytes` case through `config` because a prerequisite sets that value, and
+# `configmap_test.yaml` and `validation_test.yaml` cover the chart value itself.
+# `existingSecret` answers the credential guards: `database_url` and `tasks.lease_token_key` are
+# required and have no default, and naming a Secret satisfies both without a credential-shaped
+# string in a committed file. It also lets the key ring list its id with an empty value, which
+# is how an `existingSecret` release spells it. The Secret does not have to exist for a template
+# render. The chart merges `.Values.config` over everything it derives from these values, so a
+# probe still wins wherever the two would meet.
 tests:
   # Every case below selects its document by the key it carries, which is what `check-config.py`
   # reads it from — a label would match the Deployment and the Service too. This case is what
@@ -60,6 +65,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
     asserts:
       - isKind:
           of: ConfigMap
@@ -100,19 +107,23 @@ tests:
   #
   # metrics.listen:
   #   The chart takes each container port, the Service's `targetPort` and the probes from the
-  #   port half of these values, and refuses one that does not end in a port number. A probe is
-  #   a token naming the key it tests, so routed into the value it would fail that guard rather
-  #   than reach the document. Written through `config`, which the guard does not read, the case
-  #   proves the raw tree reaches the key; that the chart's own value reaches it too is covered
-  #   by `configmap_test.yaml`, which can pick a real address.
+  #   port half of these values, and refuses one that is not `host:port`. A probe is a token
+  #   naming the key it tests, so routed into the value it would fail that guard rather than
+  #   reach the document. Written through `config`, which the guard does not read (a raw
+  #   override that is not a socket address is left to the server), the case proves the raw tree
+  #   reaches the key. That the chart's own value reaches it is covered by `configmap_test.yaml`
+  #   for `tasks.listen` only, with a non-default address; `deployment_test.yaml` covers the
+  #   ports all three values produce.
   #
   # requests.listen:
   #   The chart takes each container port, the Service's `targetPort` and the probes from the
-  #   port half of these values, and refuses one that does not end in a port number. A probe is
-  #   a token naming the key it tests, so routed into the value it would fail that guard rather
-  #   than reach the document. Written through `config`, which the guard does not read, the case
-  #   proves the raw tree reaches the key; that the chart's own value reaches it too is covered
-  #   by `configmap_test.yaml`, which can pick a real address.
+  #   port half of these values, and refuses one that is not `host:port`. A probe is a token
+  #   naming the key it tests, so routed into the value it would fail that guard rather than
+  #   reach the document. Written through `config`, which the guard does not read (a raw
+  #   override that is not a socket address is left to the server), the case proves the raw tree
+  #   reaches the key. That the chart's own value reaches it is covered by `configmap_test.yaml`
+  #   for `tasks.listen` only, with a non-default address; `deployment_test.yaml` covers the
+  #   ports all three values produce.
   #
   # requests.singleton_class:
   #   `tabula.validateValues` refuses a light, heavy or singleton class that is not one of
@@ -122,11 +133,13 @@ tests:
   #
   # tasks.listen:
   #   The chart takes each container port, the Service's `targetPort` and the probes from the
-  #   port half of these values, and refuses one that does not end in a port number. A probe is
-  #   a token naming the key it tests, so routed into the value it would fail that guard rather
-  #   than reach the document. Written through `config`, which the guard does not read, the case
-  #   proves the raw tree reaches the key; that the chart's own value reaches it too is covered
-  #   by `configmap_test.yaml`, which can pick a real address.
+  #   port half of these values, and refuses one that is not `host:port`. A probe is a token
+  #   naming the key it tests, so routed into the value it would fail that guard rather than
+  #   reach the document. Written through `config`, which the guard does not read (a raw
+  #   override that is not a socket address is left to the server), the case proves the raw tree
+  #   reaches the key. That the chart's own value reaches it is covered by `configmap_test.yaml`
+  #   for `tasks.listen` only, with a non-default address; `deployment_test.yaml` covers the
+  #   ports all three values produce.
 
   - it: delivers archive.compression_level into config.toml from archive.compressionLevel
     documentSelector:
@@ -139,6 +152,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       archive.compressionLevel: 0
     asserts:
       - matchRegex:
@@ -156,6 +171,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       archive.compressionMemory: 3145728
     asserts:
       - matchRegex:
@@ -173,6 +190,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       archive.encoding: ndjson
     asserts:
       - matchRegex:
@@ -190,6 +209,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       archive.format: sealed
     asserts:
       - matchRegex:
@@ -207,6 +228,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       archive.parallelEntries: 1
     asserts:
       - matchRegex:
@@ -224,6 +247,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       archive.prefix: contract-probe-archive-prefix
     asserts:
       - matchRegex:
@@ -241,6 +266,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       archive.volumeMaxBytes: 4242
     asserts:
       - matchRegex:
@@ -258,6 +285,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       auth.audience: contract-probe-auth-audience
     asserts:
       - matchRegex:
@@ -275,6 +304,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       auth.bearerTokenPath: contract-probe-auth-bearer-token-path
     asserts:
       - matchRegex:
@@ -292,6 +323,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       auth.caPath: contract-probe-auth-ca-path
     asserts:
       - matchRegex:
@@ -309,6 +342,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       auth.tokenReview: true
     asserts:
       - matchRegex:
@@ -326,6 +361,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       engine.gone: skip_exports
     asserts:
       - matchRegex:
@@ -343,6 +380,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       engine.profile.concurrency: 4242
     asserts:
       - matchRegex:
@@ -360,6 +399,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       engine.profile.maxTaskCost: 4242
     asserts:
       - matchRegex:
@@ -377,6 +418,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       engine.runtime.heavyCost: 4242
     asserts:
       - matchRegex:
@@ -394,6 +437,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       config.keys.current: contract-probe-keys-current
     asserts:
       - matchRegex:
@@ -411,6 +456,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       config.keys.dir: contract-probe-keys-dir
     asserts:
       - matchRegex:
@@ -428,6 +475,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       maxConnections: 4242
     asserts:
       - matchRegex:
@@ -445,6 +494,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       config.metrics.listen: contract-probe-metrics-listen
     asserts:
       - matchRegex:
@@ -462,6 +513,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       migrate: false
     asserts:
       - matchRegex:
@@ -479,6 +532,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       requests.enabled: true
       requests.delivery.channel: presigned_redirect
     asserts:
@@ -497,6 +552,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       config.requests.listen: contract-probe-requests-listen
     asserts:
       - matchRegex:
@@ -514,6 +571,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       requests.enabled: true
       requests.maxAttempts: 4242
     asserts:
@@ -532,6 +591,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       store.maxInFlightPerJob: 4242
     asserts:
       - matchRegex:
@@ -549,6 +610,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       sweeper.batch: 4242
     asserts:
       - matchRegex:
@@ -566,6 +629,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       config.tasks.listen: contract-probe-tasks-listen
     asserts:
       - matchRegex:
@@ -583,13 +648,15 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       tasks.maxClaim: 4242
     asserts:
       - matchRegex:
           path: data["config.toml"]
           pattern: '(?m)^\[tasks\]$\n(?:[^\[\n][^\n]*\n|\n)*^max_claim = 4242$'
 
-  - it: delivers tasks.max_part_bytes into config.toml from tasks.maxPartBytes
+  - it: delivers tasks.max_part_bytes into config.toml
     documentSelector:
       path: data["config.toml"]
     set:
@@ -600,7 +667,9 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
-      tasks.maxPartBytes: 4242
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
+      config.tasks.max_part_bytes: 4242
     asserts:
       - matchRegex:
           path: data["config.toml"]
@@ -617,6 +686,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       telemetry.logFormat: plain
     asserts:
       - matchRegex:
@@ -634,6 +705,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       telemetry.logLevel: contract-probe-telemetry-log-level
     asserts:
       - matchRegex:
@@ -651,6 +724,8 @@ tests:
       existingSecret: tabula-contract-probe
       keys.current: contract-probe
       keys.keys.contract-probe: ''
+      requests.hosts.contract-probe: {}
+      tasks.maxPartBytes: 1
       terms.maxDownloads: 4242
     asserts:
       - matchRegex:

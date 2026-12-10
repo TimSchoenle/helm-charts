@@ -1,0 +1,72 @@
+suite: servicemonitor
+templates:
+  - servicemonitor.yaml
+capabilities:
+  apiVersions:
+    - monitoring.coreos.com/v1
+set:
+  metrics.enabled: true
+tests:
+  - it: renders nothing while the ServiceMonitor is off
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: scrapes the metrics port of this release's Service
+    set:
+      metrics.serviceMonitor.enabled: true
+      metrics.serviceMonitor.interval: 15s
+      metrics.serviceMonitor.scrapeTimeout: 5s
+    asserts:
+      - isKind:
+          of: ServiceMonitor
+      - equal:
+          path: spec.endpoints[0].port
+          value: metrics
+      - equal:
+          path: spec.endpoints[0].path
+          value: /metrics
+      - equal:
+          path: spec.endpoints[0].interval
+          value: 15s
+      - equal:
+          path: spec.endpoints[0].scrapeTimeout
+          value: 5s
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/instance"]
+          value: RELEASE-NAME
+      - notExists:
+          path: spec.endpoints[0].relabelings
+
+  - it: keeps a duration a string even when it looks like a number
+    set:
+      metrics.serviceMonitor.enabled: true
+      metrics.serviceMonitor.interval: "0"
+    asserts:
+      - equal:
+          path: spec.endpoints[0].interval
+          value: "0"
+
+  - it: passes the relabelings and extra labels through
+    set:
+      metrics.serviceMonitor.enabled: true
+      metrics.serviceMonitor.labels:
+        release: prometheus
+      metrics.serviceMonitor.relabelings:
+        - action: replace
+          targetLabel: cluster
+          replacement: ci
+      metrics.serviceMonitor.metricRelabelings:
+        - action: drop
+          sourceLabels: [__name__]
+          regex: go_.*
+    asserts:
+      - equal:
+          path: metadata.labels.release
+          value: prometheus
+      - equal:
+          path: spec.endpoints[0].relabelings[0].targetLabel
+          value: cluster
+      - equal:
+          path: spec.endpoints[0].metricRelabelings[0].action
+          value: drop

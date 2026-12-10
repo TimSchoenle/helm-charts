@@ -103,11 +103,103 @@ tests:
       tasks.listen: localhost
     asserts:
       - failedTemplate:
-          errorPattern: 'tasks.listen \("localhost"\) does not end in a port number'
+          errorPattern: 'tasks.listen \("localhost"\) is not `host:port`'
+
+  - it: refuses a port outside the TCP range
+    set:
+      tasks.listen: 0.0.0.0:65536
+    asserts:
+      - failedTemplate:
+          errorPattern: 'tasks.listen \("0.0.0.0:65536"\) names port 65536, outside 1-65535'
+
+  - it: accepts a bracketed IPv6 listen address
+    set:
+      tasks.listen: "[::1]:50051"
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: refuses two enabled listeners on one port
+    set:
+      metrics.enabled: true
+      metrics.listen: 0.0.0.0:50051
+    asserts:
+      - failedTemplate:
+          errorPattern: 'tasks.listen \("0.0.0.0:50051"\) and metrics.listen \("0.0.0.0:50051"\) bind the same port'
+
+  - it: accepts one port on two distinct addresses
+    set:
+      tasks.listen: 10.0.0.1:9090
+      metrics.enabled: true
+      metrics.listen: 127.0.0.1:9090
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: refuses the request API without a host
+    set:
+      requests.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'requests.enabled is set but requests.hosts is empty'
+
+  - it: refuses a volume smaller than four parts
+    set:
+      archive.volumeMaxBytes: 268435455
+    asserts:
+      - failedTemplate:
+          errorPattern: 'archive.volumeMaxBytes \(268435455\) is below four parts'
+
+  - it: accepts a volume of exactly four parts
+    set:
+      archive.volumeMaxBytes: 268435456
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: refuses a current key the ring does not list
+    set:
+      keys.current: k2
+    asserts:
+      - failedTemplate:
+          errorPattern: 'keys.current \("k2"\) is not one of the ids in keys.keys'
+
+  - it: refuses a key id that cannot be a file name
+    set:
+      keys.current: k.1
+      keys.keys:
+        k1: null
+        k.1: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    asserts:
+      - failedTemplate:
+          errorPattern: 'keys.keys id "k.1" cannot be a secrets-directory file name'
+
+  - it: refuses a credential in the raw config tree
+    set:
+      config:
+        blobs:
+          main:
+            s3:
+              secret_access_key: not-in-a-configmap
+    asserts:
+      - failedTemplate:
+          errorPattern: 'config.blobs.main.s3.secret_access_key would put a credential into the ConfigMap'
+
+  - it: refuses a credential in the verbatim TOML
+    set:
+      configExtraToml: |
+        ledger_key = "not-in-a-configmap"
+    asserts:
+      - failedTemplate:
+          errorPattern: 'configExtraToml would put a credential into the ConfigMap'
 
   - it: refuses the TokenReview fallback without a token to call it with
     set:
       auth.tokenReview: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'auth.tokenReview is set while automountServiceAccountToken is false'
+
+  - it: checks a TokenReview fallback switched on through the raw config tree
+    set:
+      config.auth.token_review: true
     asserts:
       - failedTemplate:
           errorPattern: 'auth.tokenReview is set while automountServiceAccountToken is false'

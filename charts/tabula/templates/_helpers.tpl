@@ -334,7 +334,7 @@ requests__ticket_key: {{ .Values.requests.ticketKey | quote }}
 {{- end }}
 tasks__lease_token_key: {{ .Values.tasks.leaseTokenKey | quote }}
 {{- range $id, $key := (.Values.keys.keys | default dict) }}
-{{ printf "keys__keys__%s" $id }}: {{ $key | default "" | quote }}
+{{ printf "keys__keys__%s" $id | quote }}: {{ $key | default "" | quote }}
 {{- end }}
 {{- $fields := include "tabula.blobCredentialFields" . | fromYaml }}
 {{- range $id, $store := (.Values.blobs | default dict) }}
@@ -343,7 +343,7 @@ tasks__lease_token_key: {{ .Values.tasks.leaseTokenKey | quote }}
 {{- if kindIs "map" $section }}
 {{- range $field := $names }}
 {{- if hasKey $section $field }}
-{{ printf "blobs__%s__%s__%s" $id $backend $field }}: {{ get $section $field | default "" | quote }}
+{{ printf "blobs__%s__%s__%s" $id $backend $field | quote }}: {{ get $section $field | default "" | quote }}
 {{- end }}
 {{- end }}
 {{- end }}
@@ -361,14 +361,16 @@ The bundled PostgreSQL's object name, shared by its Secret, Service and Stateful
 {{/*
 The job store's URL: `databaseUrl` as written, or — with `postgresql.enabled` and no URL — one
 built for the bundled server. The password is query-escaped, because a generated or hand-picked
-one can carry `@`, `/` or `:`, each of which would end a different part of the URL.
+one can carry `@`, `/` or `:`, each of which would end a different part of the URL. `urlquery`
+writes a space as `+`, which the driver reads back as a literal plus, so every `+` it leaves is
+turned into `%20`; a literal plus is already `%2B` by then.
 */}}
 {{- define "tabula.databaseUrl" -}}
 {{- if .Values.databaseUrl -}}
 {{- .Values.databaseUrl -}}
 {{- else if .Values.postgresql.enabled -}}
 {{- $pg := .Values.postgresql -}}
-{{- printf "postgres://%s:%s@%s.%s.svc:5432/%s" (urlquery $pg.auth.username) (urlquery $pg.auth.password) (include "tabula.postgresql.fullname" .) (include "common.namespace" .) $pg.auth.database -}}
+{{- printf "postgres://%s:%s@%s.%s.svc:5432/%s" (urlquery $pg.auth.username | replace "+" "%20") (urlquery $pg.auth.password | replace "+" "%20") (include "tabula.postgresql.fullname" .) (include "common.namespace" .) $pg.auth.database -}}
 {{- end -}}
 {{- end -}}
 
@@ -389,38 +391,70 @@ spelling of the same fact, and the failure it produces is silent: the Service, t
 NetworkPolicy would agree with each other and disagree with the process. The port is the part
 after the last `:`, which is right for `[::]:50051` as well as for `0.0.0.0:50051`.
 
-Arguments: `ctx`, `key` (the value's name under `.Values`, for the message), `listen` (the value)
-and `default` (the image's own default, used when the value is empty).
+The address is read from the effective tree, so a `config.<section>.listen` override moves the
+container port with the process. An override that is not a socket address at all is left to the
+server, which refuses it at boot, and the port falls back to the chart value: the round-trip
+suite writes a placeholder there, and it has to render.
+
+Arguments: `ctx`, `key` (the value's name under `.Values`, for the message), `section` (the
+table the key lives in), `listen` (the chart value) and `default` (the image's own default, used
+when the value is empty).
 */}}
 {{- define "tabula.listenPort" -}}
-{{- with (include "tabula.listenPortError" .) -}}
+{{- $value := .listen | default .default -}}
+{{- with (include "tabula.listenPortError" (dict "key" .key "listen" $value "default" .default)) -}}
 {{- fail (printf "\n\nVALUES VALIDATION FAILED for chart %q:\n%s\n" $.ctx.Chart.Name .) -}}
 {{- end -}}
-{{- splitList ":" (.listen | default .default) | last -}}
+{{- $config := include "tabula.effectiveConfig" .ctx | fromYaml -}}
+{{- $section := get $config .section | default dict -}}
+{{- $raw := "" -}}
+{{- if kindIs "map" $section -}}
+{{- $raw = get $section "listen" | default "" | toString -}}
+{{- end -}}
+{{- if and $raw (not (include "tabula.listenPortError" (dict "key" .key "listen" $raw "default" .default))) -}}
+{{- $value = $raw -}}
+{{- end -}}
+{{- regexReplaceAll "^.*:" $value "" -}}
 {{- end -}}
 
 {{/*
 The complaint about a `listen` value, or nothing. Returned rather than raised so
 `tabula.validateValues` can fold it in with every other message; `tabula.listenPort` raises it
 directly as well, because it is reached from `service.yaml`, which does not run the validator.
+
+A value is `host:port` with a port from 1 to 65535: a host name or IPv4 address, or an IPv6
+address in brackets. A bare port is refused, because the server parses a socket address.
 */}}
 {{- define "tabula.listenPortError" -}}
-{{- $listen := .listen | default .default -}}
-{{- if not (regexMatch "^[0-9]+$" (splitList ":" $listen | last)) -}}
-{{- printf "  - %s (%q) does not end in a port number. It is `host:port`, e.g. `%s`, and the Service, the probes and the NetworkPolicy take the container port from it." .key $listen .default -}}
+{{- $listen := .listen | default .default | toString -}}
+{{- $port := regexReplaceAll "^.*:" $listen "" -}}
+{{- if not (regexMatch "^(\\[[0-9A-Fa-f:.]+\\]|[A-Za-z0-9.-]+):[0-9]{1,5}$" $listen) -}}
+{{- printf "  - %s (%q) is not `host:port`. Write it like `%s` (an IPv6 address goes in brackets, `[::]:%s`); the Service, the probes and the NetworkPolicy take the container port from it." .key $listen .default (regexReplaceAll "^.*:" .default "") -}}
+{{- else if or (lt (atoi $port) 1) (gt (atoi $port) 65535) -}}
+{{- printf "  - %s (%q) names port %s, outside 1-65535." .key $listen $port -}}
 {{- end -}}
 {{- end -}}
 
 {{- define "tabula.tasksPort" -}}
-{{- include "tabula.listenPort" (dict "ctx" . "key" "tasks.listen" "listen" .Values.tasks.listen "default" "0.0.0.0:50051") -}}
+{{- include "tabula.listenPort" (dict "ctx" . "key" "tasks.listen" "section" "tasks" "listen" .Values.tasks.listen "default" "0.0.0.0:50051") -}}
 {{- end -}}
 
 {{- define "tabula.requestsPort" -}}
-{{- include "tabula.listenPort" (dict "ctx" . "key" "requests.listen" "listen" .Values.requests.listen "default" "0.0.0.0:8080") -}}
+{{- include "tabula.listenPort" (dict "ctx" . "key" "requests.listen" "section" "requests" "listen" .Values.requests.listen "default" "0.0.0.0:8080") -}}
 {{- end -}}
 
 {{- define "tabula.metricsPort" -}}
-{{- include "tabula.listenPort" (dict "ctx" . "key" "metrics.listen" "listen" .Values.metrics.listen "default" "0.0.0.0:9090") -}}
+{{- include "tabula.listenPort" (dict "ctx" . "key" "metrics.listen" "section" "metrics" "listen" .Values.metrics.listen "default" "0.0.0.0:9090") -}}
+{{- end -}}
+
+{{/*
+Whether the TokenReview fallback is on in the document the server reads, as "true" or nothing.
+Taken from the effective tree, so `config.auth.token_review` is checked against the token mount
+and gets its ClusterRoleBinding exactly like `auth.tokenReview`.
+*/}}
+{{- define "tabula.tokenReview" -}}
+{{- $auth := get (include "tabula.effectiveConfig" . | fromYaml) "auth" | default dict -}}
+{{- if and (kindIs "map" $auth) (get $auth "token_review") -}}true{{- end -}}
 {{- end -}}
 
 {{/*
@@ -501,6 +535,22 @@ listener is switched on, so no port is declared that nothing listens on.
 {{- else if $ring -}}
 {{- if not .Values.keys.current -}}
 {{- $messages = append $messages "  - keys.keys is set but keys.current is not. `current` names the key that wraps new data keys, and the server refuses a ring without it." -}}
+{{- else if not (hasKey $ring (toString .Values.keys.current)) -}}
+{{- $messages = append $messages (printf "  - keys.current (%q) is not one of the ids in keys.keys (%s). The server only reads the keys listed there and refuses a ring whose current key is missing. Under `existingSecret`, list the id with an empty value." (toString .Values.keys.current) (join ", " (keys $ring | sortAlpha))) -}}
+{{- end -}}
+{{- end -}}
+
+{{- /*
+  Key ring and blob store ids become part of a secrets-directory file name
+  (`keys__keys__<id>`, `blobs__<id>__s3__secret_access_key`), where `__` is the nesting separator
+  and a `.` is refused outright. An id is letters, digits, `-` and single `_`.
+*/ -}}
+{{- $ids := dict "keys.keys" (keys $ring) "blobs" (keys (.Values.blobs | default dict)) -}}
+{{- range $where, $list := $ids -}}
+{{- range $id := $list -}}
+{{- if or (not (regexMatch "^[A-Za-z0-9-]+(_[A-Za-z0-9-]+)*$" $id)) -}}
+{{- $messages = append $messages (printf "  - %s id %q cannot be a secrets-directory file name. Use letters, digits, `-` and single `_` only: a `.` is refused by the loader and `__` would read as nesting." $where $id) -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 
@@ -524,11 +574,98 @@ listener is switched on, so no port is declared that nothing listens on.
 {{- end -}}
 {{- end -}}
 
+{{- if and .Values.requests.enabled (not .Values.requests.hosts) -}}
+{{- $messages = append $messages "  - requests.enabled is set but requests.hosts is empty. The request API serves only the host backends named there, and the server refuses to start without at least one. Add one, e.g. `requests.hosts.billing: {tenants: [acme]}`." -}}
+{{- end -}}
+
+{{- /*
+  The archive cross-check `ArchiveConfig::new` makes at boot: a volume holds at least four parts
+  of the largest size a remote extract may upload.
+*/ -}}
+{{- $part := .Values.tasks.maxPartBytes | default 67108864 | int64 -}}
+{{- $volume := .Values.archive.volumeMaxBytes | default 1073741824 | int64 -}}
+{{- if lt $volume (mul $part 4) -}}
+{{- $messages = append $messages (printf "  - archive.volumeMaxBytes (%d) is below four parts of tasks.maxPartBytes (%d), so at least %d. The server refuses to start otherwise." $volume $part (mul $part 4)) -}}
+{{- end -}}
+
+{{- /*
+  Two enabled listeners on one port collide unless both name distinct, specific addresses: the
+  server binds them one after another and stops when a bind fails.
+*/ -}}
+{{- $binds := list (list "tasks.listen" (.Values.tasks.listen | default "0.0.0.0:50051")) -}}
+{{- if .Values.requests.enabled -}}
+{{- $binds = append $binds (list "requests.listen" (.Values.requests.listen | default "0.0.0.0:8080")) -}}
+{{- end -}}
+{{- if .Values.metrics.enabled -}}
+{{- $binds = append $binds (list "metrics.listen" (.Values.metrics.listen | default "0.0.0.0:9090")) -}}
+{{- end -}}
+{{- $wildcards := list "0.0.0.0" "[::]" -}}
+{{- range $i, $a := $binds -}}
+{{- range $j, $b := $binds -}}
+{{- if lt $i $j -}}
+{{- $hostA := regexReplaceAll ":[0-9]*$" (index $a 1 | toString) "" -}}
+{{- $hostB := regexReplaceAll ":[0-9]*$" (index $b 1 | toString) "" -}}
+{{- $portA := regexReplaceAll "^.*:" (index $a 1 | toString) "" -}}
+{{- $portB := regexReplaceAll "^.*:" (index $b 1 | toString) "" -}}
+{{- if and (eq $portA $portB) (or (eq $hostA $hostB) (has $hostA $wildcards) (has $hostB $wildcards)) -}}
+{{- $messages = append $messages (printf "  - %s (%q) and %s (%q) bind the same port. The second bind fails and the server stops; give each listener its own port." (index $a 0) (index $a 1) (index $b 0) (index $b 1)) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- /*
+  Credentials that `config` or `configExtraToml` would carry into the ConfigMap. The server would
+  read them, but they would sit in plain text in an object far more widely readable than a
+  Secret, so they are refused here, before anything is written.
+*/ -}}
+{{- $raw := .Values.config | default dict -}}
+{{- $leaks := list -}}
+{{- range $path := list "database_url" "ledger_key" "tasks.lease_token_key" "requests.ticket_key" "keys.keys" -}}
+{{- $node := $raw -}}
+{{- $found := true -}}
+{{- range $seg := splitList "." $path -}}
+{{- if and $found (kindIs "map" $node) (hasKey $node $seg) -}}
+{{- $node = get $node $seg -}}
+{{- else -}}
+{{- $found = false -}}
+{{- end -}}
+{{- end -}}
+{{- if $found -}}
+{{- $leaks = append $leaks (printf "config.%s" $path) -}}
+{{- end -}}
+{{- end -}}
+{{- $fields := include "tabula.blobCredentialFields" . | fromYaml -}}
+{{- $rawBlobs := get $raw "blobs" | default dict -}}
+{{- if kindIs "map" $rawBlobs -}}
+{{- range $id, $store := $rawBlobs -}}
+{{- range $backend, $names := $fields -}}
+{{- $section := dict -}}
+{{- if kindIs "map" $store -}}
+{{- $section = get $store $backend -}}
+{{- end -}}
+{{- if kindIs "map" $section -}}
+{{- range $field := $names -}}
+{{- if hasKey $section $field -}}
+{{- $leaks = append $leaks (printf "config.blobs.%s.%s.%s" $id $backend $field) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if regexMatch "(?m)^\\s*\\[?\\s*(\"?(database_url|ledger_key|lease_token_key|ticket_key|access_key_id|secret_access_key|access_key|service_account_key)\"?\\s*=|keys\\.keys\\b)" (.Values.configExtraToml | default "") -}}
+{{- $leaks = append $leaks "configExtraToml" -}}
+{{- end -}}
+{{- with $leaks -}}
+{{- $messages = append $messages (printf "  - %s would put a credential into the ConfigMap. Set it through the chart's own value (`databaseUrl`, `ledgerKey`, `tasks.leaseTokenKey`, `requests.ticketKey`, `keys.keys`, a store's credential fields under `blobs`) or in the Secret named by `existingSecret`, which reach the pod as files." (join ", " .)) -}}
+{{- end -}}
+
 {{- /*
   `auth.tokenReview` calls the API server with the pod's own ServiceAccount token, which this chart
   does not mount by default.
 */ -}}
-{{- if and .Values.auth.tokenReview (not .Values.automountServiceAccountToken) -}}
+{{- if and (include "tabula.tokenReview" .) (not .Values.automountServiceAccountToken) -}}
 {{- $messages = append $messages "  - auth.tokenReview is set while automountServiceAccountToken is false. The TokenReview fallback calls the API server with the pod's own ServiceAccount token, so without the token every fallback fails. Set `automountServiceAccountToken: true`." -}}
 {{- end -}}
 

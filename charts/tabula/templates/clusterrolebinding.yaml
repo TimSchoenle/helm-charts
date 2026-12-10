@@ -3,11 +3,16 @@
   cannot be fetched, and only a subject bound to `system:auth-delegator` may create a
   TokenReview. Cluster-scoped, because TokenReview is: a RoleBinding cannot grant it.
 */ -}}
-{{- if and .Values.rbac.create .Values.auth.tokenReview }}
+{{- if and .Values.rbac.create (include "tabula.tokenReview" .) }}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: {{ printf "%s-%s-auth-delegator" (include "common.namespace" .) (include "common.fullname" .) | trunc 63 | trimSuffix "-" }}
+  {{- /*
+    Not cut to 63: a ClusterRoleBinding's name is a DNS subdomain of up to 253 characters, and a
+    63-character namespace and fullname still fit. Cutting would let two releases in a long-named
+    namespace end up with the same binding.
+  */}}
+  name: {{ printf "%s-%s-auth-delegator" (include "common.namespace" .) (include "common.fullname" .) }}
   labels:
     {{- include "common.labels" . | nindent 4 }}
   {{- with (include "common.annotations" .) }}

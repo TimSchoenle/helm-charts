@@ -1,0 +1,54 @@
+suite: clusterrolebinding
+templates:
+  - clusterrolebinding.yaml
+set:
+  auth.issuer: https://issuer.example.invalid
+tests:
+  - it: renders nothing without the TokenReview fallback
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: binds the ServiceAccount to system:auth-delegator for the TokenReview fallback
+    set:
+      auth.tokenReview: true
+    asserts:
+      - isKind:
+          of: ClusterRoleBinding
+      - equal:
+          path: metadata.name
+          value: NAMESPACE-RELEASE-NAME-tabula-auth-delegator
+      - equal:
+          path: roleRef.name
+          value: system:auth-delegator
+      - equal:
+          path: subjects[0]
+          value:
+            kind: ServiceAccount
+            name: RELEASE-NAME-tabula
+            namespace: NAMESPACE
+
+  - it: binds for a fallback switched on through the raw config tree
+    set:
+      config.auth.token_review: true
+    asserts:
+      - isKind:
+          of: ClusterRoleBinding
+
+  - it: leaves the binding to the operator with rbac.create off
+    set:
+      auth.tokenReview: true
+      rbac.create: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: keeps the release in the name for a long namespace
+    release:
+      namespace: a123456789012345678901234567890123456789012345678901234567890bc
+    set:
+      auth.tokenReview: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: a123456789012345678901234567890123456789012345678901234567890bc-RELEASE-NAME-tabula-auth-delegator

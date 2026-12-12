@@ -44,7 +44,7 @@ Args: ctx (root), service.
 {{- define "tankovault.privacyBlobVolumeMount" -}}
 {{- if and (has .service (list "api" "privacy")) (include "tankovault.privacyBlobOnVolume" .ctx) }}
 - name: privacy-blobs
-  mountPath: {{ .ctx.Values.privacy.blobRoot | quote }}
+  mountPath: {{ .ctx.Values.privacy.blob.root | quote }}
   readOnly: {{ eq .service "api" }}
 {{- end -}}
 {{- end -}}

@@ -520,7 +520,7 @@
               "type": "string"
             },
             "tag": {
-              "default": "v15.2.1@sha256:6b9a875b18e6312b2832470e43137da4e03497c3cfc65e90cb95d8a67877ec21",
+              "default": "v16.0.0@sha256:adfbeadeced7792bf75a1709b6318438724863a56271c1b5feb06efbef1f310a",
               "description": "Image tag, pinned by digest.",
               "required": [],
               "title": "tag",
@@ -6310,16 +6310,81 @@
     },
     "privacy": {
       "additionalProperties": true,
-      "description": "Personal-data exports, account erasure and restriction of processing (TankoVault v12). Read\nby the `privacy` service, which runs the export and erasure jobs and the erasure ledger, and in\npart by `api`, which opens the sealed export volumes and serves them. `kek` and the blob store\nmust be the same on both, which is why they live here rather than under `services.*.config`.",
+      "description": "Personal-data exports, account erasure and restriction of processing, run on tabula since\nTankoVault v16. Read by the `privacy` service, which runs the export and erasure jobs and the\nerasure ledger, and by `api`, which creates the jobs, opens the sealed export volumes and serves\nthem. Upstream has both read the same `[privacy]` block, so the chart renders this tree into both\ndocuments; `api` ignores what it does not use. The key ring and the blob store must be the same on\nboth, which is why they live here rather than under `services.*.config`.",
       "properties": {
         "archive": {
           "additionalProperties": true,
-          "description": "The `privacy.archive` settings.",
+          "description": "How export volumes are packaged (`privacy.archive`). `format` is not surfaced: `api` serves\nonly `sealed` volumes and refuses anything else at boot.",
           "properties": {
+            "compressionLevel": {
+              "default": "null",
+              "description": "DEFLATE level of every entry: 0 stores, 9 compresses hardest\n(`privacy.archive.compression_level`).",
+              "maximum": 9,
+              "minimum": 0,
+              "required": [],
+              "title": "compressionLevel",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "compressionMemory": {
+              "default": "null",
+              "description": "About how many bytes compression may hold: 3 MiB per parallel entry at least\n(`privacy.archive.compression_memory`).",
+              "minimum": 3145728,
+              "required": [],
+              "title": "compressionMemory",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "encoding": {
+              "anyOf": [
+                {
+                  "required": [],
+                  "type": "null"
+                },
+                {
+                  "enum": [
+                    "ndjson",
+                    "json",
+                    "csv"
+                  ],
+                  "required": []
+                }
+              ],
+              "default": "null",
+              "description": "How rows are written into part entries: `ndjson` as stored, `json` as one array per part,\nor `csv` with a header row (`privacy.archive.encoding`).",
+              "required": [],
+              "title": "encoding"
+            },
+            "parallelEntries": {
+              "default": "null",
+              "description": "Parts of a volume compressed at once, each on its own blocking thread\n(`privacy.archive.parallel_entries`).",
+              "maximum": 64,
+              "minimum": 1,
+              "required": [],
+              "title": "parallelEntries",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "prefix": {
+              "default": "null",
+              "description": "Start of every volume's file name: 1 to 32 of `[a-z0-9-]` (`privacy.archive.prefix`).",
+              "required": [],
+              "title": "prefix",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "volumeMaxBytes": {
               "default": "null",
-              "description": "Most bytes in one volume. At least four times `privacy.part_bytes`\n(`privacy.archive.volume_max_bytes`).",
-              "minimum": 0,
+              "description": "Largest volume, in bytes; at least four parts of the largest size\n(`privacy.archive.volume_max_bytes`).",
+              "minimum": 1,
               "required": [],
               "title": "volumeMaxBytes",
               "type": [
@@ -6331,42 +6396,10 @@
           "required": [],
           "title": "archive"
         },
-        "artifactTtlSecs": {
-          "default": "null",
-          "description": "Seconds a finished export stays downloadable (`privacy.artifact_ttl_secs`).",
-          "minimum": 1,
-          "required": [],
-          "title": "artifactTtlSecs",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "backupRetentionDays": {
-          "default": 30,
-          "description": "Days the operator keeps database backups. Required by the image, which publishes no\ndefault: only the operator knows it, and the ledger's retention is checked against it\n(`privacy.backup_retention_days`). `30` is upstream's compose default, not a fact about this\ncluster; set it to what your backups actually keep. `null` leaves the key out, and the\n`privacy` service then refuses to start.",
-          "minimum": 0,
-          "required": [],
-          "title": "backupRetentionDays",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
         "blob": {
           "additionalProperties": true,
           "description": "Where parts, sealed export volumes and the erasure ledger are kept. `filesystem` keeps them\non a volume `privacy` writes and `api` reads; `s3` keeps them in a bucket both reach. Same on\nboth services, which the chart guarantees by rendering one value into both documents.",
           "properties": {
-            "accessKeyId": {
-              "default": "",
-              "description": "Access key id. Required with `backend = \"s3\"` (`privacy.blob.access_key_id`). Delivered\nas the secrets-directory file `privacy__blob__access_key_id`.",
-              "required": [],
-              "title": "accessKeyId",
-              "type": [
-                "string",
-                "null"
-              ]
-            },
             "backend": {
               "anyOf": [
                 {
@@ -6376,41 +6409,23 @@
                 {
                   "enum": [
                     "filesystem",
-                    "s3"
+                    "s3",
+                    "gcs",
+                    "azure"
                   ],
                   "required": []
                 }
               ],
               "default": "filesystem",
-              "description": "`filesystem` keeps blobs under `privacy.blob_root`; `s3` keeps them in the bucket below\n(`privacy.blob.backend`). With `filesystem` the chart mounts `persistence` read-write into\n`privacy` and read-only into `api`; with `s3` it mounts nothing and opens internet egress\nfor `privacy`. Switching moves nothing: see upstream's `docs/OPERATIONS.md`, \"Moving export\nstorage to S3\", and this chart's UPGRADING.md.",
+              "description": "`filesystem` keeps blobs under `root`; `s3` keeps them in the bucket under `s3`\n(`privacy.blob.backend`). With `filesystem` the chart mounts `persistence` read-write into\n`privacy` and read-only into `api`; with `s3` it mounts nothing and opens internet egress\nfor `privacy`. Switching moves nothing: see this chart's UPGRADING.md.",
               "required": [],
               "title": "backend"
             },
-            "bucket": {
-              "default": "",
-              "description": "Bucket the blobs go into. It must exist. Required with `backend = \"s3\"`\n(`privacy.blob.bucket`).",
-              "required": [],
-              "title": "bucket",
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "endpoint": {
+            "fanout": {
               "default": "null",
-              "description": "Base URL of the S3 service, such as `https://s3.eu-central-1.amazonaws.com` or\n`http://rustfs:9000`; such a service root needs `path_style = true`, and without it the\nendpoint must be the bucket's own URL. Empty uses AWS's endpoint for the region.\n`http://` only on a private network: the bucket holds subject data\n(`privacy.blob.endpoint`).",
+              "description": "Spread keys over 256 two-hex-digit prefixes (`tabula_core::KeyFanout`), for object stores\nthat limit the request rate per prefix. Set it only on an empty store: blobs written without\nit are not found with it, and the other way round (`privacy.blob.fanout`).",
               "required": [],
-              "title": "endpoint",
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "pathStyle": {
-              "default": "null",
-              "description": "Address the bucket in the path instead of the host name. Required when `endpoint` is a\nservice root rather than the bucket's own URL, as with most self-hosted servers\n(`privacy.blob.path_style`).",
-              "required": [],
-              "title": "pathStyle",
+              "title": "fanout",
               "type": [
                 "boolean",
                 "null"
@@ -6453,7 +6468,7 @@
                 },
                 "size": {
                   "default": "5Gi",
-                  "description": "Size of the chart's claim. Volumes are bounded by `artifactTtlSecs` and `maxDownloads`,\nso this is roughly a week of exports.",
+                  "description": "Size of the chart's claim. Volumes are bounded by `terms.ttl` and `terms.maxDownloads`,\nso this is roughly a week of exports.",
                   "required": [],
                   "title": "size",
                   "type": "string"
@@ -6472,75 +6487,98 @@
               "required": [],
               "title": "persistence"
             },
-            "prefix": {
-              "default": "null",
-              "description": "Key prefix every blob is stored under, so one bucket can serve several deployments:\nlowercase letters, digits, `.`, `_`, `-` and `/` (`privacy.blob.prefix`).",
+            "root": {
+              "default": "/var/lib/tankovault/privacy",
+              "description": "Directory the `privacy` service writes parts, sealed volumes and the ledger to, and `api`\nreads volumes from (`privacy.blob.root`). Also the path the chart mounts `persistence` at,\nso the two cannot disagree. Unused with `backend: s3`.",
               "required": [],
-              "title": "prefix",
+              "title": "root",
               "type": [
                 "string",
                 "null"
               ]
             },
-            "region": {
-              "default": "null",
-              "description": "Signing region (`privacy.blob.region`).",
+            "s3": {
+              "additionalProperties": true,
+              "description": "The bucket behind `backend: s3` (`privacy.blob.s3`). The settings are written whenever they\nare set, so switching the backend is a one-value change.",
+              "properties": {
+                "accessKeyId": {
+                  "default": "",
+                  "description": "Access key id. Required with `backend = \"s3\"` (`privacy.blob.s3.access_key_id`).\nDelivered as the secrets-directory file `privacy__blob__s3__access_key_id`. `api` only\nreads, so a read-only key would do for it, but the chart delivers one pair to both.",
+                  "required": [],
+                  "title": "accessKeyId",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "bucket": {
+                  "default": "",
+                  "description": "Bucket the blobs go into. It must exist. Required with `backend = \"s3\"`\n(`privacy.blob.s3.bucket`).",
+                  "required": [],
+                  "title": "bucket",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endpoint": {
+                  "default": "null",
+                  "description": "Base URL of the service, such as `https://s3.eu-central-1.amazonaws.com` or\n`http://rustfs:9000`; such a service root needs `path_style`, and without it the endpoint\nmust be the bucket's own URL. `None` uses AWS's endpoint for the region. Plain `http://`\nis accepted only when spelled out here (`privacy.blob.s3.endpoint`).",
+                  "required": [],
+                  "title": "endpoint",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "pathStyle": {
+                  "default": "null",
+                  "description": "Addresses the bucket in the path (`endpoint/bucket/key`) instead of the host name.\nRequired when `endpoint` is a service root, as with most self-hosted servers\n(`privacy.blob.s3.path_style`).",
+                  "required": [],
+                  "title": "pathStyle",
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "prefix": {
+                  "default": "null",
+                  "description": "Key prefix every object is stored under, so one bucket can hold several stores\n(`privacy.blob.s3.prefix`).",
+                  "pattern": "^[a-z0-9_-]([a-z0-9._-]*[a-z0-9_-])?(/[a-z0-9_-]([a-z0-9._-]*[a-z0-9_-])?)*$",
+                  "required": [],
+                  "title": "prefix",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "region": {
+                  "default": "null",
+                  "description": "Signing region (`privacy.blob.s3.region`).",
+                  "required": [],
+                  "title": "region",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "secretAccessKey": {
+                  "default": "",
+                  "description": "Secret access key. Required with `backend = \"s3\"`\n(`privacy.blob.s3.secret_access_key`). Delivered as the secrets-directory file\n`privacy__blob__s3__secret_access_key`.",
+                  "required": [],
+                  "title": "secretAccessKey",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
               "required": [],
-              "title": "region",
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "secretAccessKey": {
-              "default": "",
-              "description": "Secret access key. Required with `backend = \"s3\"` (`privacy.blob.secret_access_key`).\nDelivered as the secrets-directory file `privacy__blob__secret_access_key`.",
-              "required": [],
-              "title": "secretAccessKey",
-              "type": [
-                "string",
-                "null"
-              ]
+              "title": "s3"
             }
           },
           "required": [],
           "title": "blob"
-        },
-        "blobRoot": {
-          "default": "/var/lib/tankovault/privacy",
-          "description": "Directory the `privacy` service writes parts, sealed volumes and the ledger to, and `api`\nreads volumes from (`privacy.blob_root`). Also the path the chart mounts\n`blob.persistence` at, so the two cannot disagree. Unused with `blob.backend: s3`.",
-          "required": [],
-          "title": "blobRoot",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "classes": {
-          "default": "null",
-          "description": "Task classes this worker claims: `privacy.control`, `privacy.light`, `privacy.heavy`\n(`privacy.classes`).",
-          "items": {
-            "required": [],
-            "type": "string"
-          },
-          "required": [],
-          "title": "classes",
-          "type": [
-            "array",
-            "null"
-          ]
-        },
-        "concurrency": {
-          "default": "null",
-          "description": "Tasks run at once (`privacy.concurrency`).",
-          "maximum": 4294967295,
-          "minimum": 0,
-          "required": [],
-          "title": "concurrency",
-          "type": [
-            "integer",
-            "null"
-          ]
         },
         "database": {
           "additionalProperties": true,
@@ -6595,46 +6633,134 @@
           "required": [],
           "title": "database"
         },
-        "eraseBatchRows": {
-          "default": "null",
-          "description": "Most rows one erase batch deletes; each batch is its own short transaction\n(`privacy.erase_batch_rows`).",
-          "minimum": 1,
-          "required": [],
-          "title": "eraseBatchRows",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "eraseLockTimeoutMs": {
-          "default": "null",
-          "description": "Milliseconds an erase batch waits for a lock before it gives up and its task retries\n(`privacy.erase_lock_timeout_ms`).",
-          "minimum": 1,
-          "required": [],
-          "title": "eraseLockTimeoutMs",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "heavyCost": {
-          "default": "null",
-          "description": "Partitions estimated above this many rows go to the heavy class (`privacy.heavy_cost`).",
-          "minimum": 0,
-          "required": [],
-          "title": "heavyCost",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "kek": {
+        "host": {
           "additionalProperties": true,
-          "description": "The key-encryption keys export volumes are sealed under: `privacy` seals with `current`,\n`api` opens with any of `keys`. Both services refuse to start without them.",
+          "description": "TankoVault's own privacy settings beside tabula's (`privacy.host`).",
+          "properties": {
+            "backupRetentionDays": {
+              "default": 30,
+              "description": "Days the operator keeps database backups. Required by the image, which publishes no\ndefault: only the operator knows it, and the ledger's retention is checked against it\n(`privacy.host.backup_retention_days`). `30` is upstream's compose default, not a fact about\nthis cluster; set it to what your backups actually keep. `null` leaves the key out, and the\n`privacy` service then refuses to start.",
+              "minimum": 0,
+              "required": [],
+              "title": "backupRetentionDays",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "eraseBatchRows": {
+              "default": "null",
+              "description": "Most rows one erase batch deletes; each batch is its own short transaction\n(`privacy.host.erase_batch_rows`).",
+              "minimum": 1,
+              "required": [],
+              "title": "eraseBatchRows",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "eraseLockTimeoutMs": {
+              "default": "null",
+              "description": "Milliseconds an erase batch waits for a lock before it gives up and its task retries\n(`privacy.host.erase_lock_timeout_ms`).",
+              "minimum": 1,
+              "required": [],
+              "title": "eraseLockTimeoutMs",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "ledgerRetentionDays": {
+              "default": "null",
+              "description": "Days an erasure ledger entry is kept. At least `backup_retention_days`, so no backup that\ncould bring an erased account back outlives the entry that erases it again\n(`privacy.host.ledger_retention_days`).",
+              "minimum": 1,
+              "required": [],
+              "title": "ledgerRetentionDays",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "maxAttempts": {
+              "default": "null",
+              "description": "Attempts each task of a job `api` creates gets before the job fails\n(`privacy.host.max_attempts`).",
+              "maximum": 4294967295,
+              "minimum": 1,
+              "required": [],
+              "title": "maxAttempts",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "partBytes": {
+              "default": "null",
+              "description": "Approximate most bytes in one part file, counted as stored row size\n(`privacy.host.part_bytes`).",
+              "minimum": 1,
+              "required": [],
+              "title": "partBytes",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "partRows": {
+              "default": "null",
+              "description": "Most rows in one part file (`privacy.host.part_rows`).",
+              "minimum": 1,
+              "required": [],
+              "title": "partRows",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "restrictionLiftNoticeDays": {
+              "default": "null",
+              "description": "Days between telling a subject that a restriction of processing will be lifted and the\nlift taking effect (GDPR Art. 18(3)) (`privacy.host.restriction_lift_notice_days`).",
+              "maximum": 90,
+              "minimum": 1,
+              "required": [],
+              "title": "restrictionLiftNoticeDays",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "ticketTtlSecs": {
+              "default": "null",
+              "description": "Seconds a download ticket can be redeemed for (`privacy.host.ticket_ttl_secs`).",
+              "maximum": 3600,
+              "minimum": 1,
+              "required": [],
+              "title": "ticketTtlSecs",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "upkeepIntervalSecs": {
+              "default": "null",
+              "description": "Seconds between passes that copy the erasure ledger into the blob store, lift due\nrestrictions and audit failed erasures (`privacy.host.upkeep_interval_secs`).",
+              "minimum": 1,
+              "required": [],
+              "title": "upkeepIntervalSecs",
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [],
+          "title": "host"
+        },
+        "keys": {
+          "additionalProperties": true,
+          "description": "The key ring export volumes are sealed under: `privacy` seals with `current`, `api` opens\nwith any of `keys`. Both services refuse to start without them. The chart delivers the ring as\n`current` plus one secrets-directory file per key; upstream's `keys.dir` alternative is not\nsurfaced.",
           "properties": {
             "current": {
               "default": "v1",
-              "description": "Id of the key that seals new volumes (`privacy.kek.current`). Must name an entry of\n`keys`. Lowercase letters and digits, optionally joined by single underscores or hyphens:\nthe id is part of the file name the key is delivered under, where `__` is the nesting\nseparator.",
+              "description": "Id of the key that wraps new data keys (`privacy.keys.current`). Must name an entry of\n`keys`. Lowercase letters and digits, optionally joined by single underscores or hyphens:\nthe id is part of the file name the key is delivered under, where `__` is the nesting\nseparator.",
               "required": [],
               "title": "current",
               "type": "string"
@@ -6643,7 +6769,7 @@
               "additionalProperties": {
                 "type": "string"
               },
-              "description": "The keys, by id: base64 (standard alphabet) of exactly 32 bytes each, `openssl rand\n-base64 32` (`privacy.kek.keys`). An empty value is generated and remembered. Each is\ndelivered as the secrets-directory file `privacy__kek__keys__\u003cid\u003e`, and with\n`existingSecret` the ids listed here are the keys projected from it. Rotate by adding an id,\npointing `current` at it, and dropping the old one once `artifactTtlSecs` has passed.\nLosing a key makes the volumes it sealed undownloadable.",
+              "description": "The keys, by id: base64 (standard alphabet) of exactly 32 bytes each, `openssl rand\n-base64 32` (`privacy.keys.keys`). An empty value is generated and remembered. Each is\ndelivered as the secrets-directory file `privacy__keys__keys__\u003cid\u003e`, and with\n`existingSecret` the ids listed here are the keys projected from it. Rotate in two steps: add\nan id and roll both services, then point `current` at it; drop the old one once `terms.ttl`\nhas passed. Losing a key makes the volumes it sealed undownloadable.",
               "properties": {
                 "v1": {
                   "default": "",
@@ -6660,22 +6786,11 @@
             }
           },
           "required": [],
-          "title": "kek"
-        },
-        "leaseSecs": {
-          "default": "null",
-          "description": "Seconds a claimed task is leased for before another worker may take it over\n(`privacy.lease_secs`).",
-          "minimum": 0,
-          "required": [],
-          "title": "leaseSecs",
-          "type": [
-            "integer",
-            "null"
-          ]
+          "title": "keys"
         },
         "ledgerKey": {
           "default": "",
-          "description": "Base64 (standard alphabet) key, at least 32 bytes, the erasure ledger digests account ids\nunder. Required: the service refuses to start without a usable one. Never reuse the\npassword pepper; losing it stops `reapply-erasures` from recognising erased accounts\n(`privacy.ledger_key`). Delivered as the secrets-directory file `privacy__ledger_key`.\nGenerated and remembered when empty; keep a copy with the backups' own secrets.",
+          "description": "Base64 (standard alphabet) key, at least 32 bytes, the erasure ledger digests subjects\nunder. Required on `privacy`: the service refuses to start without a usable one. Never reuse\nthe password pepper; losing it stops `reapply-erasures` from recognising erased accounts\n(`privacy.ledger_key`). Delivered to `privacy` alone as the secrets-directory file\n`privacy__ledger_key`. Generated and remembered when empty; keep a copy with the backups' own\nsecrets.",
           "required": [],
           "title": "ledgerKey",
           "type": [
@@ -6683,142 +6798,371 @@
             "null"
           ]
         },
-        "ledgerRetentionDays": {
-          "default": "null",
-          "description": "Days an erasure ledger entry is kept. At least `backup_retention_days`, so no backup that\ncould bring an erased account back outlives the entry that erases it again\n(`privacy.ledger_retention_days`).",
-          "minimum": 1,
+        "profile": {
+          "additionalProperties": true,
+          "description": "Which tasks a `privacy` replica claims, and how many at once (`privacy.profile`).",
+          "properties": {
+            "classes": {
+              "default": "null",
+              "description": "Task classes this worker claims (`privacy.profile.classes`).",
+              "items": {
+                "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)*$",
+                "required": [],
+                "type": "string"
+              },
+              "required": [],
+              "title": "classes",
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "concurrency": {
+              "default": "null",
+              "description": "Tasks run at once (`privacy.profile.concurrency`).",
+              "maximum": 4294967295,
+              "minimum": 1,
+              "required": [],
+              "title": "concurrency",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "lease": {
+              "default": "null",
+              "description": "How long a claimed task may go without a heartbeat before another worker may take it\n(`privacy.profile.lease`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "lease",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "maxTaskCost": {
+              "default": "null",
+              "description": "Largest task cost this worker will claim (`privacy.profile.max_task_cost`).",
+              "minimum": 1,
+              "required": [],
+              "title": "maxTaskCost",
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
           "required": [],
-          "title": "ledgerRetentionDays",
+          "title": "profile"
+        },
+        "store": {
+          "additionalProperties": true,
+          "description": "Job store limits and retry backoff (`privacy.store`).",
+          "properties": {
+            "maxDefer": {
+              "default": "null",
+              "description": "How long after its creation a job without a deadline may keep deferring tasks whose\nsource is not ready; a job with a deadline defers until the deadline instead\n(`privacy.store.max_defer`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "maxDefer",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "maxInFlightPerJob": {
+              "default": "null",
+              "description": "Most tasks of one job leased at once, so one job cannot take every worker\n(`privacy.store.max_in_flight_per_job`).",
+              "maximum": 4294967295,
+              "minimum": 1,
+              "required": [],
+              "title": "maxInFlightPerJob",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "retryAfterMax": {
+              "default": "null",
+              "description": "Longest wait a section's retry hint (`SectionError::retry_after`) can ask for, so a\nhostile `Retry-After` cannot park a task for years (`privacy.store.retry_after_max`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "retryAfterMax",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "retryBase": {
+              "default": "null",
+              "description": "Delay before the first retry; doubles per attempt (`privacy.store.retry_base`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "retryBase",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "retryMax": {
+              "default": "null",
+              "description": "Longest retry delay (`privacy.store.retry_max`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "retryMax",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [],
+          "title": "store"
+        },
+        "sweeper": {
+          "additionalProperties": true,
+          "description": "The sweeper that deletes expired, used-up and orphaned blobs and old job rows\n(`privacy.sweeper`).",
+          "properties": {
+            "batch": {
+              "default": "null",
+              "description": "Artifacts claimed at once (`privacy.sweeper.batch`).",
+              "maximum": 4294967295,
+              "minimum": 1,
+              "required": [],
+              "title": "batch",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "claimLease": {
+              "default": "null",
+              "description": "How long a claimed purge may take before another sweeper retries it\n(`privacy.sweeper.claim_lease`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "claimLease",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "drain": {
+              "default": "null",
+              "description": "Wait after the last download of an exhausted or expired artifact, so its reader has\nopened the blob. With presigned redirects, at least their lifetime\n(`tabula_archive::Delivery::check_drain`) (`privacy.sweeper.drain`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "drain",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "interval": {
+              "default": "null",
+              "description": "Wait between passes (`privacy.sweeper.interval`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "interval",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "jobRetention": {
+              "default": "null",
+              "description": "Age after its end at which a job's row is deleted, with its tasks, parts, artifacts and\ntickets. Unset (the default) keeps every job. A job is only deleted once its blob sweeps ran\nand none of its volumes can still be downloaded; its audit trail stays\n(`privacy.sweeper.job_retention`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "jobRetention",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "orphanGrace": {
+              "default": "null",
+              "description": "Age at which a blob nothing refers to is deleted. At least an hour: a blob is written\nbefore the row that refers to it (`privacy.sweeper.orphan_grace`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "orphanGrace",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tempGrace": {
+              "default": "null",
+              "description": "Age at which a temporary file from a write that never finished is deleted. Writes still\nstreaming stay younger than this (`privacy.sweeper.temp_grace`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "tempGrace",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [],
+          "title": "sweeper"
+        },
+        "terms": {
+          "additionalProperties": true,
+          "description": "How long a finished export stays downloadable, and how often (`privacy.terms`).",
+          "properties": {
+            "maxDownloads": {
+              "default": "null",
+              "description": "Downloads each volume allows: 1 to 2147483647, the artifact store's 32-bit count\n(`privacy.terms.max_downloads`).",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "required": [],
+              "title": "maxDownloads",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "ttl": {
+              "default": "null",
+              "description": "Time from the end of the assembly until the volumes expire: 1 second to 365 days\n(`privacy.terms.ttl`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "ttl",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [],
+          "title": "terms"
+        },
+        "ticketKey": {
+          "default": "",
+          "description": "Base64 (standard alphabet) key, at least 32 bytes, download tickets are digested under\n(HMAC-SHA-256). Required on `api`: it refuses to start without a usable one. A key of its own,\nnever the ledger key or the password pepper (`privacy.ticket_key`). Delivered to `api` alone\nas the secrets-directory file `privacy__ticket_key`. Generated and remembered when empty.",
+          "required": [],
+          "title": "ticketKey",
           "type": [
-            "integer",
+            "string",
             "null"
           ]
         },
-        "maxAttempts": {
-          "default": "null",
-          "description": "Attempts each task of a job gets before the job fails (`privacy.max_attempts`).",
-          "maximum": 4294967295,
-          "minimum": 0,
+        "worker": {
+          "additionalProperties": true,
+          "description": "The task runner inside `privacy` (`privacy.worker`). Twice `profile.lease` plus\n`settleTimeout` must fit in `blobSweepDelay`, or the service refuses to start.",
+          "properties": {
+            "blobSweepDelay": {
+              "default": "null",
+              "description": "Wait after a job ends before each of its blob sweeps. Must be at least twice the lease\nplus `settle_timeout`, so a writer that lost its lease has stopped\n(`privacy.worker.blob_sweep_delay`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "blobSweepDelay",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "blobSweepTimeout": {
+              "default": "null",
+              "description": "Longest one job's blob sweep may delete for; a slower one is abandoned and deferred. The\njob is held twice as long, so a retry never starts while a delete may still run\n(`privacy.worker.blob_sweep_timeout`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "blobSweepTimeout",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "heavyClass": {
+              "default": "null",
+              "description": "Class given to partitions costing more than `heavy_cost` (`privacy.worker.heavy_class`).",
+              "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)*$",
+              "required": [],
+              "title": "heavyClass",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "heavyCost": {
+              "default": "null",
+              "description": "The light/heavy threshold, in estimated rows (`privacy.worker.heavy_cost`).",
+              "minimum": 0,
+              "required": [],
+              "title": "heavyCost",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "lightClass": {
+              "default": "null",
+              "description": "Class given to partitions costing at most `heavy_cost` (`privacy.worker.light_class`).",
+              "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)*$",
+              "required": [],
+              "title": "lightClass",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "pollMax": {
+              "default": "null",
+              "description": "Longest idle wait between empty claims (`privacy.worker.poll_max`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "pollMax",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "pollMin": {
+              "default": "null",
+              "description": "First idle wait between empty claims; doubles up to `poll_max`\n(`privacy.worker.poll_min`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "pollMin",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reapInterval": {
+              "default": "null",
+              "description": "How often this worker repairs expired leases and sweeps the blobs of ended jobs\n(`privacy.worker.reap_interval`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "reapInterval",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "settleTimeout": {
+              "default": "null",
+              "description": "Longest wait for one store call that settles a task, so a hung store cannot hang shutdown\n(`privacy.worker.settle_timeout`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "settleTimeout",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "shutdownGrace": {
+              "default": "null",
+              "description": "How long in-flight tasks may run on after shutdown before their leases are released\n(`privacy.worker.shutdown_grace`).",
+              "pattern": "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$",
+              "required": [],
+              "title": "shutdownGrace",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
           "required": [],
-          "title": "maxAttempts",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "maxDownloads": {
-          "default": "null",
-          "description": "Downloads each volume allows (`privacy.max_downloads`).",
-          "maximum": 4294967295,
-          "minimum": 1,
-          "required": [],
-          "title": "maxDownloads",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "maxInFlightPerJob": {
-          "default": "null",
-          "description": "Most tasks of one job leased at once, so one job cannot take every worker\n(`privacy.max_in_flight_per_job`).",
-          "maximum": 4294967295,
-          "minimum": 0,
-          "required": [],
-          "title": "maxInFlightPerJob",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "maxTaskCost": {
-          "default": "null",
-          "description": "Largest partition, in estimated rows, this worker claims (`privacy.max_task_cost`).",
-          "minimum": 0,
-          "required": [],
-          "title": "maxTaskCost",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "orphanGraceSecs": {
-          "default": "null",
-          "description": "Seconds before a blob nothing refers to is deleted. At least an hour\n(`privacy.orphan_grace_secs`).",
-          "minimum": 3600,
-          "required": [],
-          "title": "orphanGraceSecs",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "partBytes": {
-          "default": "null",
-          "description": "Approximate most bytes in one part file, counted as stored row size\n(`privacy.part_bytes`).",
-          "minimum": 0,
-          "required": [],
-          "title": "partBytes",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "partRows": {
-          "default": "null",
-          "description": "Most rows in one part file (`privacy.part_rows`).",
-          "minimum": 0,
-          "required": [],
-          "title": "partRows",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "reconcileIntervalSecs": {
-          "default": "null",
-          "description": "Seconds between passes that copy erasure ledger rows missing from the blob-store ledger,\nsweep expired entries and audit failed erasures (`privacy.reconcile_interval_secs`).",
-          "minimum": 1,
-          "required": [],
-          "title": "reconcileIntervalSecs",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "restrictionLiftNoticeDays": {
-          "default": "null",
-          "description": "Days between telling a subject that a restriction of processing will be lifted and the\nlift taking effect (GDPR Art. 18(3)). 1 to 90 (`privacy.restriction_lift_notice_days`).",
-          "maximum": 90,
-          "minimum": 1,
-          "required": [],
-          "title": "restrictionLiftNoticeDays",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "sweeperIntervalSecs": {
-          "default": "null",
-          "description": "Seconds between sweeps for expired and orphaned blobs (`privacy.sweeper_interval_secs`).",
-          "minimum": 1,
-          "required": [],
-          "title": "sweeperIntervalSecs",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "ticketTtlSecs": {
-          "default": "null",
-          "description": "Seconds a download ticket can be redeemed for (`privacy.ticket_ttl_secs`).",
-          "maximum": 3600,
-          "minimum": 1,
-          "required": [],
-          "title": "ticketTtlSecs",
-          "type": [
-            "integer",
-            "null"
-          ]
+          "title": "worker"
         }
       },
       "required": [],
@@ -7549,7 +7893,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v15.2.1@sha256:f7cb8c61c1e9ceb7ff3d10d427cd6bbcd1dd538f7dbd46db8e738d44541a0eff",
+                  "default": "v16.0.0@sha256:cabd7334452cf4f79881a0944f1a51502fbf4f359b1fd19518cb55ca8292bcca",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -7774,7 +8118,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v15.2.1@sha256:e8ec00a1a6a9120c4373ca03649e9b2967638abc4d52a48b7f937ac2b361b1ed",
+                  "default": "v16.0.0@sha256:5158acb79f69ab007bf9124199e893ccc5be9085cbd64f6b0c9a6aa5ae575f61",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -7948,7 +8292,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v15.2.1@sha256:56e64426e139a62d72eb1ef057c482ffccd3cda552e13968a3120e24e24db57f",
+                  "default": "v16.0.0@sha256:17b64e2867e762664eb9c1a5866c0b9b17a3f6284c97b75feca448920ef506c3",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -8173,7 +8517,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v15.2.1@sha256:ea06000e5d310e765567eca35a409c1b70e781c181c679bf0dc7c836268d8eff",
+                  "default": "v16.0.0@sha256:c339c3c81e55dff05911e2a4bdd083964c4ec14ba5caa7b37eadc9ae72df4603",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -8347,7 +8691,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v15.2.1@sha256:3d7c203443ecceaeaaeae105f283de8d80222b8853bbcd5d439185301520d2a8",
+                  "default": "v16.0.0@sha256:71380e2b6d45c40ea3339165f7c92969cef83127e14da4de58cae4ded1e90bd0",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -8521,7 +8865,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v15.2.1@sha256:5fe700e83296d3481ce31cb966cea80ae09c0859590ba4b342960edeb1cf15a7",
+                  "default": "v16.0.0@sha256:76a64d914482eaa17867cf9c426fefd8b3f5692786757a1f2c8b02534ca9862f",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -8753,7 +9097,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v15.2.1@sha256:8e2a29dc81f027f77570ff6785c5079ef5a7f96a3fe435354b88d2e5d5221891",
+                  "default": "v16.0.0@sha256:4d599cec8458aced4f736468bf9308221b1d6f0525f90e3ec9c483562f5a7014",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -8934,7 +9278,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v15.2.1@sha256:44dab87d17ae613de516349d6a9511c837488b6e163d3cb544a19075672d7f5e",
+                  "default": "v16.0.0@sha256:c0c95cb0e5f97c7f0600fe89a50d60a635ff68228127dcc8bd5fdd9597e93c0e",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",
@@ -9159,7 +9503,7 @@
                   "type": "string"
                 },
                 "tag": {
-                  "default": "v15.2.1@sha256:5ce36cf41cec40535d776f6e0f769f3cad4e32f0765a71b79e058d3477174753",
+                  "default": "v16.0.0@sha256:3c46da740e2f83127d2429852c1b560495ad6e84a4bdd0448ee6e8bb504f7298",
                   "description": "Image tag, pinned by digest.",
                   "required": [],
                   "title": "tag",

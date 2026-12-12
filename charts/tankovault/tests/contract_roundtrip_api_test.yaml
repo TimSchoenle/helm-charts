@@ -9,7 +9,7 @@
 # Chart:       tankovault
 # Declaration: charts/tankovault/config-contract.yaml (document `api`)
 # Contract:    charts/tankovault/contracts/api.json
-# Coverage:    109 of 145 contract keys carry a probe, 87 through the chart's own value
+# Coverage:    130 of 193 contract keys carry a probe, 104 through the chart's own value
 #
 # Regenerate with `just contract-tests`. `just check-contract-tests` fails a pull request whose
 # committed copy has drifted from the contract it was generated against.
@@ -53,10 +53,10 @@ release:
 # `[email]` is written only when `email.host` or a base URL is set, so without a host the six
 # `email.*` cases assert against a block that is not there. And `branding.wordmark.accent` is
 # refused without `branding.wordmark.lead` — the accent half is only ever drawn beside a lead
-# half. `privacy.blob.bucket` answers the same kind of guard: the case probing
+# half. `privacy.blob.s3.bucket` answers the same kind of guard: the case probing
 # `privacy.blob.backend` writes `s3`, which is refused without a bucket. The key named
-# `contract-probe-privacy-kek-current` answers the guard on `privacy.kek.current`, which must
-# name an entry of `privacy.kek.keys`: the probe for it is that id, and the empty value is
+# `contract-probe-privacy-keys-current` answers the guard on `privacy.keys.current`, which must
+# name an entry of `privacy.keys.keys`: the probe for it is that id, and the empty value is
 # generated like any other key. Each of these is a chart value a case probing *it* then collides
 # with, and the generator answers that by routing those probes back into the raw tree rather
 # than by dropping the prerequisite. `existingSecret` answers one more guard, and a different
@@ -96,8 +96,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
     asserts:
@@ -153,6 +153,13 @@ tests:
   #   write through `services.api.config`, where the guard does not read, and prove that layer
   #   reaches each key in the document. That the chart's own `branding.*` values reach it too is
   #   covered by `branding_test.yaml`, which can use real URLs because a person wrote them.
+  #
+  # privacy.host.backup_retention_days:
+  #   Unrouted for the reason the `privacy` document gives: `tankovault.validateValues` refuses
+  #   a `privacy.host.backupRetentionDays` above the ledger's retention, and the generated probe
+  #   is a number with no relation to it. `api` receives the same `[privacy]` block as
+  #   `privacy`, so the chart's own value reaching this document is the default render itself:
+  #   `backup_retention_days = 30` here too.
 
   - it: delivers audit.enabled into config.toml from audit.enabled
     documentSelector:
@@ -170,8 +177,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       audit.enabled: false
@@ -196,8 +203,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       audit.recordIp: true
@@ -222,8 +229,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       audit.recordUserAgent: true
@@ -248,8 +255,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       audit.retentionDays: 4242
@@ -274,8 +281,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       audit.sweepIntervalHours: 4242
@@ -300,8 +307,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       auth.mfaChallengeTtlMinutes: 4242
@@ -326,8 +333,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       auth.session.cacheCap: 4242
@@ -352,8 +359,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       auth.signingKeyPath: contract-probe-auth-signing-key-path
@@ -378,8 +385,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       auth.signingKeyStageSecs: 4242
@@ -404,8 +411,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       auth.stepUpMaxTtlMinutes: 4242
@@ -430,8 +437,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       auth.stepUpTtlMinutes: 4242
@@ -456,8 +463,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       auth.tokenAudience: contract-probe-auth-token-audience
@@ -482,8 +489,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       auth.tokenIssuer: contract-probe-auth-token-issuer
@@ -508,8 +515,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       auth.tokenNextPublicKey: contract-probe-auth-token-next-public-key
@@ -534,8 +541,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       auth.tokenPreviousPublicKey: contract-probe-auth-token-previous-public-key
@@ -560,8 +567,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       auth.totpIssuer: contract-probe-auth-totp-issuer
@@ -586,8 +593,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.api.config.auth.webauthn_origin: contract-probe-auth-webauthn-origin
@@ -612,8 +619,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       auth.webauthnRpId: contract-probe-auth-webauthn-rp-id
@@ -638,8 +645,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       auth.webauthnRpName: contract-probe-auth-webauthn-rp-name
@@ -664,8 +671,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.api.config.bind_addr: contract-probe-bind-addr
@@ -690,8 +697,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.api.config.branding.bot_user_agent: contract-probe-branding-bot-user-agent
@@ -716,8 +723,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       branding.copyright.holder: contract-probe-branding-copyright-holder
@@ -742,8 +749,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       branding.copyright.notice: contract-probe-branding-copyright-notice
@@ -768,8 +775,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       branding.copyright.year: contract-probe-branding-copyright-year
@@ -794,8 +801,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       branding.licence.name: contract-probe-branding-licence-name
@@ -820,8 +827,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.api.config.branding.licence.url: contract-probe-branding-licence-url
@@ -846,8 +853,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       branding.name: contract-probe-branding-name
@@ -872,8 +879,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.api.config.branding.project_url: contract-probe-branding-project-url
@@ -898,8 +905,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.api.config.branding.releases_url: contract-probe-branding-releases-url
@@ -924,8 +931,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       branding.tagline: contract-probe-branding-tagline
@@ -950,8 +957,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       branding.wordmark.accent: contract-probe-branding-wordmark-accent
@@ -976,8 +983,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.api.config.branding.wordmark.lead: contract-probe-branding-wordmark-lead
@@ -1002,8 +1009,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       client.maxVersion: contract-probe-client-max-version
@@ -1028,8 +1035,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       client.minVersion: contract-probe-client-min-version
@@ -1054,8 +1061,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       client.releaseRepo: contract-probe-client-release-repo
@@ -1080,8 +1087,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.api.config.control_plane_url: contract-probe-control-plane-url
@@ -1106,8 +1113,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       database.acquireTimeoutSecs: 4242
@@ -1132,8 +1139,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       database.maxConnections: 4242
@@ -1158,8 +1165,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       email.baseUrl: contract-probe-email-base-url
@@ -1184,8 +1191,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       email.envelopeFrom: contract-probe-email-envelope-from
@@ -1210,8 +1217,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       email.from: contract-probe-email-from
@@ -1236,8 +1243,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.api.config.email.host: contract-probe-email-host
@@ -1262,8 +1269,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       email.port: 4242
@@ -1288,8 +1295,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       email.security: tls
@@ -1314,8 +1321,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       email.timeoutSecs: 4242
@@ -1340,8 +1347,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.api.config.email.username: contract-probe-email-username
@@ -1366,8 +1373,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       features.refreshSecs: 4242
@@ -1392,8 +1399,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.api.config.internal.caller.name: contract-probe-internal-caller-name
@@ -1418,8 +1425,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.api.config.internal.identity: 'off'
@@ -1444,8 +1451,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.api.config.internal.tls.ca: contract-probe-internal-tls-ca
@@ -1470,8 +1477,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.api.config.internal.tls.cert: contract-probe-internal-tls-cert
@@ -1496,8 +1503,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.api.config.internal.tls.key: contract-probe-internal-tls-key
@@ -1522,8 +1529,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.api.config.internal.tls.probe_listen: contract-probe-internal-tls-probe-listen
@@ -1548,8 +1555,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       legal.defaultLocale: contract-probe-legal-default-locale
@@ -1574,8 +1581,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       metrics.enabled: false
@@ -1600,8 +1607,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       metrics.httpRequests: false
@@ -1626,8 +1633,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.api.config.metrics.listen: contract-probe-metrics-listen
@@ -1652,8 +1659,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       metrics.route: contract-probe-metrics-route
@@ -1678,8 +1685,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       nats.eventsMaxAgeSecs: 4242
@@ -1687,6 +1694,188 @@ tests:
       - matchRegex:
           path: data["config.toml"]
           pattern: '(?m)^\[nats\]$\n(?:[^\[\n][^\n]*\n|\n)*^events_max_age_secs = 4242$'
+
+  - it: delivers privacy.archive.compression_level into config.toml from privacy.archive.compressionLevel
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      privacy.archive.compressionLevel: 0
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[privacy\.archive\]$\n(?:[^\[\n][^\n]*\n|\n)*^compression_level = 0$'
+
+  - it: delivers privacy.archive.compression_memory into config.toml from privacy.archive.compressionMemory
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      privacy.archive.compressionMemory: 3145728
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[privacy\.archive\]$\n(?:[^\[\n][^\n]*\n|\n)*^compression_memory = 3145728$'
+
+  - it: delivers privacy.archive.encoding into config.toml from privacy.archive.encoding
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      privacy.archive.encoding: json
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[privacy\.archive\]$\n(?:[^\[\n][^\n]*\n|\n)*^encoding = "json"$'
+
+  - it: delivers privacy.archive.format into config.toml
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      services.api.config.privacy.archive.format: aes_zip
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[privacy\.archive\]$\n(?:[^\[\n][^\n]*\n|\n)*^format = "aes_zip"$'
+
+  - it: delivers privacy.archive.parallel_entries into config.toml from privacy.archive.parallelEntries
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      privacy.archive.parallelEntries: 2
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[privacy\.archive\]$\n(?:[^\[\n][^\n]*\n|\n)*^parallel_entries = 2$'
+
+  - it: delivers privacy.archive.prefix into config.toml from privacy.archive.prefix
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      privacy.archive.prefix: contract-probe-privacy-archive-prefix
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[privacy\.archive\]$\n(?:[^\[\n][^\n]*\n|\n)*^prefix = "contract-probe-privacy-archive-prefix"$'
+
+  - it: delivers privacy.archive.volume_max_bytes into config.toml from privacy.archive.volumeMaxBytes
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      privacy.archive.volumeMaxBytes: 4242
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[privacy\.archive\]$\n(?:[^\[\n][^\n]*\n|\n)*^volume_max_bytes = 4242$'
 
   - it: delivers privacy.blob.backend into config.toml from privacy.blob.backend
     documentSelector:
@@ -1704,8 +1893,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       privacy.blob.backend: s3
@@ -1714,7 +1903,7 @@ tests:
           path: data["config.toml"]
           pattern: '(?m)^\[privacy\.blob\]$\n(?:[^\[\n][^\n]*\n|\n)*^backend = "s3"$'
 
-  - it: delivers privacy.blob.bucket into config.toml
+  - it: delivers privacy.blob.fanout into config.toml from privacy.blob.fanout
     documentSelector:
       path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
     set:
@@ -1730,17 +1919,17 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
-      services.api.config.privacy.blob.bucket: contract-probe-privacy-blob-bucket
+      privacy.blob.fanout: false
     asserts:
       - matchRegex:
           path: data["config.toml"]
-          pattern: '(?m)^\[privacy\.blob\]$\n(?:[^\[\n][^\n]*\n|\n)*^bucket = "contract-probe-privacy-blob-bucket"$'
+          pattern: '(?m)^\[privacy\.blob\]$\n(?:[^\[\n][^\n]*\n|\n)*^fanout = false$'
 
-  - it: delivers privacy.blob.endpoint into config.toml from privacy.blob.endpoint
+  - it: delivers privacy.blob.root into config.toml from privacy.blob.root
     documentSelector:
       path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
     set:
@@ -1756,17 +1945,17 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
-      privacy.blob.endpoint: contract-probe-privacy-blob-endpoint
+      privacy.blob.root: contract-probe-privacy-blob-root
     asserts:
       - matchRegex:
           path: data["config.toml"]
-          pattern: '(?m)^\[privacy\.blob\]$\n(?:[^\[\n][^\n]*\n|\n)*^endpoint = "contract-probe-privacy-blob-endpoint"$'
+          pattern: '(?m)^\[privacy\.blob\]$\n(?:[^\[\n][^\n]*\n|\n)*^root = "contract-probe-privacy-blob-root"$'
 
-  - it: delivers privacy.blob.path_style into config.toml from privacy.blob.pathStyle
+  - it: delivers privacy.blob.s3.bucket into config.toml
     documentSelector:
       path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
     set:
@@ -1782,17 +1971,17 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
-      privacy.blob.pathStyle: true
+      services.api.config.privacy.blob.s3.bucket: contract-probe-privacy-blob-s3-bucket
     asserts:
       - matchRegex:
           path: data["config.toml"]
-          pattern: '(?m)^\[privacy\.blob\]$\n(?:[^\[\n][^\n]*\n|\n)*^path_style = true$'
+          pattern: '(?m)^\[privacy\.blob\.s3\]$\n(?:[^\[\n][^\n]*\n|\n)*^bucket = "contract-probe-privacy-blob-s3-bucket"$'
 
-  - it: delivers privacy.blob.prefix into config.toml from privacy.blob.prefix
+  - it: delivers privacy.blob.s3.path_style into config.toml from privacy.blob.s3.pathStyle
     documentSelector:
       path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
     set:
@@ -1808,17 +1997,17 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
-      privacy.blob.prefix: contract-probe-privacy-blob-prefix
+      privacy.blob.s3.pathStyle: true
     asserts:
       - matchRegex:
           path: data["config.toml"]
-          pattern: '(?m)^\[privacy\.blob\]$\n(?:[^\[\n][^\n]*\n|\n)*^prefix = "contract-probe-privacy-blob-prefix"$'
+          pattern: '(?m)^\[privacy\.blob\.s3\]$\n(?:[^\[\n][^\n]*\n|\n)*^path_style = true$'
 
-  - it: delivers privacy.blob.region into config.toml from privacy.blob.region
+  - it: delivers privacy.blob.s3.region into config.toml from privacy.blob.s3.region
     documentSelector:
       path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
     set:
@@ -1834,17 +2023,17 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
-      privacy.blob.region: contract-probe-privacy-blob-region
+      privacy.blob.s3.region: contract-probe-privacy-blob-s3-region
     asserts:
       - matchRegex:
           path: data["config.toml"]
-          pattern: '(?m)^\[privacy\.blob\]$\n(?:[^\[\n][^\n]*\n|\n)*^region = "contract-probe-privacy-blob-region"$'
+          pattern: '(?m)^\[privacy\.blob\.s3\]$\n(?:[^\[\n][^\n]*\n|\n)*^region = "contract-probe-privacy-blob-s3-region"$'
 
-  - it: delivers privacy.blob_root into config.toml from privacy.blobRoot
+  - it: delivers privacy.delivery.channel into config.toml
     documentSelector:
       path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
     set:
@@ -1860,17 +2049,17 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
-      privacy.blobRoot: contract-probe-privacy-blob-root
+      services.api.config.privacy.delivery.channel: presigned_redirect
     asserts:
       - matchRegex:
           path: data["config.toml"]
-          pattern: '(?m)^\[privacy\]$\n(?:[^\[\n][^\n]*\n|\n)*^blob_root = "contract-probe-privacy-blob-root"$'
+          pattern: '(?m)^\[privacy\.delivery\]$\n(?:[^\[\n][^\n]*\n|\n)*^channel = "presigned_redirect"$'
 
-  - it: delivers privacy.kek.current into config.toml from privacy.kek.current
+  - it: delivers privacy.host.backup_retention_days into config.toml
     documentSelector:
       path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
     set:
@@ -1886,17 +2075,17 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
-      privacy.kek.current: contract-probe-privacy-kek-current
+      services.api.config.privacy.host.backup_retention_days: 4242
     asserts:
       - matchRegex:
           path: data["config.toml"]
-          pattern: '(?m)^\[privacy\.kek\]$\n(?:[^\[\n][^\n]*\n|\n)*^current = "contract-probe-privacy-kek-current"$'
+          pattern: '(?m)^\[privacy\.host\]$\n(?:[^\[\n][^\n]*\n|\n)*^backup_retention_days = 4242$'
 
-  - it: delivers privacy.max_attempts into config.toml from privacy.maxAttempts
+  - it: delivers privacy.host.erase_batch_rows into config.toml from privacy.host.eraseBatchRows
     documentSelector:
       path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
     set:
@@ -1912,17 +2101,17 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
-      privacy.maxAttempts: 4242
+      privacy.host.eraseBatchRows: 4242
     asserts:
       - matchRegex:
           path: data["config.toml"]
-          pattern: '(?m)^\[privacy\]$\n(?:[^\[\n][^\n]*\n|\n)*^max_attempts = 4242$'
+          pattern: '(?m)^\[privacy\.host\]$\n(?:[^\[\n][^\n]*\n|\n)*^erase_batch_rows = 4242$'
 
-  - it: delivers privacy.restriction_lift_notice_days into config.toml from privacy.restrictionLiftNoticeDays
+  - it: delivers privacy.host.erase_lock_timeout_ms into config.toml from privacy.host.eraseLockTimeoutMs
     documentSelector:
       path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
     set:
@@ -1938,17 +2127,17 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
-      privacy.restrictionLiftNoticeDays: 1
+      privacy.host.eraseLockTimeoutMs: 4242
     asserts:
       - matchRegex:
           path: data["config.toml"]
-          pattern: '(?m)^\[privacy\]$\n(?:[^\[\n][^\n]*\n|\n)*^restriction_lift_notice_days = 1$'
+          pattern: '(?m)^\[privacy\.host\]$\n(?:[^\[\n][^\n]*\n|\n)*^erase_lock_timeout_ms = 4242$'
 
-  - it: delivers privacy.ticket_ttl_secs into config.toml from privacy.ticketTtlSecs
+  - it: delivers privacy.host.ledger_retention_days into config.toml from privacy.host.ledgerRetentionDays
     documentSelector:
       path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
     set:
@@ -1964,15 +2153,379 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
-      privacy.ticketTtlSecs: 1
+      privacy.host.ledgerRetentionDays: 4242
     asserts:
       - matchRegex:
           path: data["config.toml"]
-          pattern: '(?m)^\[privacy\]$\n(?:[^\[\n][^\n]*\n|\n)*^ticket_ttl_secs = 1$'
+          pattern: '(?m)^\[privacy\.host\]$\n(?:[^\[\n][^\n]*\n|\n)*^ledger_retention_days = 4242$'
+
+  - it: delivers privacy.host.max_attempts into config.toml from privacy.host.maxAttempts
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      privacy.host.maxAttempts: 4242
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[privacy\.host\]$\n(?:[^\[\n][^\n]*\n|\n)*^max_attempts = 4242$'
+
+  - it: delivers privacy.host.part_bytes into config.toml from privacy.host.partBytes
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      privacy.host.partBytes: 4242
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[privacy\.host\]$\n(?:[^\[\n][^\n]*\n|\n)*^part_bytes = 4242$'
+
+  - it: delivers privacy.host.part_rows into config.toml from privacy.host.partRows
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      privacy.host.partRows: 4242
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[privacy\.host\]$\n(?:[^\[\n][^\n]*\n|\n)*^part_rows = 4242$'
+
+  - it: delivers privacy.host.restriction_lift_notice_days into config.toml from privacy.host.restrictionLiftNoticeDays
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      privacy.host.restrictionLiftNoticeDays: 1
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[privacy\.host\]$\n(?:[^\[\n][^\n]*\n|\n)*^restriction_lift_notice_days = 1$'
+
+  - it: delivers privacy.host.ticket_ttl_secs into config.toml from privacy.host.ticketTtlSecs
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      privacy.host.ticketTtlSecs: 1
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[privacy\.host\]$\n(?:[^\[\n][^\n]*\n|\n)*^ticket_ttl_secs = 1$'
+
+  - it: delivers privacy.host.upkeep_interval_secs into config.toml from privacy.host.upkeepIntervalSecs
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      privacy.host.upkeepIntervalSecs: 4242
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[privacy\.host\]$\n(?:[^\[\n][^\n]*\n|\n)*^upkeep_interval_secs = 4242$'
+
+  - it: delivers privacy.keys.current into config.toml from privacy.keys.current
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      privacy.keys.current: contract-probe-privacy-keys-current
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[privacy\.keys\]$\n(?:[^\[\n][^\n]*\n|\n)*^current = "contract-probe-privacy-keys-current"$'
+
+  - it: delivers privacy.keys.dir into config.toml
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      services.api.config.privacy.keys.dir: contract-probe-privacy-keys-dir
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[privacy\.keys\]$\n(?:[^\[\n][^\n]*\n|\n)*^dir = "contract-probe-privacy-keys-dir"$'
+
+  - it: delivers privacy.profile.concurrency into config.toml from privacy.profile.concurrency
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      privacy.profile.concurrency: 4242
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[privacy\.profile\]$\n(?:[^\[\n][^\n]*\n|\n)*^concurrency = 4242$'
+
+  - it: delivers privacy.profile.max_task_cost into config.toml from privacy.profile.maxTaskCost
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      privacy.profile.maxTaskCost: 4242
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[privacy\.profile\]$\n(?:[^\[\n][^\n]*\n|\n)*^max_task_cost = 4242$'
+
+  - it: delivers privacy.store.max_in_flight_per_job into config.toml from privacy.store.maxInFlightPerJob
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      privacy.store.maxInFlightPerJob: 4242
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[privacy\.store\]$\n(?:[^\[\n][^\n]*\n|\n)*^max_in_flight_per_job = 4242$'
+
+  - it: delivers privacy.sweeper.batch into config.toml from privacy.sweeper.batch
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      privacy.sweeper.batch: 4242
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[privacy\.sweeper\]$\n(?:[^\[\n][^\n]*\n|\n)*^batch = 4242$'
+
+  - it: delivers privacy.terms.max_downloads into config.toml from privacy.terms.maxDownloads
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      privacy.terms.maxDownloads: 4242
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[privacy\.terms\]$\n(?:[^\[\n][^\n]*\n|\n)*^max_downloads = 4242$'
+
+  - it: delivers privacy.worker.heavy_cost into config.toml from privacy.worker.heavyCost
+    documentSelector:
+      path: '$[?(@.metadata.labels["app.kubernetes.io/component"]=="api")].data["config.toml"]'
+    set:
+      anilist.clientId: probe-anilist-client-id
+      anilist.clientSecret: probe-anilist-client-secret
+      anilist.redirectUri: 'https://render-prerequisite.invalid/account/anilist-callback'
+      branding.wordmark.lead: Render
+      email.host: smtp.render-prerequisite.invalid
+      existingSecret: tankovault-contract-probe
+      internal.identity: token
+      internal.tokens.api: probe-internal-token-api-0123456789ab
+      internal.tokens.worker: probe-internal-token-worker-01234567
+      nats.enabled: true
+      postgresql.auth.password: probe-postgresql-password
+      postgresql.enabled: true
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
+      services.render.enabled: true
+      trawl.enabled: true
+      privacy.worker.heavyCost: 4242
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '(?m)^\[privacy\.worker\]$\n(?:[^\[\n][^\n]*\n|\n)*^heavy_cost = 4242$'
 
   - it: delivers rate_limit.auth.burst into config.toml from rateLimit.auth.burst
     documentSelector:
@@ -1990,8 +2543,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       rateLimit.auth.burst: 4242
@@ -2016,8 +2569,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       rateLimit.auth.perMinute: 4242
@@ -2042,8 +2595,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.api.config.rate_limit.backend: redis
@@ -2068,8 +2621,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       rateLimit.enabled: false
@@ -2094,8 +2647,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       rateLimit.expensive.burst: 4242
@@ -2120,8 +2673,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       rateLimit.expensive.perMinute: 4242
@@ -2146,8 +2699,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       rateLimit.global.burst: 4242
@@ -2172,8 +2725,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       rateLimit.global.perMinute: 4242
@@ -2198,8 +2751,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       rateLimit.trustForwardedFor: true
@@ -2224,8 +2777,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       security.cors.allowCredentials: true
@@ -2250,8 +2803,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       security.cors.maxAgeSecs: 4242
@@ -2276,8 +2829,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       security.exposeApiDocs: false
@@ -2302,8 +2855,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       security.hsts: true
@@ -2328,8 +2881,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       security.hstsMaxAgeSecs: 4242
@@ -2354,8 +2907,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       security.maxBodyBytes: 4242
@@ -2380,8 +2933,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       security.requestTimeoutSecs: 4242
@@ -2406,8 +2959,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       security.securityHeaders: false
@@ -2432,8 +2985,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       security.trustRequestId: true
@@ -2458,8 +3011,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       statementTimeouts.adminMaxConnections: 4242
@@ -2484,8 +3037,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       statementTimeouts.adminSecs: 4242
@@ -2510,8 +3063,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       statementTimeouts.interactiveSecs: 4242
@@ -2536,8 +3089,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.api.config.sync_url: contract-probe-sync-url
@@ -2562,8 +3115,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.jsonLogs: true
@@ -2588,8 +3141,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.logFilter: contract-probe-telemetry-log-filter
@@ -2614,8 +3167,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -2641,8 +3194,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -2668,8 +3221,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -2695,8 +3248,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -2722,8 +3275,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -2748,8 +3301,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -2775,8 +3328,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -2802,8 +3355,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -2829,8 +3382,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -2856,8 +3409,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -2883,8 +3436,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -2910,8 +3463,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -2937,8 +3490,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       telemetry.sentry.enabled: true
@@ -2964,8 +3517,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.api.config.telemetry.service_name: contract-probe-telemetry-service-name
@@ -2990,8 +3543,8 @@ tests:
       nats.enabled: true
       postgresql.auth.password: probe-postgresql-password
       postgresql.enabled: true
-      privacy.blob.bucket: render-prerequisite
-      privacy.kek.keys.contract-probe-privacy-kek-current: ''
+      privacy.blob.s3.bucket: render-prerequisite
+      privacy.keys.keys.contract-probe-privacy-keys-current: ''
       services.render.enabled: true
       trawl.enabled: true
       services.api.config.worker_url: contract-probe-worker-url
@@ -3064,13 +3617,69 @@ tests:
   #                           probe addresses a leaf
   # nats.url: `secret: true`: the probe would be committed to this repository, and a
   #           credential-shaped value in a test file is a credential
-  # privacy.blob.access_key_id: `secret: true`: the probe would be committed to this repository,
-  #                             and a credential-shaped value in a test file is a credential
-  # privacy.blob.secret_access_key: `secret: true`: the probe would be committed to this
-  #                                 repository, and a credential-shaped value in a test file is
-  #                                 a credential
-  # privacy.kek.keys: `secret: true`: the probe would be committed to this repository, and a
-  #                   credential-shaped value in a test file is a credential
+  # privacy.blob.s3.access_key_id: `secret: true`: the probe would be committed to this
+  #                                repository, and a credential-shaped value in a test file is a
+  #                                credential
+  # privacy.blob.s3.endpoint: `unknown`: the producer publishes no constraint for this key, so
+  #                           no probe can be known-valid
+  # privacy.blob.s3.prefix: `unknown`: the producer publishes no constraint for this key, so no
+  #                         probe can be known-valid
+  # privacy.blob.s3.secret_access_key: `secret: true`: the probe would be committed to this
+  #                                    repository, and a credential-shaped value in a test file
+  #                                    is a credential
+  # privacy.delivery.redirect_ttl: `unknown`: the producer publishes no constraint for this key,
+  #                                so no probe can be known-valid
+  # privacy.keys.keys: `secret: true`: the probe would be committed to this repository, and a
+  #                    credential-shaped value in a test file is a credential
+  # privacy.ledger_key: `secret: true`: the probe would be committed to this repository, and a
+  #                     credential-shaped value in a test file is a credential
+  # privacy.profile.classes: `structured`: the keys beneath it are the operator's own names, so
+  #                          the contract describes the container and not its contents and no
+  #                          probe addresses a leaf
+  # privacy.profile.lease: `unknown`: the producer publishes no constraint for this key, so no
+  #                        probe can be known-valid
+  # privacy.store.max_defer: `unknown`: the producer publishes no constraint for this key, so no
+  #                          probe can be known-valid
+  # privacy.store.retry_after_max: `unknown`: the producer publishes no constraint for this key,
+  #                                so no probe can be known-valid
+  # privacy.store.retry_base: `unknown`: the producer publishes no constraint for this key, so
+  #                           no probe can be known-valid
+  # privacy.store.retry_max: `unknown`: the producer publishes no constraint for this key, so no
+  #                          probe can be known-valid
+  # privacy.sweeper.claim_lease: `unknown`: the producer publishes no constraint for this key,
+  #                              so no probe can be known-valid
+  # privacy.sweeper.drain: `unknown`: the producer publishes no constraint for this key, so no
+  #                        probe can be known-valid
+  # privacy.sweeper.interval: `unknown`: the producer publishes no constraint for this key, so
+  #                           no probe can be known-valid
+  # privacy.sweeper.job_retention: `unknown`: the producer publishes no constraint for this key,
+  #                                so no probe can be known-valid
+  # privacy.sweeper.orphan_grace: `unknown`: the producer publishes no constraint for this key,
+  #                               so no probe can be known-valid
+  # privacy.sweeper.temp_grace: `unknown`: the producer publishes no constraint for this key, so
+  #                             no probe can be known-valid
+  # privacy.terms.ttl: `unknown`: the producer publishes no constraint for this key, so no probe
+  #                    can be known-valid
+  # privacy.ticket_key: `secret: true`: the probe would be committed to this repository, and a
+  #                     credential-shaped value in a test file is a credential
+  # privacy.worker.blob_sweep_delay: `unknown`: the producer publishes no constraint for this
+  #                                  key, so no probe can be known-valid
+  # privacy.worker.blob_sweep_timeout: `unknown`: the producer publishes no constraint for this
+  #                                    key, so no probe can be known-valid
+  # privacy.worker.heavy_class: `unknown`: the producer publishes no constraint for this key, so
+  #                             no probe can be known-valid
+  # privacy.worker.light_class: `unknown`: the producer publishes no constraint for this key, so
+  #                             no probe can be known-valid
+  # privacy.worker.poll_max: `unknown`: the producer publishes no constraint for this key, so no
+  #                          probe can be known-valid
+  # privacy.worker.poll_min: `unknown`: the producer publishes no constraint for this key, so no
+  #                          probe can be known-valid
+  # privacy.worker.reap_interval: `unknown`: the producer publishes no constraint for this key,
+  #                               so no probe can be known-valid
+  # privacy.worker.settle_timeout: `unknown`: the producer publishes no constraint for this key,
+  #                                so no probe can be known-valid
+  # privacy.worker.shutdown_grace: `unknown`: the producer publishes no constraint for this key,
+  #                                so no probe can be known-valid
   # redis.url: `secret: true`: the probe would be committed to this repository, and a
   #            credential-shaped value in a test file is a credential
   # security.cors.allowed_origins: `structured`: the keys beneath it are the operator's own

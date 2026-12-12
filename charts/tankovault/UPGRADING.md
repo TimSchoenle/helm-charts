@@ -7,6 +7,10 @@ Some of them require a manual step that nothing will remind you about:
 
 | Version | Applies to | Step |
 |---|---|---|
+| [12.0.0](#1200) | **every release** | follow upstream's one-way cut-over: let erasures finish, stop the subject-processing services, delete the blob store's top-level `jobs/` and `ledger/`, upgrade, then run `privacy import-restrictions`; quarantine older backups |
+| [12.0.0](#1200) | releases that set any `privacy.*` tunable, `privacy.kek` or `privacy.blob` bucket settings | move them to their new place (table below); the chart refuses the old names |
+| [12.0.0](#1200) | releases using `existingSecret` | rename `privacy__kek__keys__<id>` to `privacy__keys__keys__<id>` and `privacy__blob__{access_key_id,secret_access_key}` to `privacy__blob__s3__…`, and add `privacy__ticket_key` |
+| [12.0.0](#1200) | releases on Argo CD (no `lookup`) | set `privacy.keys.keys.v1` and `privacy.ticketKey` |
 | [11.0.0](#1100) | releases that let the chart render its Secret | keep the old `<fullname>` Secret while a rollback to 10.x may be needed, then delete it; the credentials now live in `<fullname>-credentials` |
 | [11.0.0](#1100) | anything outside the chart that reads the chart's Secret by name | point it at `<fullname>-credentials` |
 | [11.0.0](#1100) | releases that set `services.*.podDisruptionBudget.enabled` on one replica | set `maxUnavailable: 1` (and `minAvailable: null`), or run two replicas; the chart refuses a budget no eviction can satisfy |
@@ -46,6 +50,85 @@ Some of them require a manual step that nothing will remind you about:
 
 The values contract is enforced by `values.schema.json`, so a key a new major removed or
 renamed fails the render with the offending path named, rather than being silently ignored.
+
+## 12.0.0
+
+**TankoVault v16.0.0: the privacy engine moves to tabula, and its settings with it.** v16 runs
+exports, erasure and restriction of processing on [tabula](https://github.com/TimSchoenle/tabula)
+1.x and reads its `[privacy]` block as tabula's settings sections plus a `[privacy.host]` section of
+its own. Every flat `privacy.*` key the image read before is gone, which is why this is a major.
+`api` now reads the same `[privacy]` block as `privacy`, so the chart renders `privacy.*` into both
+documents; `api` ignores what it has no use for.
+
+**The upgrade is upstream's one-way cut-over**, not a rolling update: migration `0085_tabula_cut`
+drops every export and erasure job, every download ticket and the erasure ledger, and starts the
+new engine with an empty blob layout. Follow "Cutting over to tabula (one-way)" in upstream's
+`docs/OPERATIONS.md`. In chart terms:
+
+1. Let outstanding erasures finish (`0085` refuses to run while an account is `erasing`), then
+   scale `privacy`, `notifier`, `sync`, `control-plane` and `api` to zero.
+2. Delete the top-level `jobs/` and `ledger/` prefixes of the blob store: the claim
+   `<fullname>-privacy-blobs` (or `privacy.blob.persistence.existingClaim`), or the bucket. The new
+   engine writes under two-hex-digit prefixes, so nothing new is caught by this.
+3. Move your values (below) and `helm upgrade`. The migration Job applies tabula's migrations and
+   `0085`, which first copies every restriction in force into `privacy_restriction_carryover`.
+4. Once the services run, import the carried-over restrictions with upstream's
+   `xtask privacy import-restrictions`, until `SELECT count(*) FROM privacy_restriction_carryover`
+   is 0.
+5. Quarantine the database backups taken before the upgrade: the old ledger is gone, so
+   `reapply-erasures` cannot erase again the accounts such a backup would bring back.
+
+**What you have to do with your values**, if you set any of these. The chart refuses the old names
+at render time rather than ignoring them, since `privacy` accepts unknown keys:
+
+| 11.x value | 12.x value | Example |
+|---|---|---|
+| `privacy.kek.current` / `privacy.kek.keys.<id>` | `privacy.keys.current` / `privacy.keys.keys.<id>` | |
+| `privacy.blob.{bucket,endpoint,pathStyle,prefix,region}` | `privacy.blob.s3.{…}` | |
+| `privacy.blob.{accessKeyId,secretAccessKey}` | `privacy.blob.s3.{accessKeyId,secretAccessKey}` | |
+| `privacy.blobRoot` | `privacy.blob.root` | |
+| `privacy.backupRetentionDays`, `ledgerRetentionDays`, `eraseBatchRows`, `eraseLockTimeoutMs`, `maxAttempts`, `partBytes`, `partRows`, `restrictionLiftNoticeDays`, `ticketTtlSecs` | the same names under `privacy.host` | |
+| `privacy.reconcileIntervalSecs` | `privacy.host.upkeepIntervalSecs` | |
+| `privacy.classes`, `concurrency`, `maxTaskCost` | the same names under `privacy.profile` | |
+| `privacy.leaseSecs: 60` | `privacy.profile.lease` | `"1m"` |
+| `privacy.heavyCost` | `privacy.worker.heavyCost` | |
+| `privacy.maxInFlightPerJob` | `privacy.store.maxInFlightPerJob` | |
+| `privacy.artifactTtlSecs: 604800` | `privacy.terms.ttl` | `"7d"` |
+| `privacy.maxDownloads` | `privacy.terms.maxDownloads` | |
+| `privacy.sweeperIntervalSecs: 300` | `privacy.sweeper.interval` | `"5m"` |
+| `privacy.orphanGraceSecs: 86400` | `privacy.sweeper.orphanGrace` | `"1d"` |
+
+`privacy.host.backupRetentionDays` keeps its `30` default; set it to what your backups keep.
+
+**Credentials.** A release that lets the chart render its Secret needs nothing: on `helm upgrade`
+the chart generates and remembers the new entries.
+
+- The key ring moves from `privacy__kek__keys__<id>` to `privacy__keys__keys__<id>`. Under the new
+  name nothing is remembered yet, so a fresh key is generated, which is the new key ring the
+  cut-over asks for. The old entry is no longer written; nothing it sealed survives `0085`.
+- `privacy__ticket_key` is new and required on `api`, which digests download tickets under it. It
+  is generated and remembered, and projected into `api` alone.
+- The S3 credentials move to `privacy__blob__s3__access_key_id` and
+  `privacy__blob__s3__secret_access_key`.
+- `privacy__ledger_key` keeps its name and value. Upstream's runbook starts the new ledger under a
+  new key; to follow it, remove the entry from the chart's Secret before upgrading and one is
+  generated.
+
+With `existingSecret`, make those renames and add `privacy__ticket_key`
+(`openssl rand -base64 32`, never the ledger key or the password pepper) before upgrading: `api`
+and `privacy` refuse to start without them. On Argo CD (no `lookup`), set `privacy.keys.keys.v1`
+and `privacy.ticketKey` explicitly, or every sync generates new ones.
+
+**Raw configuration**: anything written into `config.privacy`, `services.api.config.privacy` or
+`services.privacy.config.privacy` in the old shape is passed through and ignored by the image (or
+refused, for a table it no longer knows). Rewrite it in the new shape. `blob.backend` and
+`blob.root` stay refused per service, as `blob_root` was.
+
+**New, optional:** the rest of tabula's tunables are values now, under `privacy.archive`,
+`privacy.blob.fanout`, `privacy.store`, `privacy.sweeper` (including `jobRetention`, default `90d`)
+and `privacy.worker`. `privacy.archive.format`, `privacy.delivery.*` and `privacy.keys.dir` are not
+surfaced: v16 accepts only the defaults of the first two, and the chart delivers the key ring as
+files.
 
 ## 11.0.0
 

@@ -598,92 +598,14 @@ security:
   {{- end }}
 {{- end }}
 {{- if has $service (list "api" "privacy") }}
-{{- $privacy := $ctx.Values.privacy }}
-{{- $shared := include "tankovault.privacy.shared" $ctx | fromYaml }}
 privacy:
-  {{- with include "tankovault.privacy.blobConfig" $ctx }}
-  blob:
-    {{- . | nindent 4 }}
-  {{- end }}
-  {{- if ne $shared.blob.backend "s3" }}
-  blob_root: {{ $shared.blobRoot | quote }}
-  {{- end }}
-  kek:
-    current: {{ $shared.kekCurrent | quote }}
-  {{- if eq $service "api" }}
-  {{- if not (kindIs "invalid" $privacy.maxAttempts) }}
-  max_attempts: {{ $privacy.maxAttempts | int64 }}
-  {{- end }}
-  {{- if not (kindIs "invalid" $privacy.restrictionLiftNoticeDays) }}
-  restriction_lift_notice_days: {{ $privacy.restrictionLiftNoticeDays | int64 }}
-  {{- end }}
-  {{- if not (kindIs "invalid" $privacy.ticketTtlSecs) }}
-  ticket_ttl_secs: {{ $privacy.ticketTtlSecs | int64 }}
-  {{- end }}
-  {{- else }}
-  {{- if not (kindIs "invalid" $privacy.archive.volumeMaxBytes) }}
-  archive:
-    volume_max_bytes: {{ $privacy.archive.volumeMaxBytes | int64 }}
-  {{- end }}
-  {{- with $privacy.classes }}
-  classes:
-    {{- toYaml . | nindent 4 }}
-  {{- end }}
-  {{- if not (kindIs "invalid" $privacy.artifactTtlSecs) }}
-  artifact_ttl_secs: {{ $privacy.artifactTtlSecs | int64 }}
-  {{- end }}
-  {{- if not (kindIs "invalid" $privacy.backupRetentionDays) }}
-  backup_retention_days: {{ $privacy.backupRetentionDays | int64 }}
-  {{- end }}
-  {{- if not (kindIs "invalid" $privacy.concurrency) }}
-  concurrency: {{ $privacy.concurrency | int64 }}
-  {{- end }}
-  {{- if not (kindIs "invalid" $privacy.eraseBatchRows) }}
-  erase_batch_rows: {{ $privacy.eraseBatchRows | int64 }}
-  {{- end }}
-  {{- if not (kindIs "invalid" $privacy.eraseLockTimeoutMs) }}
-  erase_lock_timeout_ms: {{ $privacy.eraseLockTimeoutMs | int64 }}
-  {{- end }}
-  {{- if not (kindIs "invalid" $privacy.heavyCost) }}
-  heavy_cost: {{ $privacy.heavyCost | int64 }}
-  {{- end }}
-  {{- if not (kindIs "invalid" $privacy.leaseSecs) }}
-  lease_secs: {{ $privacy.leaseSecs | int64 }}
-  {{- end }}
-  {{- if not (kindIs "invalid" $privacy.ledgerRetentionDays) }}
-  ledger_retention_days: {{ $privacy.ledgerRetentionDays | int64 }}
-  {{- end }}
-  {{- if not (kindIs "invalid" $privacy.maxDownloads) }}
-  max_downloads: {{ $privacy.maxDownloads | int64 }}
-  {{- end }}
-  {{- if not (kindIs "invalid" $privacy.maxInFlightPerJob) }}
-  max_in_flight_per_job: {{ $privacy.maxInFlightPerJob | int64 }}
-  {{- end }}
-  {{- if not (kindIs "invalid" $privacy.maxTaskCost) }}
-  max_task_cost: {{ $privacy.maxTaskCost | int64 }}
-  {{- end }}
-  {{- if not (kindIs "invalid" $privacy.orphanGraceSecs) }}
-  orphan_grace_secs: {{ $privacy.orphanGraceSecs | int64 }}
-  {{- end }}
-  {{- if not (kindIs "invalid" $privacy.partBytes) }}
-  part_bytes: {{ $privacy.partBytes | int64 }}
-  {{- end }}
-  {{- if not (kindIs "invalid" $privacy.partRows) }}
-  part_rows: {{ $privacy.partRows | int64 }}
-  {{- end }}
-  {{- if not (kindIs "invalid" $privacy.reconcileIntervalSecs) }}
-  reconcile_interval_secs: {{ $privacy.reconcileIntervalSecs | int64 }}
-  {{- end }}
-  {{- if not (kindIs "invalid" $privacy.sweeperIntervalSecs) }}
-  sweeper_interval_secs: {{ $privacy.sweeperIntervalSecs | int64 }}
-  {{- end }}
-  {{- end }}
+  {{- include "tankovault.privacy.config" $ctx | nindent 2 }}
 {{- end }}
 {{- end -}}
 
 {{/*
-The settings `api` and `privacy` must agree on — the blob store, its root and the current key —
-as one YAML map: `blob` (keyed like `.Values.privacy.blob`), `blobRoot` and `kekCurrent`.
+The settings `api` and `privacy` must agree on — the blob store and the current key — as one YAML
+map: `blob` (keyed like `.Values.privacy.blob`) and `keysCurrent`.
 
 Each service's own `config` block outranks everything the chart derives, so an override written
 under only one of them would otherwise point that service at storage or a key the other never
@@ -691,7 +613,7 @@ uses: exports `privacy` writes that `api` cannot open. An override of one of the
 either service is therefore folded into this map, and so reaches both documents;
 `tankovault.validateValues` refuses the two services overriding the same key differently.
 
-`blob.backend` and `blob_root` are not folded: they also decide which volume is mounted where,
+`blob.backend` and `blob.root` are not folded: they also decide which volume is mounted where,
 which Secret keys are projected and whether `privacy` gets internet egress, all of which read
 `.Values.privacy.*`. `tankovault.validateValues` refuses overriding either of them per service.
 
@@ -700,52 +622,81 @@ Args: ctx (root).
 {{- define "tankovault.privacy.shared" -}}
 {{- $privacy := .Values.privacy -}}
 {{- $blob := deepCopy $privacy.blob -}}
-{{- $blobRoot := $privacy.blobRoot -}}
-{{- $kekCurrent := $privacy.kek.current -}}
+{{- $s3 := $blob.s3 | default dict -}}
+{{- $keysCurrent := $privacy.keys.current -}}
 {{- range $service := list "api" "privacy" -}}
 {{- $override := dig "config" "privacy" dict (index $.Values.services $service | default dict) -}}
+{{- $blobOverride := (kindIs "map" $override.blob) | ternary $override.blob dict -}}
+{{- if hasKey $blobOverride "fanout" }}{{ $_ := set $blob "fanout" $blobOverride.fanout }}{{ end -}}
+{{- $s3Override := (kindIs "map" $blobOverride.s3) | ternary $blobOverride.s3 dict -}}
 {{- range $key, $camel := dict "bucket" "bucket" "endpoint" "endpoint" "path_style" "pathStyle" "prefix" "prefix" "region" "region" -}}
-{{- if hasKey ($override.blob | default dict) $key -}}
-{{- $_ := set $blob $camel (index $override.blob $key) -}}
+{{- if hasKey $s3Override $key -}}
+{{- $_ := set $s3 $camel (index $s3Override $key) -}}
 {{- end -}}
 {{- end -}}
-{{- if hasKey ($override.kek | default dict) "current" }}{{ $kekCurrent = $override.kek.current }}{{ end -}}
+{{- $keysOverride := (kindIs "map" $override.keys) | ternary $override.keys dict -}}
+{{- if hasKey $keysOverride "current" }}{{ $keysCurrent = $keysOverride.current }}{{ end -}}
 {{- end -}}
-{{- toYaml (dict "blob" $blob "blobRoot" $blobRoot "kekCurrent" $kekCurrent) -}}
+{{- $_ := set $blob "s3" $s3 -}}
+{{- toYaml (dict "blob" $blob "keysCurrent" $keysCurrent) -}}
 {{- end -}}
 
 {{/*
-The `[privacy.blob]` block, identical in the `api` and `privacy` documents.
+The `[privacy]` block, identical in the `api` and `privacy` documents.
 
-Upstream requires the two services to agree on the backend and its bucket — `privacy` writes what
-`api` streams — so the chart renders both from one define rather than letting a per-service
-override of either drift. The S3 credentials are not here: they travel the secrets directory.
+Upstream has `api` read the same block the `privacy` service does and ignore what it has no use
+for, and requires the two to agree on the blob store and the key ring — `privacy` writes what
+`api` streams — so the chart renders both from this one define. The secrets (the key ring's keys,
+the S3 credentials, the ledger and ticket keys) are not here: they travel the secrets directory.
+
+Every tunable is a `null`-means-unset value; only what is set is written, so the image's own
+default applies otherwise. Integers arrive from YAML as floats and are written back as integers.
 
 Args: ctx (root).
 */}}
-{{- define "tankovault.privacy.blobConfig" -}}
-{{- $blob := (include "tankovault.privacy.shared" . | fromYaml).blob -}}
-backend: {{ $blob.backend | quote }}
+{{- define "tankovault.privacy.config" -}}
+{{- $privacy := .Values.privacy -}}
+{{- $shared := include "tankovault.privacy.shared" . | fromYaml -}}
+{{- $out := dict -}}
+{{- /* section (config) -> camelCase value -> snake_case key, for the plain tunables. */ -}}
+{{- $sections := dict
+      "archive" (dict "compressionLevel" "compression_level" "compressionMemory" "compression_memory" "encoding" "encoding" "parallelEntries" "parallel_entries" "prefix" "prefix" "volumeMaxBytes" "volume_max_bytes")
+      "host" (dict "backupRetentionDays" "backup_retention_days" "eraseBatchRows" "erase_batch_rows" "eraseLockTimeoutMs" "erase_lock_timeout_ms" "ledgerRetentionDays" "ledger_retention_days" "maxAttempts" "max_attempts" "partBytes" "part_bytes" "partRows" "part_rows" "restrictionLiftNoticeDays" "restriction_lift_notice_days" "ticketTtlSecs" "ticket_ttl_secs" "upkeepIntervalSecs" "upkeep_interval_secs")
+      "profile" (dict "classes" "classes" "concurrency" "concurrency" "lease" "lease" "maxTaskCost" "max_task_cost")
+      "store" (dict "maxDefer" "max_defer" "maxInFlightPerJob" "max_in_flight_per_job" "retryAfterMax" "retry_after_max" "retryBase" "retry_base" "retryMax" "retry_max")
+      "sweeper" (dict "batch" "batch" "claimLease" "claim_lease" "drain" "drain" "interval" "interval" "jobRetention" "job_retention" "orphanGrace" "orphan_grace" "tempGrace" "temp_grace")
+      "terms" (dict "maxDownloads" "max_downloads" "ttl" "ttl")
+      "worker" (dict "blobSweepDelay" "blob_sweep_delay" "blobSweepTimeout" "blob_sweep_timeout" "heavyClass" "heavy_class" "heavyCost" "heavy_cost" "lightClass" "light_class" "pollMax" "poll_max" "pollMin" "poll_min" "reapInterval" "reap_interval" "settleTimeout" "settle_timeout" "shutdownGrace" "shutdown_grace") -}}
+{{- range $section, $fields := $sections -}}
+{{- $values := index $privacy $section | default dict -}}
+{{- $table := dict -}}
+{{- range $camel, $snake := $fields -}}
+{{- $value := index $values $camel -}}
+{{- if not (kindIs "invalid" $value) -}}
+{{- if kindIs "float64" $value }}{{ $value = int64 $value }}{{ end -}}
+{{- $_ := set $table $snake $value -}}
+{{- end -}}
+{{- end -}}
+{{- if $table }}{{ $_ := set $out $section $table }}{{ end -}}
+{{- end -}}
 {{- /*
-  The S3 settings are written whenever they are set, not only under `backend = "s3"`: the image
-  reads them only for that backend, and writing them regardless keeps a switch of the backend a
-  one-value change rather than a value that silently waits for another.
-*/}}
-{{- with $blob.bucket }}
-bucket: {{ . | quote }}
-{{- end }}
-{{- with $blob.endpoint }}
-endpoint: {{ . | quote }}
-{{- end }}
-{{- if not (kindIs "invalid" $blob.pathStyle) }}
-path_style: {{ $blob.pathStyle }}
-{{- end }}
-{{- with $blob.prefix }}
-prefix: {{ . | quote }}
-{{- end }}
-{{- with $blob.region }}
-region: {{ . | quote }}
-{{- end }}
+  The blob store. The S3 settings are written whenever they are set, not only under
+  `backend = "s3"`: the image reads them only for that backend, and writing them regardless keeps a
+  switch of the backend a one-value change rather than a value that silently waits for another.
+*/ -}}
+{{- $blob := $shared.blob -}}
+{{- $blobOut := dict "backend" $blob.backend -}}
+{{- if and (ne $blob.backend "s3") $blob.root }}{{ $_ := set $blobOut "root" $blob.root }}{{ end -}}
+{{- if not (kindIs "invalid" $blob.fanout) }}{{ $_ := set $blobOut "fanout" $blob.fanout }}{{ end -}}
+{{- $s3 := dict -}}
+{{- range $camel, $snake := dict "bucket" "bucket" "endpoint" "endpoint" "prefix" "prefix" "region" "region" -}}
+{{- with index $blob.s3 $camel }}{{ $_ := set $s3 $snake (toString .) }}{{ end -}}
+{{- end -}}
+{{- if not (kindIs "invalid" $blob.s3.pathStyle) }}{{ $_ := set $s3 "path_style" $blob.s3.pathStyle }}{{ end -}}
+{{- if $s3 }}{{ $_ := set $blobOut "s3" $s3 }}{{ end -}}
+{{- $_ := set $out "blob" $blobOut -}}
+{{- $_ := set $out "keys" (dict "current" (toString $shared.keysCurrent)) -}}
+{{- toYaml $out -}}
 {{- end -}}
 
 {{/*

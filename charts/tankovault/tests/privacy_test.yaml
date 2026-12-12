@@ -1,5 +1,5 @@
 suite: test the privacy service and its credentials
-# TankoVault v12 adds a tenth service, `privacy`, which runs personal-data export and erasure jobs.
+# TankoVault v12 added a tenth service, `privacy`, which runs personal-data export and erasure jobs.
 # These pin what the chart has to get right for it: the export keys reach both `api` and `privacy`
 # and nothing else, the service connects as its own database role and never holds the owner's URL,
 # the blob volume is shared read-write/read-only, and the configuration both services must agree
@@ -15,7 +15,7 @@ templates:
 values:
   - ../ci/default.yaml
 set:
-  privacy.kek.keys.v1: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+  privacy.keys.keys.v1: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
   privacy.ledgerKey: bGVkZ2VyLWtleS0wMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1
   privacy.database.password: probePrivacyPassword
 tests:
@@ -37,7 +37,7 @@ tests:
     documentIndex: 0
     asserts:
       - equal:
-          path: stringData.privacy__kek__keys__v1
+          path: stringData.privacy__keys__keys__v1
           value: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
       - equal:
           path: stringData.privacy__ledger_key
@@ -68,8 +68,8 @@ tests:
       - contains:
           path: spec.template.spec.volumes[?(@.name == "secrets")].projected.sources[0].secret.items
           content:
-            key: privacy__kek__keys__v1
-            path: privacy__kek__keys__v1
+            key: privacy__keys__keys__v1
+            path: privacy__keys__keys__v1
       - contains:
           path: spec.template.spec.volumes[?(@.name == "secrets")].projected.sources[0].secret.items
           content:
@@ -137,8 +137,8 @@ tests:
       - contains:
           path: spec.template.spec.volumes[?(@.name == "secrets")].projected.sources[0].secret.items
           content:
-            key: privacy__kek__keys__v1
-            path: privacy__kek__keys__v1
+            key: privacy__keys__keys__v1
+            path: privacy__keys__keys__v1
       - notContains:
           path: spec.template.spec.volumes[?(@.name == "secrets")].projected.sources[0].secret.items
           content:
@@ -159,8 +159,8 @@ tests:
       - notContains:
           path: spec.template.spec.volumes[?(@.name == "secrets")].projected.sources[0].secret.items
           content:
-            key: privacy__kek__keys__v1
-            path: privacy__kek__keys__v1
+            key: privacy__keys__keys__v1
+            path: privacy__keys__keys__v1
 
   - it: mounts the blob volume read-write into privacy and read-only into api
     template: deployment.yaml
@@ -262,26 +262,26 @@ tests:
     template: configmap.yaml
     set:
       privacy.blob.backend: s3
-      privacy.blob.bucket: tankovault-privacy
-      privacy.blob.endpoint: https://s3.example.com
-      privacy.blob.accessKeyId: probe-access-key
-      privacy.blob.secretAccessKey: probe-secret-key
+      privacy.blob.s3.bucket: tankovault-privacy
+      privacy.blob.s3.endpoint: https://s3.example.com
+      privacy.blob.s3.accessKeyId: probe-access-key
+      privacy.blob.s3.secretAccessKey: probe-secret-key
     asserts:
       - matchRegex:
           path: data["config.toml"]
-          pattern: '\[privacy\.blob\]\nbackend = "s3"\nbucket = "tankovault-privacy"\nendpoint = "https://s3.example.com"'
+          pattern: '\[privacy\.blob\]\nbackend = "s3"\n\n\[privacy\.blob\.s3\]\nbucket = "tankovault-privacy"\nendpoint = "https://s3.example.com"'
         documentSelector:
           path: metadata.name
           value: RELEASE-NAME-tankovault-api-config
       - matchRegex:
           path: data["config.toml"]
-          pattern: '\[privacy\.blob\]\nbackend = "s3"\nbucket = "tankovault-privacy"\nendpoint = "https://s3.example.com"'
+          pattern: '\[privacy\.blob\]\nbackend = "s3"\n\n\[privacy\.blob\.s3\]\nbucket = "tankovault-privacy"\nendpoint = "https://s3.example.com"'
         documentSelector:
           path: metadata.name
           value: RELEASE-NAME-tankovault-privacy-config
       - notMatchRegex:
           path: data["config.toml"]
-          pattern: blob_root
+          pattern: '(?m)^root = '
         documentSelector:
           path: metadata.name
           value: RELEASE-NAME-tankovault-privacy-config
@@ -292,9 +292,9 @@ tests:
       - pvc-privacy.yaml
     set:
       privacy.blob.backend: s3
-      privacy.blob.bucket: tankovault-privacy
-      privacy.blob.accessKeyId: probe-access-key
-      privacy.blob.secretAccessKey: probe-secret-key
+      privacy.blob.s3.bucket: tankovault-privacy
+      privacy.blob.s3.accessKeyId: probe-access-key
+      privacy.blob.s3.secretAccessKey: probe-secret-key
     asserts:
       - hasDocuments:
           count: 0
@@ -309,45 +309,45 @@ tests:
   - it: refuses a current key with no entry
     template: serviceaccount.yaml
     set:
-      privacy.kek.current: v2
+      privacy.keys.current: v2
     asserts:
       - failedTemplate:
           errorPattern: "The current export key is \"v2\""
 
-  - it: refuses an export key that is not 32 bytes
+  - it: refuses a key-ring key that is not 32 bytes
     template: serviceaccount.yaml
     set:
-      privacy.kek.keys.v1: c2hvcnQ=
+      privacy.keys.keys.v1: c2hvcnQ=
     asserts:
       - failedTemplate:
-          errorPattern: "privacy.kek.keys.v1 must be base64 of exactly 32 bytes"
+          errorPattern: "privacy.keys.keys.v1 must be base64 of exactly 32 bytes"
 
   - it: refuses S3 without a bucket
     template: serviceaccount.yaml
     set:
       privacy.blob.backend: s3
-      privacy.blob.accessKeyId: probe-access-key
-      privacy.blob.secretAccessKey: probe-secret-key
+      privacy.blob.s3.accessKeyId: probe-access-key
+      privacy.blob.s3.secretAccessKey: probe-secret-key
     asserts:
       - failedTemplate:
-          errorPattern: "privacy.blob.backend=s3 needs privacy.blob.bucket"
+          errorPattern: "privacy.blob.backend=s3 needs privacy.blob.s3.bucket"
 
   - it: refuses a missing backup retention
     template: serviceaccount.yaml
     set:
-      privacy.backupRetentionDays: null
+      privacy.host.backupRetentionDays: null
     asserts:
       - failedTemplate:
-          errorPattern: "privacy.backupRetentionDays is required"
+          errorPattern: "privacy.host.backupRetentionDays is required"
 
   - it: refuses a ledger kept shorter than the backups
     template: serviceaccount.yaml
     set:
-      privacy.backupRetentionDays: 30
-      privacy.ledgerRetentionDays: 10
+      privacy.host.backupRetentionDays: 30
+      privacy.host.ledgerRetentionDays: 10
     asserts:
       - failedTemplate:
-          errorPattern: "privacy.ledgerRetentionDays \\(the image defaults it to 400 when unset\\) must be at least privacy.backupRetentionDays"
+          errorPattern: "privacy.host.ledgerRetentionDays \\(the image defaults it to 400 when unset\\) must be at least privacy.host.backupRetentionDays"
 
   - it: refuses a second privacy replica on a ReadWriteOnce volume
     template: serviceaccount.yaml
@@ -369,18 +369,18 @@ tests:
   - it: renders a non-default current key into both documents
     template: configmap.yaml
     set:
-      privacy.kek.current: v2
-      privacy.kek.keys.v2: YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXowMTIzNDU=
+      privacy.keys.current: v2
+      privacy.keys.keys.v2: YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXowMTIzNDU=
     asserts:
       - matchRegex:
           path: data["config.toml"]
-          pattern: '\[privacy\.kek\]\ncurrent = "v2"'
+          pattern: '\[privacy\.keys\]\ncurrent = "v2"'
         documentSelector:
           path: metadata.name
           value: RELEASE-NAME-tankovault-api-config
       - matchRegex:
           path: data["config.toml"]
-          pattern: '\[privacy\.kek\]\ncurrent = "v2"'
+          pattern: '\[privacy\.keys\]\ncurrent = "v2"'
         documentSelector:
           path: metadata.name
           value: RELEASE-NAME-tankovault-privacy-config
@@ -390,7 +390,7 @@ tests:
     # override under `api` alone would point it at a bucket `privacy` never writes to.
     template: configmap.yaml
     set:
-      services.api.config.privacy.blob.bucket: from-api
+      services.api.config.privacy.blob.s3.bucket: from-api
     asserts:
       - matchRegex:
           path: data["config.toml"]
@@ -402,19 +402,19 @@ tests:
   - it: refuses the two services overriding the shared blob store differently
     template: serviceaccount.yaml
     set:
-      services.api.config.privacy.blob.bucket: bucket-a
-      services.privacy.config.privacy.blob.bucket: bucket-b
+      services.api.config.privacy.blob.s3.bucket: bucket-a
+      services.privacy.config.privacy.blob.s3.bucket: bucket-b
     asserts:
       - failedTemplate:
-          errorPattern: "services.api.config.privacy.blob.bucket and services.privacy.config.privacy.blob.bucket disagree"
+          errorPattern: "services.api.config.privacy.blob.s3.bucket and services.privacy.config.privacy.blob.s3.bucket disagree"
 
   - it: refuses a key id containing the nesting separator
     template: serviceaccount.yaml
     set:
-      privacy.kek.keys.v2__east: YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXowMTIzNDU=
+      privacy.keys.keys.v2__east: YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXowMTIzNDU=
     asserts:
       - failedTemplate:
-          errorPattern: 'privacy.kek key id "v2__east"'
+          errorPattern: 'privacy.keys key id "v2__east"'
 
   - it: refuses stopping privacy by replica count while api follows it onto its node
     template: serviceaccount.yaml
@@ -482,9 +482,9 @@ tests:
       networkPolicy.enabled: true
       networkPolicy.engine: both
       privacy.blob.backend: s3
-      privacy.blob.bucket: tankovault-privacy
-      privacy.blob.accessKeyId: probe-access-key
-      privacy.blob.secretAccessKey: probe-secret-key
+      privacy.blob.s3.bucket: tankovault-privacy
+      privacy.blob.s3.accessKeyId: probe-access-key
+      privacy.blob.s3.secretAccessKey: probe-secret-key
     asserts:
       - contains:
           path: spec.egress[?(@.to[0].ipBlock)].to
@@ -510,10 +510,10 @@ tests:
   - it: refuses a per-service override of the blob backend or root, which the volume ignores
     template: serviceaccount.yaml
     set:
-      services.api.config.privacy.blob_root: /elsewhere
+      services.api.config.privacy.blob.root: /elsewhere
     asserts:
       - failedTemplate:
-          errorPattern: "services.api.config.privacy sets blob.backend or blob_root"
+          errorPattern: "services.api.config.privacy sets blob.backend or blob.root"
 
   - it: refuses a per-service override of the blob backend
     template: serviceaccount.yaml
@@ -521,35 +521,114 @@ tests:
       services.privacy.config.privacy.blob.backend: s3
     asserts:
       - failedTemplate:
-          errorPattern: "services.privacy.config.privacy sets blob.backend or blob_root"
+          errorPattern: "services.privacy.config.privacy sets blob.backend or blob.root"
 
   - it: holds an unset ledger retention to the image default against the backup retention
     template: serviceaccount.yaml
     set:
-      privacy.backupRetentionDays: 401
+      privacy.host.backupRetentionDays: 401
     asserts:
       - failedTemplate:
           errorPattern: "the image defaults it to 400 when unset"
 
-  - it: refuses a per-service current key that privacy.kek.keys does not hold
-    # The override reaches both documents, but only privacy.kek.keys is projected, so neither
+  - it: refuses a per-service current key that privacy.keys.keys does not hold
+    # The override reaches both documents, but only privacy.keys.keys is projected, so neither
     # service would be given the key it is told to use.
     template: serviceaccount.yaml
     set:
-      services.api.config.privacy.kek.current: v2
+      services.api.config.privacy.keys.current: v2
     asserts:
       - failedTemplate:
-          errorPattern: 'The current export key is "v2" \(privacy.kek.current, or an override'
+          errorPattern: 'The current export key is "v2" \(privacy.keys.current, or an override'
 
-  - it: accepts a per-service current key that privacy.kek.keys holds
+  - it: accepts a per-service current key that privacy.keys.keys holds
     template: configmap.yaml
     set:
-      services.api.config.privacy.kek.current: v2
-      privacy.kek.keys.v2: YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXowMTIzNDU=
+      services.api.config.privacy.keys.current: v2
+      privacy.keys.keys.v2: YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXowMTIzNDU=
     asserts:
       - matchRegex:
           path: data["config.toml"]
-          pattern: '\[privacy\.kek\]\ncurrent = "v2"'
+          pattern: '\[privacy\.keys\]\ncurrent = "v2"'
         documentSelector:
           path: metadata.name
           value: RELEASE-NAME-tankovault-privacy-config
+
+  - it: stores a generated ticket key and projects it into api alone
+    templates:
+      - secret.yaml
+      - deployment.yaml
+    asserts:
+      - exists:
+          path: stringData.privacy__ticket_key
+        template: secret.yaml
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.volumes[?(@.name == "secrets")].projected.sources[0].secret.items
+          content:
+            key: privacy__ticket_key
+            path: privacy__ticket_key
+        template: deployment.yaml
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-tankovault-api
+      - notContains:
+          path: spec.template.spec.volumes[?(@.name == "secrets")].projected.sources[0].secret.items
+          content:
+            key: privacy__ticket_key
+            path: privacy__ticket_key
+        template: deployment.yaml
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-tankovault-privacy
+
+  - it: refuses a ticket key shorter than 32 bytes
+    template: serviceaccount.yaml
+    set:
+      privacy.ticketKey: c2hvcnQ=
+    asserts:
+      - failedTemplate:
+          errorPattern: "privacy.ticketKey must be base64 of at least 32 bytes"
+
+  - it: renders the tabula sections into both documents
+    template: configmap.yaml
+    set:
+      privacy.terms.ttl: 3d
+      privacy.profile.lease: 2m
+      privacy.worker.heavyCost: 1234
+    asserts:
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '\[privacy\.terms\]\nttl = "3d"'
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-tankovault-api-config
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '\[privacy\.profile\]\nlease = "2m"'
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-tankovault-privacy-config
+      - matchRegex:
+          path: data["config.toml"]
+          pattern: '\[privacy\.worker\]\nheavy_cost = 1234\n'
+        documentSelector:
+          path: metadata.name
+          value: RELEASE-NAME-tankovault-privacy-config
+
+  - it: refuses a flat privacy value TankoVault v16 no longer reads
+    template: serviceaccount.yaml
+    set:
+      privacy.artifactTtlSecs: 604800
+    asserts:
+      - failedTemplate:
+          errorPattern: 'privacy.artifactTtlSecs no longer exists: TankoVault v16 stopped reading it. Use privacy.terms.ttl'
+
+  - it: refuses the old bucket settings directly under privacy.blob
+    template: serviceaccount.yaml
+    set:
+      privacy.blob.bucket: tankovault-privacy
+    asserts:
+      - failedTemplate:
+          errorPattern: 'privacy.blob.bucket no longer exists: TankoVault v16 reads the bucket settings from \[privacy.blob.s3\]'
+

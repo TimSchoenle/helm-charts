@@ -83,7 +83,7 @@ helm_schema_sha256 := "243795d00558d1b8867b0acef126bfdaea1c8b03da807dcb2aca73fbe
 # same way `target_branch` further down is kept in step with `ct.yaml`, because the two are read by
 # a shell script and a GitHub Action respectively and nothing generates one from the other.
 # renovate: datasource=docker depName=alpine/helm
-helm_version := "4.3.2"
+helm_version := "4.3.3"
 
 # The shared contract toolchain, which is what the gates in `just/contracts.just` now are.
 #

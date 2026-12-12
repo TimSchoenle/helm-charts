@@ -6826,47 +6826,74 @@ worker:
 # @schema
 # additionalProperties: true
 # @schema
-# -- Personal-data exports, account erasure and restriction of processing (TankoVault v12). Read
-# by the `privacy` service, which runs the export and erasure jobs and the erasure ledger, and in
-# part by `api`, which opens the sealed export volumes and serves them. `kek` and the blob store
-# must be the same on both, which is why they live here rather than under `services.*.config`.
+# -- Personal-data exports, account erasure and restriction of processing, run on tabula since
+# TankoVault v16. Read by the `privacy` service, which runs the export and erasure jobs and the
+# erasure ledger, and by `api`, which creates the jobs, opens the sealed export volumes and serves
+# them. Upstream has both read the same `[privacy]` block, so the chart renders this tree into both
+# documents; `api` ignores what it does not use. The key ring and the blob store must be the same on
+# both, which is why they live here rather than under `services.*.config`.
 privacy:
   # @schema
   # additionalProperties: true
   # @schema
-  # -- The `privacy.archive` settings.
+  # -- How export volumes are packaged (`privacy.archive`). `format` is not surfaced: `api` serves
+  # only `sealed` volumes and refuses anything else at boot.
   archive:
+    # @schema
+    # # @config projection privacy.archive.compression_level optional
+    # type: [integer, 'null']
+    # minimum: 0
+    # maximum: 9
+    # @schema
+    # -- DEFLATE level of every entry: 0 stores, 9 compresses hardest
+    # (`privacy.archive.compression_level`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `6`.
+    compressionLevel: null
+    # @schema
+    # # @config projection privacy.archive.compression_memory optional
+    # type: [integer, 'null']
+    # minimum: 3145728
+    # @schema
+    # -- About how many bytes compression may hold: 3 MiB per parallel entry at least
+    # (`privacy.archive.compression_memory`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `67108864`.
+    compressionMemory: null
+    # @schema
+    # # @config projection privacy.archive.encoding optional
+    # anyOf:
+    #   - type: 'null'
+    #   - enum: ["ndjson", "json", "csv"]
+    # @schema
+    # -- How rows are written into part entries: `ndjson` as stored, `json` as one array per part,
+    # or `csv` with a header row (`privacy.archive.encoding`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `ndjson`.
+    encoding: null
+    # @schema
+    # # @config projection privacy.archive.parallel_entries optional
+    # type: [integer, 'null']
+    # minimum: 1
+    # maximum: 64
+    # @schema
+    # -- Parts of a volume compressed at once, each on its own blocking thread
+    # (`privacy.archive.parallel_entries`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `1`.
+    parallelEntries: null
+    # @schema
+    # # @config projection privacy.archive.prefix optional
+    # type: [string, 'null']
+    # @schema
+    # -- Start of every volume's file name: 1 to 32 of `[a-z0-9-]` (`privacy.archive.prefix`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `tankovault`.
+    prefix: null
     # @schema
     # # @config projection privacy.archive.volume_max_bytes optional
     # type: [integer, 'null']
     # minimum: 1
     # @schema
-    # -- Most bytes in one volume. At least four times `privacy.part_bytes`
+    # -- Largest volume, in bytes; at least four parts of the largest size
     # (`privacy.archive.volume_max_bytes`).
     # @default -- `null` (unset): the key is left out and the image default applies, `1073741824`.
     volumeMaxBytes: null
-
-  # @schema
-  # # @config projection privacy.artifact_ttl_secs optional
-  # type: [integer, 'null']
-  # minimum: 1
-  # @schema
-  # -- Seconds a finished export stays downloadable (`privacy.artifact_ttl_secs`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `604800`.
-  artifactTtlSecs: null
-
-  # @schema
-  # # @config projection privacy.backup_retention_days optional
-  # type: [integer, 'null']
-  # minimum: 0
-  # @schema
-  # -- Days the operator keeps database backups. Required by the image, which publishes no
-  # default: only the operator knows it, and the ledger's retention is checked against it
-  # (`privacy.backup_retention_days`). `30` is upstream's compose default, not a fact about this
-  # cluster; set it to what your backups actually keep. `null` leaves the key out, and the
-  # `privacy` service then refuses to start.
-  backupRetentionDays: 30
-
   # @schema
   # additionalProperties: true
   # @schema
@@ -6875,25 +6902,25 @@ privacy:
   # both services, which the chart guarantees by rendering one value into both documents.
   blob:
     # @schema
-    # type: [string, 'null']
-    # @schema
-    # -- Access key id. Required with `backend = "s3"` (`privacy.blob.access_key_id`). Delivered
-    # as the secrets-directory file `privacy__blob__access_key_id`.
-    accessKeyId: ""
-
-    # @schema
     # # @config projection privacy.blob.backend optional
     # anyOf:
     #   - type: 'null'
     #   - enum: ["filesystem", "s3", "gcs", "azure"]
     # @schema
-    # -- `filesystem` keeps blobs under `privacy.blob_root`; `s3` keeps them in the bucket below
+    # -- `filesystem` keeps blobs under `root`; `s3` keeps them in the bucket under `s3`
     # (`privacy.blob.backend`). With `filesystem` the chart mounts `persistence` read-write into
     # `privacy` and read-only into `api`; with `s3` it mounts nothing and opens internet egress
-    # for `privacy`. Switching moves nothing: see upstream's `docs/OPERATIONS.md`, "Moving export
-    # storage to S3", and this chart's UPGRADING.md.
+    # for `privacy`. Switching moves nothing: see this chart's UPGRADING.md.
     backend: "filesystem"
-
+    # @schema
+    # # @config projection privacy.blob.fanout optional
+    # type: [boolean, 'null']
+    # @schema
+    # -- Spread keys over 256 two-hex-digit prefixes (`tabula_core::KeyFanout`), for object stores
+    # that limit the request rate per prefix. Set it only on an empty store: blobs written without
+    # it are not found with it, and the other way round (`privacy.blob.fanout`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `true`.
+    fanout: null
     # @schema
     # additionalProperties: true
     # @schema
@@ -6926,7 +6953,7 @@ privacy:
       # @schema
       # type: string
       # @schema
-      # -- Size of the chart's claim. Volumes are bounded by `artifactTtlSecs` and `maxDownloads`,
+      # -- Size of the chart's claim. Volumes are bounded by `terms.ttl` and `terms.maxDownloads`,
       # so this is roughly a week of exports.
       size: 5Gi
 
@@ -6937,172 +6964,76 @@ privacy:
       # @schema
       # -- Extra annotations on the chart's claim.
       annotations: {}
-
     # @schema
-    # # @config projection privacy.blob.bucket optional
+    # # @config projection privacy.blob.root optional
     # type: [string, 'null']
     # @schema
-    # -- Bucket the blobs go into. It must exist. Required with `backend = "s3"`
-    # (`privacy.blob.bucket`).
-    bucket: ""
-
+    # -- Directory the `privacy` service writes parts, sealed volumes and the ledger to, and `api`
+    # reads volumes from (`privacy.blob.root`). Also the path the chart mounts `persistence` at,
+    # so the two cannot disagree. Unused with `backend: s3`.
+    root: "/var/lib/tankovault/privacy"
     # @schema
-    # # @config projection privacy.blob.endpoint optional
-    # type: [string, 'null']
+    # additionalProperties: true
     # @schema
-    # -- Base URL of the S3 service, such as `https://s3.eu-central-1.amazonaws.com` or
-    # `http://rustfs:9000`; such a service root needs `path_style = true`, and without it the
-    # endpoint must be the bucket's own URL. Empty uses AWS's endpoint for the region.
-    # `http://` only on a private network: the bucket holds subject data
-    # (`privacy.blob.endpoint`).
-    # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
-    endpoint: null
-
-    # @schema
-    # # @config projection privacy.blob.path_style optional
-    # type: [boolean, 'null']
-    # @schema
-    # -- Address the bucket in the path instead of the host name. Required when `endpoint` is a
-    # service root rather than the bucket's own URL, as with most self-hosted servers
-    # (`privacy.blob.path_style`).
-    # @default -- `null` (unset): the key is left out and the image default applies, `false`.
-    pathStyle: null
-
-    # @schema
-    # # @config projection privacy.blob.prefix optional
-    # type: [string, 'null']
-    # @schema
-    # -- Key prefix every blob is stored under, so one bucket can serve several deployments:
-    # lowercase letters, digits, `.`, `_`, `-` and `/` (`privacy.blob.prefix`).
-    # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
-    prefix: null
-
-    # @schema
-    # # @config projection privacy.blob.region optional
-    # type: [string, 'null']
-    # @schema
-    # -- Signing region (`privacy.blob.region`).
-    # @default -- `null` (unset): the key is left out and the image default applies, `us-east-1`.
-    region: null
-
-    # @schema
-    # type: [string, 'null']
-    # @schema
-    # -- Secret access key. Required with `backend = "s3"` (`privacy.blob.secret_access_key`).
-    # Delivered as the secrets-directory file `privacy__blob__secret_access_key`.
-    secretAccessKey: ""
-
-  # @schema
-  # # @config projection privacy.blob_root optional
-  # type: [string, 'null']
-  # @schema
-  # -- Directory the `privacy` service writes parts, sealed volumes and the ledger to, and `api`
-  # reads volumes from (`privacy.blob_root`). Also the path the chart mounts
-  # `blob.persistence` at, so the two cannot disagree. Unused with `blob.backend: s3`.
-  blobRoot: "/var/lib/tankovault/privacy"
-
-  # @schema
-  # # @config structured privacy.classes optional
-  # type: [array, 'null']
-  # items:
-  #   type: string
-  # @schema
-  # -- Task classes this worker claims: `privacy.control`, `privacy.light`, `privacy.heavy`
-  # (`privacy.classes`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `[privacy.control, privacy.light, privacy.heavy]`.
-  classes: null
-
-  # @schema
-  # # @config projection privacy.concurrency optional
-  # type: [integer, 'null']
-  # minimum: 0
-  # maximum: 4294967295
-  # @schema
-  # -- Tasks run at once (`privacy.concurrency`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `4`.
-  concurrency: null
-
-  # @schema
-  # # @config projection privacy.erase_batch_rows optional
-  # type: [integer, 'null']
-  # minimum: 1
-  # @schema
-  # -- Most rows one erase batch deletes; each batch is its own short transaction
-  # (`privacy.erase_batch_rows`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `1000`.
-  eraseBatchRows: null
-
-  # @schema
-  # # @config projection privacy.erase_lock_timeout_ms optional
-  # type: [integer, 'null']
-  # minimum: 1
-  # @schema
-  # -- Milliseconds an erase batch waits for a lock before it gives up and its task retries
-  # (`privacy.erase_lock_timeout_ms`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `2000`.
-  eraseLockTimeoutMs: null
-
-  # @schema
-  # # @config projection privacy.heavy_cost optional
-  # type: [integer, 'null']
-  # minimum: 0
-  # @schema
-  # -- Partitions estimated above this many rows go to the heavy class (`privacy.heavy_cost`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `50000`.
-  heavyCost: null
-
-  # @schema
-  # additionalProperties: true
-  # @schema
-  # -- The key-encryption keys export volumes are sealed under: `privacy` seals with `current`,
-  # `api` opens with any of `keys`. Both services refuse to start without them.
-  kek:
-    # @schema
-    # # @config projection privacy.kek.current
-    # type: string
-    # @schema
-    # -- Id of the key that seals new volumes (`privacy.kek.current`). Must name an entry of
-    # `keys`. Lowercase letters and digits, optionally joined by single underscores or hyphens:
-    # the id is part of the file name the key is delivered under, where `__` is the nesting
-    # separator.
-    current: v1
-
-    # @schema
-    # type: object
-    # propertyNames:
-    #   pattern: ^[a-z0-9]+([_-][a-z0-9]+)*$
-    # additionalProperties:
-    #   type: string
-    # @schema
-    # -- The keys, by id: base64 (standard alphabet) of exactly 32 bytes each, `openssl rand
-    # -base64 32` (`privacy.kek.keys`). An empty value is generated and remembered. Each is
-    # delivered as the secrets-directory file `privacy__kek__keys__<id>`, and with
-    # `existingSecret` the ids listed here are the keys projected from it. Rotate by adding an id,
-    # pointing `current` at it, and dropping the old one once `artifactTtlSecs` has passed.
-    # Losing a key makes the volumes it sealed undownloadable.
-    keys:
-      v1: ""
-
-  # @schema
-  # # @config projection privacy.lease_secs optional
-  # type: [integer, 'null']
-  # minimum: 0
-  # @schema
-  # -- Seconds a claimed task is leased for before another worker may take it over
-  # (`privacy.lease_secs`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `60`.
-  leaseSecs: null
-
-  # @schema
-  # type: [string, 'null']
-  # @schema
-  # -- Base64 (standard alphabet) key, at least 32 bytes, the erasure ledger digests account ids
-  # under. Required: the service refuses to start without a usable one. Never reuse the
-  # password pepper; losing it stops `reapply-erasures` from recognising erased accounts
-  # (`privacy.ledger_key`). Delivered as the secrets-directory file `privacy__ledger_key`.
-  # Generated and remembered when empty; keep a copy with the backups' own secrets.
-  ledgerKey: ""
-
+    # -- The bucket behind `backend: s3` (`privacy.blob.s3`). The settings are written whenever they
+    # are set, so switching the backend is a one-value change.
+    s3:
+      # @schema
+      # type: [string, 'null']
+      # @schema
+      # -- Access key id. Required with `backend = "s3"` (`privacy.blob.s3.access_key_id`).
+      # Delivered as the secrets-directory file `privacy__blob__s3__access_key_id`. `api` only
+      # reads, so a read-only key would do for it, but the chart delivers one pair to both.
+      accessKeyId: ""
+      # @schema
+      # # @config projection privacy.blob.s3.bucket optional
+      # type: [string, 'null']
+      # @schema
+      # -- Bucket the blobs go into. It must exist. Required with `backend = "s3"`
+      # (`privacy.blob.s3.bucket`).
+      bucket: ""
+      # @schema
+      # # @config projection privacy.blob.s3.endpoint optional
+      # type: [string, 'null']
+      # @schema
+      # -- Base URL of the service, such as `https://s3.eu-central-1.amazonaws.com` or
+      # `http://rustfs:9000`; such a service root needs `path_style`, and without it the endpoint
+      # must be the bucket's own URL. `None` uses AWS's endpoint for the region. Plain `http://`
+      # is accepted only when spelled out here (`privacy.blob.s3.endpoint`).
+      # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+      endpoint: null
+      # @schema
+      # # @config projection privacy.blob.s3.path_style optional
+      # type: [boolean, 'null']
+      # @schema
+      # -- Addresses the bucket in the path (`endpoint/bucket/key`) instead of the host name.
+      # Required when `endpoint` is a service root, as with most self-hosted servers
+      # (`privacy.blob.s3.path_style`).
+      # @default -- `null` (unset): the key is left out and the image default applies, `false`.
+      pathStyle: null
+      # @schema
+      # # @config projection privacy.blob.s3.prefix optional
+      # type: [string, 'null']
+      # pattern: "^[a-z0-9_-]([a-z0-9._-]*[a-z0-9_-])?(/[a-z0-9_-]([a-z0-9._-]*[a-z0-9_-])?)*$"
+      # @schema
+      # -- Key prefix every object is stored under, so one bucket can hold several stores
+      # (`privacy.blob.s3.prefix`).
+      # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+      prefix: null
+      # @schema
+      # # @config projection privacy.blob.s3.region optional
+      # type: [string, 'null']
+      # @schema
+      # -- Signing region (`privacy.blob.s3.region`).
+      # @default -- `null` (unset): the key is left out and the image decides; its contract publishes no default.
+      region: null
+      # @schema
+      # type: [string, 'null']
+      # @schema
+      # -- Secret access key. Required with `backend = "s3"`
+      # (`privacy.blob.s3.secret_access_key`). Delivered as the secrets-directory file
+      # `privacy__blob__s3__secret_access_key`.
+      secretAccessKey: ""
   # @schema
   # additionalProperties: true
   # @schema
@@ -7159,126 +7090,435 @@ privacy:
     # @schema
     # -- Key in `existingSecret` holding the URL.
     urlKey: url
-
   # @schema
-  # # @config projection privacy.ledger_retention_days optional
-  # type: [integer, 'null']
-  # minimum: 1
+  # additionalProperties: true
   # @schema
-  # -- Days an erasure ledger entry is kept. At least `backup_retention_days`, so no backup that
-  # could bring an erased account back outlives the entry that erases it again
-  # (`privacy.ledger_retention_days`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `400`.
-  ledgerRetentionDays: null
-
+  # -- TankoVault's own privacy settings beside tabula's (`privacy.host`).
+  host:
+    # @schema
+    # # @config projection privacy.host.backup_retention_days optional
+    # type: [integer, 'null']
+    # minimum: 0
+    # @schema
+    # -- Days the operator keeps database backups. Required by the image, which publishes no
+    # default: only the operator knows it, and the ledger's retention is checked against it
+    # (`privacy.host.backup_retention_days`). `30` is upstream's compose default, not a fact about
+    # this cluster; set it to what your backups actually keep. `null` leaves the key out, and the
+    # `privacy` service then refuses to start.
+    backupRetentionDays: 30
+    # @schema
+    # # @config projection privacy.host.erase_batch_rows optional
+    # type: [integer, 'null']
+    # minimum: 1
+    # @schema
+    # -- Most rows one erase batch deletes; each batch is its own short transaction
+    # (`privacy.host.erase_batch_rows`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `1000`.
+    eraseBatchRows: null
+    # @schema
+    # # @config projection privacy.host.erase_lock_timeout_ms optional
+    # type: [integer, 'null']
+    # minimum: 1
+    # @schema
+    # -- Milliseconds an erase batch waits for a lock before it gives up and its task retries
+    # (`privacy.host.erase_lock_timeout_ms`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `2000`.
+    eraseLockTimeoutMs: null
+    # @schema
+    # # @config projection privacy.host.ledger_retention_days optional
+    # type: [integer, 'null']
+    # minimum: 1
+    # @schema
+    # -- Days an erasure ledger entry is kept. At least `backup_retention_days`, so no backup that
+    # could bring an erased account back outlives the entry that erases it again
+    # (`privacy.host.ledger_retention_days`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `400`.
+    ledgerRetentionDays: null
+    # @schema
+    # # @config projection privacy.host.max_attempts optional
+    # type: [integer, 'null']
+    # minimum: 1
+    # maximum: 4294967295
+    # @schema
+    # -- Attempts each task of a job `api` creates gets before the job fails
+    # (`privacy.host.max_attempts`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `5`.
+    maxAttempts: null
+    # @schema
+    # # @config projection privacy.host.part_bytes optional
+    # type: [integer, 'null']
+    # minimum: 1
+    # @schema
+    # -- Approximate most bytes in one part file, counted as stored row size
+    # (`privacy.host.part_bytes`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `16777216`.
+    partBytes: null
+    # @schema
+    # # @config projection privacy.host.part_rows optional
+    # type: [integer, 'null']
+    # minimum: 1
+    # @schema
+    # -- Most rows in one part file (`privacy.host.part_rows`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `10000`.
+    partRows: null
+    # @schema
+    # # @config projection privacy.host.restriction_lift_notice_days optional
+    # type: [integer, 'null']
+    # minimum: 1
+    # maximum: 90
+    # @schema
+    # -- Days between telling a subject that a restriction of processing will be lifted and the
+    # lift taking effect (GDPR Art. 18(3)) (`privacy.host.restriction_lift_notice_days`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `14`.
+    restrictionLiftNoticeDays: null
+    # @schema
+    # # @config projection privacy.host.ticket_ttl_secs optional
+    # type: [integer, 'null']
+    # minimum: 1
+    # maximum: 3600
+    # @schema
+    # -- Seconds a download ticket can be redeemed for (`privacy.host.ticket_ttl_secs`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `60`.
+    ticketTtlSecs: null
+    # @schema
+    # # @config projection privacy.host.upkeep_interval_secs optional
+    # type: [integer, 'null']
+    # minimum: 1
+    # @schema
+    # -- Seconds between passes that copy the erasure ledger into the blob store, lift due
+    # restrictions and audit failed erasures (`privacy.host.upkeep_interval_secs`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `300`.
+    upkeepIntervalSecs: null
   # @schema
-  # # @config projection privacy.max_attempts optional
-  # type: [integer, 'null']
-  # minimum: 0
-  # maximum: 4294967295
+  # additionalProperties: true
   # @schema
-  # -- Attempts each task of a job gets before the job fails (`privacy.max_attempts`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `5`.
-  maxAttempts: null
-
+  # -- The key ring export volumes are sealed under: `privacy` seals with `current`, `api` opens
+  # with any of `keys`. Both services refuse to start without them. The chart delivers the ring as
+  # `current` plus one secrets-directory file per key; upstream's `keys.dir` alternative is not
+  # surfaced.
+  keys:
+    # @schema
+    # # @config projection privacy.keys.current
+    # type: string
+    # @schema
+    # -- Id of the key that wraps new data keys (`privacy.keys.current`). Must name an entry of
+    # `keys`. Lowercase letters and digits, optionally joined by single underscores or hyphens:
+    # the id is part of the file name the key is delivered under, where `__` is the nesting
+    # separator.
+    current: v1
+    # @schema
+    # type: object
+    # propertyNames:
+    #   pattern: ^[a-z0-9]+([_-][a-z0-9]+)*$
+    # additionalProperties:
+    #   type: string
+    # @schema
+    # -- The keys, by id: base64 (standard alphabet) of exactly 32 bytes each, `openssl rand
+    # -base64 32` (`privacy.keys.keys`). An empty value is generated and remembered. Each is
+    # delivered as the secrets-directory file `privacy__keys__keys__<id>`, and with
+    # `existingSecret` the ids listed here are the keys projected from it. Rotate in two steps: add
+    # an id and roll both services, then point `current` at it; drop the old one once `terms.ttl`
+    # has passed. Losing a key makes the volumes it sealed undownloadable.
+    keys:
+      v1: ""
   # @schema
-  # # @config projection privacy.max_downloads optional
-  # type: [integer, 'null']
-  # minimum: 1
-  # maximum: 4294967295
+  # type: [string, 'null']
   # @schema
-  # -- Downloads each volume allows (`privacy.max_downloads`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `5`.
-  maxDownloads: null
-
+  # -- Base64 (standard alphabet) key, at least 32 bytes, the erasure ledger digests subjects
+  # under. Required on `privacy`: the service refuses to start without a usable one. Never reuse
+  # the password pepper; losing it stops `reapply-erasures` from recognising erased accounts
+  # (`privacy.ledger_key`). Delivered to `privacy` alone as the secrets-directory file
+  # `privacy__ledger_key`. Generated and remembered when empty; keep a copy with the backups' own
+  # secrets.
+  ledgerKey: ""
   # @schema
-  # # @config projection privacy.max_in_flight_per_job optional
-  # type: [integer, 'null']
-  # minimum: 0
-  # maximum: 4294967295
+  # additionalProperties: true
   # @schema
-  # -- Most tasks of one job leased at once, so one job cannot take every worker
-  # (`privacy.max_in_flight_per_job`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `4`.
-  maxInFlightPerJob: null
-
+  # -- Which tasks a `privacy` replica claims, and how many at once (`privacy.profile`).
+  profile:
+    # @schema
+    # # @config structured privacy.profile.classes optional
+    # type: [array, 'null']
+    # items:
+    #   type: string
+    #   pattern: "^[a-z0-9_]+(\\.[a-z0-9_]+)*$"
+    # @schema
+    # -- Task classes this worker claims (`privacy.profile.classes`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `[privacy.control, privacy.light, privacy.heavy]`.
+    classes: null
+    # @schema
+    # # @config projection privacy.profile.concurrency optional
+    # type: [integer, 'null']
+    # minimum: 1
+    # maximum: 4294967295
+    # @schema
+    # -- Tasks run at once (`privacy.profile.concurrency`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `4`.
+    concurrency: null
+    # @schema
+    # # @config projection privacy.profile.lease optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- How long a claimed task may go without a heartbeat before another worker may take it
+    # (`privacy.profile.lease`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `1m`.
+    lease: null
+    # @schema
+    # # @config projection privacy.profile.max_task_cost optional
+    # type: [integer, 'null']
+    # minimum: 1
+    # @schema
+    # -- Largest task cost this worker will claim (`privacy.profile.max_task_cost`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `1000000`.
+    maxTaskCost: null
   # @schema
-  # # @config projection privacy.max_task_cost optional
-  # type: [integer, 'null']
-  # minimum: 0
+  # additionalProperties: true
   # @schema
-  # -- Largest partition, in estimated rows, this worker claims (`privacy.max_task_cost`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `1000000`.
-  maxTaskCost: null
-
+  # -- Job store limits and retry backoff (`privacy.store`).
+  store:
+    # @schema
+    # # @config projection privacy.store.max_defer optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- How long after its creation a job without a deadline may keep deferring tasks whose
+    # source is not ready; a job with a deadline defers until the deadline instead
+    # (`privacy.store.max_defer`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `7d`.
+    maxDefer: null
+    # @schema
+    # # @config projection privacy.store.max_in_flight_per_job optional
+    # type: [integer, 'null']
+    # minimum: 1
+    # maximum: 4294967295
+    # @schema
+    # -- Most tasks of one job leased at once, so one job cannot take every worker
+    # (`privacy.store.max_in_flight_per_job`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `8`.
+    maxInFlightPerJob: null
+    # @schema
+    # # @config projection privacy.store.retry_after_max optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- Longest wait a section's retry hint (`SectionError::retry_after`) can ask for, so a
+    # hostile `Retry-After` cannot park a task for years (`privacy.store.retry_after_max`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `1h`.
+    retryAfterMax: null
+    # @schema
+    # # @config projection privacy.store.retry_base optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- Delay before the first retry; doubles per attempt (`privacy.store.retry_base`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `1s`.
+    retryBase: null
+    # @schema
+    # # @config projection privacy.store.retry_max optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- Longest retry delay (`privacy.store.retry_max`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `5m`.
+    retryMax: null
   # @schema
-  # # @config projection privacy.orphan_grace_secs optional
-  # type: [integer, 'null']
-  # minimum: 3600
+  # additionalProperties: true
   # @schema
-  # -- Seconds before a blob nothing refers to is deleted. At least an hour
-  # (`privacy.orphan_grace_secs`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `86400`.
-  orphanGraceSecs: null
-
+  # -- The sweeper that deletes expired, used-up and orphaned blobs and old job rows
+  # (`privacy.sweeper`).
+  sweeper:
+    # @schema
+    # # @config projection privacy.sweeper.batch optional
+    # type: [integer, 'null']
+    # minimum: 1
+    # maximum: 4294967295
+    # @schema
+    # -- Artifacts claimed at once (`privacy.sweeper.batch`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `32`.
+    batch: null
+    # @schema
+    # # @config projection privacy.sweeper.claim_lease optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- How long a claimed purge may take before another sweeper retries it
+    # (`privacy.sweeper.claim_lease`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `5m`.
+    claimLease: null
+    # @schema
+    # # @config projection privacy.sweeper.drain optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- Wait after the last download of an exhausted or expired artifact, so its reader has
+    # opened the blob. With presigned redirects, at least their lifetime
+    # (`tabula_archive::Delivery::check_drain`) (`privacy.sweeper.drain`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `1m`.
+    drain: null
+    # @schema
+    # # @config projection privacy.sweeper.interval optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- Wait between passes (`privacy.sweeper.interval`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `5m`.
+    interval: null
+    # @schema
+    # # @config projection privacy.sweeper.job_retention optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- Age after its end at which a job's row is deleted, with its tasks, parts, artifacts and
+    # tickets. Unset (the default) keeps every job. A job is only deleted once its blob sweeps ran
+    # and none of its volumes can still be downloaded; its audit trail stays
+    # (`privacy.sweeper.job_retention`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `90d`.
+    jobRetention: null
+    # @schema
+    # # @config projection privacy.sweeper.orphan_grace optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- Age at which a blob nothing refers to is deleted. At least an hour: a blob is written
+    # before the row that refers to it (`privacy.sweeper.orphan_grace`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `1d`.
+    orphanGrace: null
+    # @schema
+    # # @config projection privacy.sweeper.temp_grace optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- Age at which a temporary file from a write that never finished is deleted. Writes still
+    # streaming stay younger than this (`privacy.sweeper.temp_grace`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `1h`.
+    tempGrace: null
   # @schema
-  # # @config projection privacy.part_bytes optional
-  # type: [integer, 'null']
-  # minimum: 0
+  # additionalProperties: true
   # @schema
-  # -- Approximate most bytes in one part file, counted as stored row size
-  # (`privacy.part_bytes`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `16777216`.
-  partBytes: null
-
+  # -- How long a finished export stays downloadable, and how often (`privacy.terms`).
+  terms:
+    # @schema
+    # # @config projection privacy.terms.max_downloads optional
+    # type: [integer, 'null']
+    # minimum: 1
+    # maximum: 2147483647
+    # @schema
+    # -- Downloads each volume allows: 1 to 2147483647, the artifact store's 32-bit count
+    # (`privacy.terms.max_downloads`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `5`.
+    maxDownloads: null
+    # @schema
+    # # @config projection privacy.terms.ttl optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- Time from the end of the assembly until the volumes expire: 1 second to 365 days
+    # (`privacy.terms.ttl`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `7d`.
+    ttl: null
   # @schema
-  # # @config projection privacy.part_rows optional
-  # type: [integer, 'null']
-  # minimum: 0
+  # type: [string, 'null']
   # @schema
-  # -- Most rows in one part file (`privacy.part_rows`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `10000`.
-  partRows: null
-
+  # -- Base64 (standard alphabet) key, at least 32 bytes, download tickets are digested under
+  # (HMAC-SHA-256). Required on `api`: it refuses to start without a usable one. A key of its own,
+  # never the ledger key or the password pepper (`privacy.ticket_key`). Delivered to `api` alone
+  # as the secrets-directory file `privacy__ticket_key`. Generated and remembered when empty.
+  ticketKey: ""
   # @schema
-  # # @config projection privacy.reconcile_interval_secs optional
-  # type: [integer, 'null']
-  # minimum: 1
+  # additionalProperties: true
   # @schema
-  # -- Seconds between passes that copy erasure ledger rows missing from the blob-store ledger,
-  # sweep expired entries and audit failed erasures (`privacy.reconcile_interval_secs`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `300`.
-  reconcileIntervalSecs: null
-
-  # @schema
-  # # @config projection privacy.restriction_lift_notice_days optional
-  # type: [integer, 'null']
-  # minimum: 1
-  # maximum: 90
-  # @schema
-  # -- Days between telling a subject that a restriction of processing will be lifted and the
-  # lift taking effect (GDPR Art. 18(3)). 1 to 90 (`privacy.restriction_lift_notice_days`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `14`.
-  restrictionLiftNoticeDays: null
-
-  # @schema
-  # # @config projection privacy.sweeper_interval_secs optional
-  # type: [integer, 'null']
-  # minimum: 1
-  # @schema
-  # -- Seconds between sweeps for expired and orphaned blobs (`privacy.sweeper_interval_secs`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `300`.
-  sweeperIntervalSecs: null
-
-  # @schema
-  # # @config projection privacy.ticket_ttl_secs optional
-  # type: [integer, 'null']
-  # minimum: 1
-  # maximum: 3600
-  # @schema
-  # -- Seconds a download ticket can be redeemed for (`privacy.ticket_ttl_secs`).
-  # @default -- `null` (unset): the key is left out and the image default applies, `60`.
-  ticketTtlSecs: null
+  # -- The task runner inside `privacy` (`privacy.worker`). Twice `profile.lease` plus
+  # `settleTimeout` must fit in `blobSweepDelay`, or the service refuses to start.
+  worker:
+    # @schema
+    # # @config projection privacy.worker.blob_sweep_delay optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- Wait after a job ends before each of its blob sweeps. Must be at least twice the lease
+    # plus `settle_timeout`, so a writer that lost its lease has stopped
+    # (`privacy.worker.blob_sweep_delay`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `15m`.
+    blobSweepDelay: null
+    # @schema
+    # # @config projection privacy.worker.blob_sweep_timeout optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- Longest one job's blob sweep may delete for; a slower one is abandoned and deferred. The
+    # job is held twice as long, so a retry never starts while a delete may still run
+    # (`privacy.worker.blob_sweep_timeout`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `10m`.
+    blobSweepTimeout: null
+    # @schema
+    # # @config projection privacy.worker.heavy_class optional
+    # type: [string, 'null']
+    # pattern: "^[a-z0-9_]+(\\.[a-z0-9_]+)*$"
+    # @schema
+    # -- Class given to partitions costing more than `heavy_cost` (`privacy.worker.heavy_class`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `privacy.heavy`.
+    heavyClass: null
+    # @schema
+    # # @config projection privacy.worker.heavy_cost optional
+    # type: [integer, 'null']
+    # minimum: 0
+    # @schema
+    # -- The light/heavy threshold, in estimated rows (`privacy.worker.heavy_cost`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `50000`.
+    heavyCost: null
+    # @schema
+    # # @config projection privacy.worker.light_class optional
+    # type: [string, 'null']
+    # pattern: "^[a-z0-9_]+(\\.[a-z0-9_]+)*$"
+    # @schema
+    # -- Class given to partitions costing at most `heavy_cost` (`privacy.worker.light_class`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `privacy.light`.
+    lightClass: null
+    # @schema
+    # # @config projection privacy.worker.poll_max optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- Longest idle wait between empty claims (`privacy.worker.poll_max`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `5s`.
+    pollMax: null
+    # @schema
+    # # @config projection privacy.worker.poll_min optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- First idle wait between empty claims; doubles up to `poll_max`
+    # (`privacy.worker.poll_min`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `100ms`.
+    pollMin: null
+    # @schema
+    # # @config projection privacy.worker.reap_interval optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- How often this worker repairs expired leases and sweeps the blobs of ended jobs
+    # (`privacy.worker.reap_interval`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `15s`.
+    reapInterval: null
+    # @schema
+    # # @config projection privacy.worker.settle_timeout optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- Longest wait for one store call that settles a task, so a hung store cannot hang shutdown
+    # (`privacy.worker.settle_timeout`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `10s`.
+    settleTimeout: null
+    # @schema
+    # # @config projection privacy.worker.shutdown_grace optional
+    # type: [string, 'null']
+    # pattern: "^[\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d)([\\t\\n\\f\\r ]*[0-9]+(ns|us|ms|s|m|h|d))*[\\t\\n\\f\\r ]*$"
+    # @schema
+    # -- How long in-flight tasks may run on after shutdown before their leases are released
+    # (`privacy.worker.shutdown_grace`).
+    # @default -- `null` (unset): the key is left out and the image default applies, `30s`.
+    shutdownGrace: null
 
 # @schema
 # additionalProperties: true

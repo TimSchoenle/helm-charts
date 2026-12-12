@@ -293,13 +293,13 @@ Whether anything reads the `privacy` keys: the export keys are opened by `api` a
 {{- end -}}
 
 {{/*
-The Secret key one export key-encryption key is stored under, and the file name it is projected
-to: the configuration path `privacy.kek.keys.<id>`, which upstream reads as one entry of the map.
+The Secret key one export key-ring key is stored under, and the file name it is projected to:
+the configuration path `privacy.keys.keys.<id>`, which upstream reads as one entry of the map.
 
 Args: the key id.
 */}}
-{{- define "tankovault.privacyKekKey" -}}
-{{- printf "privacy__kek__keys__%s" . -}}
+{{- define "tankovault.privacyRingKey" -}}
+{{- printf "privacy__keys__keys__%s" . -}}
 {{- end -}}
 
 {{/*
@@ -353,10 +353,11 @@ variable.
 {{- end -}}
 
 {{/*
-The credentials TankoVault v12's privacy features add, as a `key: value` YAML map merged into
+The credentials TankoVault's privacy features add, as a `key: value` YAML map merged into
 `tankovault.secretData`.
 
-The export keys and the ledger key are generated and remembered like the AniList key: they are
+The key ring, the ledger key and the ticket key are generated and remembered like the AniList key:
+they are
 local, have no meaning an operator could supply better than `rand`, and must never change. The
 generated form, `randAlphaNum 32 | b64enc`, is base64 of exactly 32 bytes, which is what both
 upstream checks require; it is never all zeroes or one repeated byte, which they refuse.
@@ -368,17 +369,24 @@ Args: ctx (root).
 {{- $privacy := $ctx.Values.privacy -}}
 {{- $data := dict -}}
 {{- if include "tankovault.privacyKeysNeeded" $ctx -}}
-{{- range $id, $value := $privacy.kek.keys -}}
-{{- $key := include "tankovault.privacyKekKey" $id -}}
+{{- range $id, $value := $privacy.keys.keys -}}
+{{- $key := include "tankovault.privacyRingKey" $id -}}
 {{- if not $value -}}
 {{- $value = include "tankovault.rememberedSecret" (dict "ctx" $ctx "key" $key "fallback" (randAlphaNum 32 | b64enc)) -}}
 {{- end -}}
 {{- $_ := set $data $key $value -}}
 {{- end -}}
 {{- if eq $privacy.blob.backend "s3" -}}
-{{- with $privacy.blob.accessKeyId }}{{- $_ := set $data "privacy__blob__access_key_id" . }}{{- end -}}
-{{- with $privacy.blob.secretAccessKey }}{{- $_ := set $data "privacy__blob__secret_access_key" . }}{{- end -}}
+{{- with $privacy.blob.s3.accessKeyId }}{{- $_ := set $data "privacy__blob__s3__access_key_id" . }}{{- end -}}
+{{- with $privacy.blob.s3.secretAccessKey }}{{- $_ := set $data "privacy__blob__s3__secret_access_key" . }}{{- end -}}
 {{- end -}}
+{{- end -}}
+{{- if $ctx.Values.services.api.enabled -}}
+{{- $ticketKey := $privacy.ticketKey -}}
+{{- if not $ticketKey -}}
+{{- $ticketKey = include "tankovault.rememberedSecret" (dict "ctx" $ctx "key" "privacy__ticket_key" "fallback" (randAlphaNum 32 | b64enc)) -}}
+{{- end -}}
+{{- $_ := set $data "privacy__ticket_key" $ticketKey -}}
 {{- end -}}
 {{- if $ctx.Values.services.privacy.enabled -}}
 {{- $ledgerKey := $privacy.ledgerKey -}}
@@ -406,8 +414,9 @@ Args: ctx (root).
 {{- end -}}
 
 {{/*
-The `privacy` projections for one workload, as `key`/`path` pairs: the export keys and the S3
-credentials for `api` and `privacy`, and the ledger key and the role's URL for `privacy` alone.
+The `privacy` projections for one workload, as `key`/`path` pairs: the key ring and the S3
+credentials for `api` and `privacy`, the ticket key for `api` alone, and the ledger key and the
+role's URL for `privacy` alone.
 
 The URL is stored as `privacy__database__url` and projected onto `database__url`, the path the
 image reads, so the `privacy` pod never holds the owner's URL — the `migrate` initContainer that
@@ -419,16 +428,20 @@ Args: ctx (root), service.
 {{- $ctx := .ctx -}}
 {{- $privacy := $ctx.Values.privacy -}}
 {{- if has .service (list "api" "privacy") -}}
-{{- range $id, $_ := $privacy.kek.keys }}
-- key: {{ include "tankovault.privacyKekKey" $id }}
-  path: {{ include "tankovault.privacyKekKey" $id }}
+{{- range $id, $_ := $privacy.keys.keys }}
+- key: {{ include "tankovault.privacyRingKey" $id }}
+  path: {{ include "tankovault.privacyRingKey" $id }}
 {{- end }}
 {{- if eq $privacy.blob.backend "s3" }}
-- key: privacy__blob__access_key_id
-  path: privacy__blob__access_key_id
-- key: privacy__blob__secret_access_key
-  path: privacy__blob__secret_access_key
+- key: privacy__blob__s3__access_key_id
+  path: privacy__blob__s3__access_key_id
+- key: privacy__blob__s3__secret_access_key
+  path: privacy__blob__s3__secret_access_key
 {{- end }}
+{{- end -}}
+{{- if eq .service "api" }}
+- key: privacy__ticket_key
+  path: privacy__ticket_key
 {{- end -}}
 {{- if eq .service "privacy" }}
 {{- if has (include "tankovault.privacyDbSource" $ctx) (list "value" "derived") }}

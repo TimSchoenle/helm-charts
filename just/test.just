@@ -302,6 +302,8 @@ test-install chart='':
     if [ "${#existing[@]}" -gt 0 ]; then
       names="$(IFS=,; echo "${existing[*]}")"
       echo "==> install & upgrade: ${names}"
+      # The wrapper failing makes ct skip the upgrade test, not fail, so an empty list fails here.
+      [ -n '{{ libraries }}' ] || { echo "error: \`libraries\` is empty; ct's previous revision cannot be built" >&2; exit 1; }
       # ct builds the previous revision's dependencies itself and cannot build the libraries'
       # own; the wrapper does. Without it the old revision fails to render and ct skips the
       # upgrade test while still passing. See the wrapper's header.

@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# `helm` as `ct install --upgrade` sees it: the real binary, plus the library build ct cannot do.
+#
+# For the upgrade test ct checks the target branch out into a `ct-previous-revision*` worktree and
+# runs `helm dependency build` on the old chart there. `charts/*/charts/` is gitignored, so that
+# worktree's `common` holds no built `terrace-helm`, and `dependency build` copies a `file://`
+# dependency without building its own dependencies. The old revision then fails to render
+# ("no template \"terrace-helm.tomlMerged\""), and ct only logs the upgrade test as skipped: every
+# upgrade test passed without running. So before ct's own call on a chart in such a worktree, the
+# libraries named in CT_LIBRARIES (dependency order) are built in that worktree first.
+set -euo pipefail
+
+self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+
+real_helm=""
+IFS=: read -r -a path_entries <<< "${PATH}"
+for entry in "${path_entries[@]}"; do
+  [ -n "${entry}" ] || continue
+  if [ -x "${entry}/helm" ] && [ "$(cd "${entry}" 2>/dev/null && pwd -P)" != "${self_dir}" ]; then
+    real_helm="${entry}/helm"
+    break
+  fi
+done
+if [ -z "${real_helm}" ]; then
+  echo "ct-helm: no helm binary on PATH besides this wrapper" >&2
+  exit 127
+fi
+
+if [ "${1:-}" = "dependency" ] && [ "${2:-}" = "build" ] && [ -n "${3:-}" ] \
+  && [[ "$3" =~ ^(.*ct-previous-revision[^/]*)/ ]]; then
+  worktree="${BASH_REMATCH[1]}"
+  for library in ${CT_LIBRARIES:?CT_LIBRARIES must name the library charts in dependency order}; do
+    dir="${worktree}/charts/${library}"
+    # A library the target branch does not have yet has nothing to build there.
+    [ -f "${dir}/Chart.yaml" ] || continue
+    echo "==> dependencies (previous revision): ${dir}" >&2
+    "${real_helm}" dependency update "${dir}" >&2
+  done
+fi
+
+exec "${real_helm}" "$@"

@@ -115,8 +115,8 @@ helm_docker_cache := ".cache/helm-docker"
 # `ruff_sha256` is the SHA-256 of the linux/amd64 release tarball CI installs (see ci.yaml). It
 # sits here rather than in the workflow so Renovate updates it together with the version.
 # renovate: datasource=github-release-attachments depName=astral-sh/ruff with-digest
-ruff_version := "0.17.7"
-ruff_sha256 := "1dedddb9cf7cf14b1e15192a5b8fc916a0fcab9517ada3a1a861f9cbcdd3a3cf"
+ruff_version := "0.17.8"
+ruff_sha256 := "eb8f0373b712c82e328f85665d1db98ca3442c7e3a7bf6ba64bc9cbaaf94d5d5"
 
 # --------------------------------------------------------------------------------------------
 # Defaults for the parameters CI overrides from a matrix

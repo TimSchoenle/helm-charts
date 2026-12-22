@@ -1,6 +1,6 @@
 # mp-stats-legacy-viewer
 
-![Version: 3.6.0](https://img.shields.io/badge/Version-3.6.0-informational?style=flat-square) ![AppVersion: 0.21.12](https://img.shields.io/badge/AppVersion-0.21.12-informational?style=flat-square)
+![Version: 3.6.1](https://img.shields.io/badge/Version-3.6.1-informational?style=flat-square) ![AppVersion: 0.21.12](https://img.shields.io/badge/AppVersion-0.21.12-informational?style=flat-square)
 
 This chart deploys mp-stats-legacy-viewer, which serves historical Minecraft server statistics as sharded binary chunks that a Dioxus client queries in the browser.
 

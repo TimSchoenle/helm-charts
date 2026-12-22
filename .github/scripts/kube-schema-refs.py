@@ -7,12 +7,11 @@ Charts type their Kubernetes-shaped values by URL, in an `@schema` block:
     # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.PodSecurityContext
     # @schema
 
-helm-schema copies those URLs verbatim into `values.schema.json`, so one release number ends up
-written out several thousand times across the repository with nothing deriving it from the version
-the manifests are actually validated against. A bump that misses them leaves every chart validating
-its values against the superseded release, and silently: the old URL keeps resolving, so nothing
-fails — the schema is simply the wrong one. This script is the derivation, driven by `kube_version`
-in the justfile.
+One release number therefore ends up written out several hundred times across the repository with
+nothing deriving it from the version the manifests are actually validated against. A bump that
+misses them leaves every chart validating its values against the superseded release, and silently:
+the old URL keeps resolving, so nothing fails — the schema is simply the wrong one. This script is
+the derivation, driven by `kube_version` in the justfile.
 
 Rewrites are byte-level on purpose. The files are checked out with native line endings, and
 decoding to text and writing back would normalise them repository-wide on a Windows shell — an
@@ -38,18 +37,16 @@ REF = re.compile(rb"(kubernetes-json-schema/master/)v\d+\.\d+\.\d+(/_definitions
 # chart rather than surfacing later as a schema that fails to resolve.
 VERSION = re.compile(r"\d+\.\d+\.\d+\Z")
 
-# Where references live, relative to the charts directory. `values.schema.json` is generated from
-# `values.yaml`, but is rewritten alongside it rather than left to `helm schema`: the generator
-# would produce this exact substitution, so doing it here keeps the tree consistent without the
-# plugin installed, and a following `just docs` is a no-op on these references.
-SOURCES = ("*/values.yaml", "*/values.schema.json")
+# Where references live, relative to the charts directory. Not `values.schema.json`: `just schema`
+# replaces the URLs there with the definitions they name, so it has to run after a repin.
+SOURCES = ("*/values.yaml",)
 
 # The extracted dependency trees. Gitignored build output that `just deps` rebuilds from
 # `charts/common`, so rewriting them is not what makes the repository correct — it is what makes
 # the rewrite order-independent, instead of leaving a `helm schema` run against an extracted copy
 # from before the bump to reintroduce the superseded release. Never reported as drifted: such a
 # copy is stale by construction and flagging it would be noise.
-BUILD_OUTPUT = ("*/charts/*/values.yaml", "*/charts/*/values.schema.json")
+BUILD_OUTPUT = ("*/charts/*/values.yaml",)
 
 
 def fail(message: str) -> None:

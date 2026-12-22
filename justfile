@@ -311,7 +311,7 @@ default:
 # fails there; run `just contract-tests` locally and push the result.
 [doc("Every gate CI runs that does not need a Kubernetes cluster")]
 [group('meta')]
-check: deps test validate-manifests check-common-version check-immutable check-config check-contract-coverage check-config-bindings check-config-shapes check-config-readme check-values-docs check-preset-schema test-compare-renders lint-python lint lint-policy
+check: deps test validate-manifests check-common-version check-immutable check-config check-contract-coverage check-config-bindings check-config-shapes check-config-readme check-values-docs check-preset-schema test-compare-renders test-bundle-schema-refs lint-python lint lint-policy
 
 # Install the pinned Helm plugins. The CI composite action calls this recipe too, so the versions
 # above are the only place they are declared.

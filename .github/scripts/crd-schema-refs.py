@@ -52,14 +52,14 @@ REF = re.compile(rb"(datreeio/CRDs-catalog/)([0-9a-f]{40}|main)(/)")
 CATALOG_REF = re.compile(r"[0-9a-f]{40}\Z")
 
 # Where references live, relative to the charts directory. Identical to the Kubernetes script's
-# list and for the same reason: `values.schema.json` is generated, but rewriting it here keeps the
-# tree consistent without the generator installed and makes a following `just docs` a no-op.
-SOURCES = ("*/values.yaml", "*/values.schema.json")
+# list and for the same reason: `just schema` bundles the definitions into `values.schema.json`, so
+# it has to run after a repin.
+SOURCES = ("*/values.yaml",)
 
 # The extracted dependency trees. Gitignored build output that `just deps` rebuilds, rewritten so
 # the repin is order-independent rather than because these copies are what makes the repository
 # correct. Never reported as drifted.
-BUILD_OUTPUT = ("*/charts/*/values.yaml", "*/charts/*/values.schema.json")
+BUILD_OUTPUT = ("*/charts/*/values.yaml",)
 
 
 def fail(message: str) -> None:

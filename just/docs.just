@@ -21,17 +21,21 @@ docs: schema config-readme chart-readmes
 # Needs the dependency tree extracted, not just built: the generator resolves the library chart's
 # definitions from `charts/<chart>/charts/common/`. Run `just deps` first.
 #
-# Four invocations. The first two regenerate the `@schema` blocks that are themselves derived —
+# Five invocations. The first two regenerate the `@schema` blocks that are themselves derived —
 # the alert preset lists, which enumerate names out of `rules/*.yml` and `rules/tunables.yaml`,
 # and the config shapes, which are the element schemas the images publish — and both have to run
 # *before* helm-schema, since they edit helm-schema's input.
 #
-# The rest are helm-schema, because one pass cannot cover every chart. Walking `charts/` finds
+# The next ones are helm-schema, because one pass cannot cover every chart. Walking `charts/` finds
 # `charts/common` and the extracted copy of it under every consumer, and the generator keys its
 # results by chart *name* — so the vendored copies shadow the library itself and its own
 # `values.schema.json` is never written. That is silent: the stale file stays checked in and the
 # run exits 0. One further pass per library points straight at it, with `--no-dependencies`
 # because a library's values are documentation and never merge with its dependencies'.
+#
+# The last one copies the Kubernetes and Gateway API definitions the schemas name by URL into the
+# schemas themselves. Helm 4.3.3 and 3.22.2 refuse to fetch a `$ref`, so a schema that still names
+# a URL makes the chart impossible to install.
 [doc("Generate every chart's values.schema.json from the @schema blocks in its values.yaml")]
 [group('docs')]
 schema: schema-presets config-shapes
@@ -41,6 +45,28 @@ schema: schema-presets config-shapes
     for library in {{ libraries }}; do
       helm schema --add-schema-reference --chart-search-root '{{ charts }}'/"${library}" --no-dependencies
     done
+    just bundle-schema-refs
+
+# Copy the definitions every `values.schema.json` names by URL into that schema.
+#
+# Part of `schema`, and a recipe of its own because `just sync-config` runs helm-schema for one
+# chart. The script's header says what is copied and why.
+[doc("Copy the definitions every values.schema.json names by URL into that schema")]
+[group('docs')]
+bundle-schema-refs:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ resolve_python }}
+    "$python" {{ scripts }}/bundle-schema-refs.py --charts {{ charts }}
+
+# Unit tests for the schema bundling.
+[doc("Unit tests for the schema bundling script")]
+[group('docs')]
+test-bundle-schema-refs:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ resolve_python }}
+    "$python" -m unittest discover -s {{ scripts }}/tests -p 'test_bundle_schema_refs.py' -v
 
 # Regenerate the alert presets' `@schema` blocks from the rules they constrain.
 #

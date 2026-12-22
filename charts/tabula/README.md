@@ -1,6 +1,6 @@
 # tabula
 
-![Version: 0.1.0](https://img.shields.io/badge/Version-0.1.0-informational?style=flat-square) ![AppVersion: 1.0.0](https://img.shields.io/badge/AppVersion-1.0.0-informational?style=flat-square)
+![Version: 0.1.1](https://img.shields.io/badge/Version-0.1.1-informational?style=flat-square) ![AppVersion: 1.0.0](https://img.shields.io/badge/AppVersion-1.0.0-informational?style=flat-square)
 
 This chart deploys tabula-server, the GDPR data-subject-request engine that plans, assembles and settles access and erasure jobs across registered sections — with its gRPC task API for remote workers, the optional HTTP request API for host backends, Postgres as the job store, object storage for the export volumes, file-backed configuration rolled out through checksum annotations, and optional Prometheus metrics.
 

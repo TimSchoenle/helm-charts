@@ -2,8 +2,8 @@
 
 # Render one chart to one file.
 #
-# Every renderer in the repository goes through here, so the CRD API declarations, the retry and
-# the namespace handling cannot drift between the policy scan, the manifest validation and the
+# Every renderer in the repository goes through here, so the CRD API declarations and the
+# namespace handling cannot drift between the policy scan, the manifest validation and the
 # rule tests — and the manifests kube-linter sees are byte-identical to the ones kubeconform sees.
 #
 #   just render-chart paperless-ngx out.yaml
@@ -29,20 +29,9 @@ render-chart chart target namespace='default' values='' kube='':
       args+=(--kube-version '{{ kube }}')
     fi
 
-    # Every `values.schema.json` in this repository states its Kubernetes types by URL, so
-    # validating values is a network call and a reset connection fails a chart that is entirely
-    # valid. Retried rather than tolerated: a real schema violation fails all three attempts just as
-    # it fails one, and each attempt rewrites the target from scratch so a half-written render
-    # cannot survive.
-    for attempt in 1 2 3; do
-      if helm template '{{ chart }}' '{{ charts }}/{{ chart }}' "${args[@]}" > '{{ target }}'; then
-        exit 0
-      fi
-      if [ "$attempt" -lt 3 ]; then
-        echo "retrying {{ chart }} (attempt $((attempt + 1)) of 3)"
-        sleep "$((attempt * 3))"
-      fi
-    done
+    if helm template '{{ chart }}' '{{ charts }}/{{ chart }}' "${args[@]}" > '{{ target }}'; then
+      exit 0
+    fi
 
     echo "FAILED to render: {{ chart }}" >&2
     exit 1

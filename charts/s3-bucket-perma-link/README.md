@@ -1,6 +1,6 @@
 # s3-bucket-perma-link
 
-![Version: 5.3.0](https://img.shields.io/badge/Version-5.3.0-informational?style=flat-square) ![AppVersion: 2.2.11](https://img.shields.io/badge/AppVersion-2.2.11-informational?style=flat-square)
+![Version: 5.3.1](https://img.shields.io/badge/Version-5.3.1-informational?style=flat-square) ![AppVersion: 2.2.11](https://img.shields.io/badge/AppVersion-2.2.11-informational?style=flat-square)
 
 This chart deploys a simple web server that provides permanent links to specific S3 bucket resources. It allows you to define static URL paths that always point to specific files in your S3 buckets.
 

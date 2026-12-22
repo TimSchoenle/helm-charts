@@ -100,9 +100,8 @@ check-contracts:
 #
 # Reads no network. The contracts are committed files, and the JSON Schema engine is refused any
 # reference it would have to fetch: the union is walked first and a `$ref` that does not begin with
-# `#` is fatal. Chart `values.schema.json` files legitimately name Kubernetes types by URL, which is
-# why `render-chart` carries a retry; an *app config* schema must not, or an offline gate silently
-# becomes a networked one and a third party gains a say in what CI accepts.
+# `#` is fatal, or an offline gate silently becomes a networked one and a third party gains a say in
+# what CI accepts.
 #
 # Every violation is reported before it exits, matching `just render` and `validate-manifests`.
 #
@@ -378,7 +377,8 @@ sync-config chart='' *flags: (contracts chart)
         {{ resolve_helm }}
         root='{{ charts }}'
         if [ -n '{{ chart }}' ]; then root='{{ charts }}/{{ chart }}'; fi
-        if "$HELM_BIN" schema --add-schema-reference --chart-search-root "$root"; then
+        if "$HELM_BIN" schema --add-schema-reference --chart-search-root "$root" \
+          && just bundle-schema-refs; then
           echo "==> regenerated values.schema.json under $root"
         else
           echo "warning: values.schema.json was NOT regenerated, and every render will fail" >&2

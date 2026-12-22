@@ -11,10 +11,10 @@
 #   # $ref: https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.34.0/_definitions.json#/definitions/io.k8s.api.core.v1.PodSecurityContext
 #   # @schema
 #
-# helm-schema copies those URLs verbatim into `values.schema.json`, which puts several thousand
-# copies of one release number across the charts and nothing that derives them from `kube_version`.
-# A bump would otherwise leave every chart validating its values against the superseded release,
-# and silently: the old URL keeps resolving, so nothing fails — the schema is simply the wrong one.
+# That puts several hundred copies of one release number across the charts and nothing that derives
+# them from `kube_version`. A bump would otherwise leave every chart validating its values against
+# the superseded release, and silently: the old URL keeps resolving, so nothing fails — the schema
+# is simply the wrong one.
 # `sync-kube-refs` makes the release a single edit in `justfile` again, and the CI documentation job
 # runs it so a bump that forgets to is corrected on the pull request that made it.
 #
@@ -23,8 +23,7 @@
 # and `just check-immutable` already pin to, so a chart cannot end up typed against a release the
 # rendered manifests are never validated against.
 #
-# What counts as a reference, why `values.schema.json` is rewritten rather than regenerated, and why
-# the rewrite is byte-level lives in the script's own header.
+# What counts as a reference, and why the rewrite is byte-level, lives in the script's own header.
 #
 # `resolve_python` is reused even though this script imports nothing beyond the standard library:
 # one answer to "which interpreter" for the whole repository is worth more to a contributor than a

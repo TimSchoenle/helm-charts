@@ -1,6 +1,6 @@
 # tabula
 
-![Version: 0.1.1](https://img.shields.io/badge/Version-0.1.1-informational?style=flat-square) ![AppVersion: 1.0.0](https://img.shields.io/badge/AppVersion-1.0.0-informational?style=flat-square)
+![Version: 0.1.2](https://img.shields.io/badge/Version-0.1.2-informational?style=flat-square) ![AppVersion: 1.0.0](https://img.shields.io/badge/AppVersion-1.0.0-informational?style=flat-square)
 
 This chart deploys tabula-server, the GDPR data-subject-request engine that plans, assembles and settles access and erasure jobs across registered sections — with its gRPC task API for remote workers, the optional HTTP request API for host backends, Postgres as the job store, object storage for the export volumes, file-backed configuration rolled out through checksum annotations, and optional Prometheus metrics.
 
@@ -325,17 +325,17 @@ supply it.
 | podSecurityContext.runAsGroup | int | `1001` | Primary group ID to run as |
 | podSecurityContext.runAsUser | int | `1001` | User ID to run as |
 | podSecurityContextPreset | string | `"restricted"` | Pod security context baseline. `restricted` applies the Pod Security Standards restricted profile (`runAsNonRoot`, `seccompProfile: RuntimeDefault`, `fsGroupChangePolicy: OnRootMismatch`) on top of the identity fields below. |
-| postgresql | object | `{"auth":{"database":"tabula","password":"","username":"tabula"},"enabled":false,"image":{"pullPolicy":"","registry":"","repository":"postgres","tag":"18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"},"persistence":{"enabled":true,"existingClaim":"","size":"8Gi","storageClassName":""},"resources":{"limits":{"memory":"512Mi"},"requests":{"cpu":"100m","memory":"256Mi"}}}` | An evaluation-tier PostgreSQL in this release: one replica, one claim, no backups, no operator. It lets a bare cluster run the chart end to end. For anything that matters, leave it off and point `databaseUrl` at a PostgreSQL somebody operates. With it on and `databaseUrl` empty, the chart builds the URL for it. |
+| postgresql | object | `{"auth":{"database":"tabula","password":"","username":"tabula"},"enabled":false,"image":{"pullPolicy":"","registry":"","repository":"postgres","tag":"18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"},"persistence":{"enabled":true,"existingClaim":"","size":"8Gi","storageClassName":""},"resources":{"limits":{"memory":"512Mi"},"requests":{"cpu":"100m","memory":"256Mi"}}}` | An evaluation-tier PostgreSQL in this release: one replica, one claim, no backups, no operator. It lets a bare cluster run the chart end to end. For anything that matters, leave it off and point `databaseUrl` at a PostgreSQL somebody operates. With it on and `databaseUrl` empty, the chart builds the URL for it. |
 | postgresql.auth | object | `{"database":"tabula","password":"","username":"tabula"}` | Credentials for the bundled database. |
 | postgresql.auth.database | string | `"tabula"` | Database name. |
 | postgresql.auth.password | string | `""` | Database password. Required with `postgresql.enabled`; kept in a Secret of its own. |
 | postgresql.auth.username | string | `"tabula"` | Database role. |
 | postgresql.enabled | bool | `false` | Deploy the bundled PostgreSQL. |
-| postgresql.image | object | `{"pullPolicy":"","registry":"","repository":"postgres","tag":"18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"}` | Repository and tag for the bundled PostgreSQL. |
+| postgresql.image | object | `{"pullPolicy":"","registry":"","repository":"postgres","tag":"18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"}` | Repository and tag for the bundled PostgreSQL. |
 | postgresql.image.pullPolicy | string | `""` | The image pull policy. Empty resolves automatically from the tag/digest. |
 | postgresql.image.registry | string | `""` | Registry host. Empty means Docker Hub. |
 | postgresql.image.repository | string | `"postgres"` | Image repository: the official PostgreSQL image. |
-| postgresql.image.tag | string | `"18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"` | Image tag, pinned by digest. Changing the *major* version in place does not work: PostgreSQL refuses to start on a data directory written by a different major, and this chart runs no `pg_upgrade`. |
+| postgresql.image.tag | string | `"18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"` | Image tag, pinned by digest. Changing the *major* version in place does not work: PostgreSQL refuses to start on a data directory written by a different major, and this chart runs no `pg_upgrade`. |
 | postgresql.persistence | object | `{"enabled":true,"existingClaim":"","size":"8Gi","storageClassName":""}` | The volume the data directory lives on. |
 | postgresql.persistence.enabled | bool | `true` | Persist the data directory on a PersistentVolumeClaim. Off, every job, audit row and erasure record is lost when the pod is rescheduled. |
 | postgresql.persistence.existingClaim | string | `""` | Use an existing claim instead of creating one. |

@@ -1,6 +1,6 @@
 # netcup-offer-bot
 
-![Version: 7.0.2](https://img.shields.io/badge/Version-7.0.2-informational?style=flat-square) ![AppVersion: 3.3.11](https://img.shields.io/badge/AppVersion-3.3.11-informational?style=flat-square)
+![Version: 7.0.3](https://img.shields.io/badge/Version-7.0.3-informational?style=flat-square) ![AppVersion: 3.3.13](https://img.shields.io/badge/AppVersion-3.3.13-informational?style=flat-square)
 
 This chart deploys the Netcup Offer Bot, which monitors https://www.netcup-sonderangebote.de/ RSS feed and sends notifications to Discord webhooks when new offers are available.
 
@@ -331,11 +331,11 @@ policy pointing at the wrong Gateway looks correct and blocks everything.
 | feed | object | `{"checkIntervalSecs":180}` | The RSS poll loop. Only the interval is configurable; which feed the bot watches is not a configuration key. |
 | feed.checkIntervalSecs | int | `180` | Seconds between two RSS feed checks (`feed.check_interval_secs`). |
 | fullnameOverride | string | `""` | Override the full generated resource name. |
-| image | object | `{"pullPolicy":"","registry":"","repository":"timschoenle/netcup-offer-bot","tag":"v3.3.11@sha256:21615d82fde9f289213af0ee2ec64de30b230573aa38b2550b219ac2afed2f80"}` | Container image the pod runs, composed as `registry/repository:tag`. |
+| image | object | `{"pullPolicy":"","registry":"","repository":"timschoenle/netcup-offer-bot","tag":"v3.3.13@sha256:0eb6f22a6bdeb1eee7f8a45f39e52b56f92ac172bdd071d095e1496d61a50e0c"}` | Container image the pod runs, composed as `registry/repository:tag`. |
 | image.pullPolicy | string | `""` | The image pull policy. Empty resolves automatically from the tag/digest. |
 | image.registry | string | `""` | Registry host. Empty means Docker Hub. |
 | image.repository | string | `"timschoenle/netcup-offer-bot"` | The container image repository. |
-| image.tag | string | `"v3.3.11@sha256:21615d82fde9f289213af0ee2ec64de30b230573aa38b2550b219ac2afed2f80"` | The container image tag. Defaults to the chart's `appVersion` when empty. |
+| image.tag | string | `"v3.3.13@sha256:0eb6f22a6bdeb1eee7f8a45f39e52b56f92ac172bdd071d095e1496d61a50e0c"` | The container image tag. Defaults to the chart's `appVersion` when empty. |
 | imagePullSecrets | list | `[]` | Optional image pull secrets for private registries |
 | kubeVersionOverride | string | `""` | Kubernetes version to target when branching on API availability. Lets `helm template` render for a specific cluster version without a live connection. |
 | metrics | object | `{"enabled":false,"ip":"0.0.0.0","podMonitor":{"enabled":true,"interval":"1m","labels":{},"scrapeTimeout":"30s"},"port":9184}` | The Prometheus exporter and the PodMonitor that scrapes it. The bot binds no metrics listener at all until `enabled` is set. |

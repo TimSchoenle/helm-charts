@@ -1,6 +1,6 @@
 # tabula
 
-![Version: 0.1.3](https://img.shields.io/badge/Version-0.1.3-informational?style=flat-square) ![AppVersion: 1.0.0](https://img.shields.io/badge/AppVersion-1.0.0-informational?style=flat-square)
+![Version: 0.1.4](https://img.shields.io/badge/Version-0.1.4-informational?style=flat-square) ![AppVersion: 1.2.2](https://img.shields.io/badge/AppVersion-1.2.2-informational?style=flat-square)
 
 This chart deploys tabula-server, the GDPR data-subject-request engine that plans, assembles and settles access and erasure jobs across registered sections — with its gRPC task API for remote workers, the optional HTTP request API for host backends, Postgres as the job store, object storage for the export volumes, file-backed configuration rolled out through checksum annotations, and optional Prometheus metrics.
 
@@ -219,11 +219,11 @@ supply it.
 | extraVolumeMounts | list | `[]` | Additional volume mounts added to the application container. |
 | extraVolumes | list | `[]` | Additional volumes added to the pod. |
 | fullnameOverride | string | `""` | Override the full generated resource name. |
-| image | object | `{"pullPolicy":"","registry":"","repository":"timschoenle/tabula-server","tag":"v1.0.0@sha256:7a8997e71276b3414a7b5317b7f6d43a181fa0756f49c78f83ba83deebcf6ee8"}` | Container image the pod runs, composed as `registry/repository:tag`. |
+| image | object | `{"pullPolicy":"","registry":"","repository":"timschoenle/tabula-server","tag":"v1.2.2@sha256:0859b6c9a571db3a4eac7d2620260f5abff8048241108766f6840c259924e44b"}` | Container image the pod runs, composed as `registry/repository:tag`. |
 | image.pullPolicy | string | `""` | The image pull policy. Empty resolves automatically from the tag/digest. |
 | image.registry | string | `""` | Registry host. Empty means Docker Hub. |
 | image.repository | string | `"timschoenle/tabula-server"` | The container image repository. |
-| image.tag | string | `"v1.0.0@sha256:7a8997e71276b3414a7b5317b7f6d43a181fa0756f49c78f83ba83deebcf6ee8"` | The container image tag. Defaults to the chart's `appVersion` when empty. |
+| image.tag | string | `"v1.2.2@sha256:0859b6c9a571db3a4eac7d2620260f5abff8048241108766f6840c259924e44b"` | The container image tag. Defaults to the chart's `appVersion` when empty. |
 | imagePullSecrets | list | `[]` | Optional image pull secrets for private registries |
 | keys | object | `{"current":null,"dir":null,"keys":{}}` | The `keys` settings. |
 | keys.current | string | `null` (unset): the key is left out and the image decides; its contract publishes no default. | Id of the key that wraps new data keys, when `keys` holds the ring (`keys.current`). |

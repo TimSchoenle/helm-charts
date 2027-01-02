@@ -75,8 +75,8 @@ api_versions := configs / "render-api-versions.txt"
 helm_unittest_version := "v1.3.0"
 helm_unittest_sha256 := "086174ce86e866266a70d1144764a8eac7dc04b9825141df09df0900773b040a"
 # renovate: datasource=github-release-attachments depName=dadav/helm-schema with-digest
-helm_schema_version := "0.18.1"
-helm_schema_sha256 := "243795d00558d1b8867b0acef126bfdaea1c8b03da807dcb2aca73fbe1c79916"
+helm_schema_version := "0.25.0"
+helm_schema_sha256 := "f7a60e52d049e3c5be59e294fe47f993870f691da98e7a0a5bd4f090a59724ab"
 
 # Helm itself, for `resolve_helm`'s container fallback below. Mirrors the `helm-version` input
 # `.github/actions/setup-toolchain/action.yaml` pins for the runner — kept in step by hand, the
